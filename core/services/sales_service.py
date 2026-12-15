@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: MIT
+"""Vendas, orçamentos, pedidos, ordens de serviço e compras — integrados.
+
+Confirmar uma VENDA baixa estoque (produtos) e gera UM recebível.
+Confirmar uma COMPRA entra estoque e gera UM pagável. Idempotente.
+"""
+
+from __future__ import annotations
+
+from core.repositories.database import Database, new_id
+from core.services.catalog_service import CatalogService
+
+PREFIX = {"quote": "ORC", "order": "PED", "service_order": "OS", "sale": "SAL"}
+
+
+def _line_total(qty_milli: int, unit_cents: int, discount_cents: int = 0) -> int:
+    # qty em milésimos: total = qty_milli * unit / 1000 (arredondamento half-up)
+    gross = (qty_milli * unit_cents + 500) // 1000
+    return max(gross - discount_cents, 0)
+
+
+class SalesService:
+    def __init__(self, db: Database, catalog: CatalogService, finance=None):
+        self.db = db
+        self.conn = db.conn
+        self.catalog = catalog
+        self.finance = finance  # FinanceService injetado (evita import circular)
+
+    def create_sale(
+        self,
+        kind: str,
+        party_id: str | None,
+        items: list[dict],
+        discount_cents: int = 0,
+        competence_date: str = "",
+        notes: str = "",
+    ) -> str:
+        if kind not in PREFIX:
+            raise ValueError(f"kind inválido: {kind}")
+        if not items:
+            raise ValueError("venda/orçamento precisa de ao menos um item")
+        sid = new_id()
+        total_items = 0
+        prepared = []
+        for it in items:
+            qty = int(it.get("qty_milli", 1000))
+            unit = int(it.get("unit_price_cents", 0))
+            disc = int(it.get("discount_cents", 0))
+            if qty <= 0 or unit < 0:
+                raise ValueError("item inválido (quantidade/preço)")
+            prod = self.catalog.get_product(it["product_id"]) if it.get("product_id") else None
+            desc = it.get("description") or (prod["name"] if prod else "")
+            if prod and it.get("unit_price_cents") is None:
+                unit = prod["price_cents"]
+            lt = _line_total(qty, unit, disc)
+            total_items += lt
+            prepared.append((it.get("product_id"), desc, qty, unit, disc, lt))
+        total = max(total_items - discount_cents, 0)
+        with self.conn:
+            number = self.db.next_number(PREFIX[kind], "sales")
+            self.conn.execute(
+                "INSERT INTO sales(id,number,kind,party_id,status,competence_date,discount_cents,total_cents,notes) "
+                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?)",
+                (sid, number, kind, party_id, competence_date, discount_cents, total, notes),
+            )
+            for pid, desc, qty, unit, disc, lt in prepared:
+                self.conn.execute(
+                    "INSERT INTO sale_items(id,sale_id,product_id,description,qty_milli,unit_price_cents,discount_cents,line_total_cents) "
+                    "VALUES(?,?,?,?,?,?,?,?)",
+                    (new_id(), sid, pid, desc, qty, unit, disc, lt),
+                )
+            self.db.audit("sale", sid, "create", {"kind": kind, "number": number})
+        return sid
+
+    def get_sale(self, sid: str):
+        r = self.conn.execute("SELECT * FROM sales WHERE id=?", (sid,)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM sale_items WHERE sale_id=?", (sid,))]
+        return d
+
+    def list_sales(self, kind: str | None = None, status: str | None = None):
+        sql = "SELECT s.*, p.name party_name FROM sales s LEFT JOIN parties p ON p.id=s.party_id WHERE 1=1"
+        args = []
+        if kind:
+            sql += " AND s.kind=?"
+            args.append(kind)
+        if status:
+            sql += " AND s.status=?"
+            args.append(status)
+        sql += " ORDER BY s.created_at DESC, s.number"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def confirm_sale(self, sid: str, due_date: str = "", account_id: str | None = None) -> str | None:
+        """Baixa estoque e gera recebível (somente kind=sale). Retorna entry id ou None."""
+        sale = self.get_sale(sid)
+        if not sale:
+            raise ValueError("venda não encontrada")
+        if sale["status"] == "cancelled":
+            raise ValueError("venda cancelada não pode ser confirmada")
+        if sale["status"] in ("confirmed", "paid"):
+            return None  # idempotente
+        # pré-validações ANTES de qualquer mutação (estoque + recebível único)
+        checked = {}
+        for it in sale["items"]:
+            pid = it.get("product_id")
+            if pid:
+                prod = self.catalog.get_product(pid)
+                if prod and prod["kind"] == "product":
+                    checked[pid] = checked.get(pid, prod["stock_milli"])
+                    if checked[pid] < it["qty_milli"]:
+                        raise ValueError(f"estoque insuficiente para {prod['name']}")
+                    checked[pid] -= it["qty_milli"]
+        if sale["kind"] == "sale" and self.finance is not None:
+            if self.conn.execute("SELECT 1 FROM financial_entries WHERE sale_id=?", (sid,)).fetchone():
+                raise ValueError("já existe conta a receber para esta venda")
+        entry_id = None
+        with self.conn:
+            for it in sale["items"]:
+                pid = it.get("product_id")
+                if pid:
+                    prod = self.catalog.get_product(pid)
+                    if prod and prod["kind"] == "product":
+                        self.catalog.adjust_stock(pid, "out", it["qty_milli"], prod["cost_cents"], "sale", sid)
+            self.conn.execute("UPDATE sales SET status='confirmed' WHERE id=?", (sid,))
+            if sale["kind"] == "sale" and sale["total_cents"] > 0 and self.finance is not None:
+                entry_id = self.finance._create_entry_tx(
+                    "receivable",
+                    sale["total_cents"],
+                    party_id=sale.get("party_id"),
+                    description=f"Venda {sale['number']}",
+                    due_date=due_date,
+                    competence_date=sale.get("competence_date") or "",
+                    account_id=account_id,
+                    sale_id=sid,
+                )
+            self.db.audit("sale", sid, "confirm", {"entry": entry_id})
+        return entry_id
+
+    def cancel_sale(self, sid: str) -> None:
+        sale = self.get_sale(sid)
+        if not sale:
+            raise ValueError("venda não encontrada")
+        if sale["status"] == "paid":
+            raise ValueError("venda paga não pode ser cancelada; estorne os recebimentos antes")
+        with self.conn:
+            self.conn.execute("UPDATE sales SET status='cancelled' WHERE id=?", (sid,))
+            self.db.audit("sale", sid, "cancel", {})
+
+    # -- compras ------------------------------------------------------------------
+    def create_purchase(
+        self,
+        supplier_party_id,
+        items: list[dict],
+        discount_cents: int = 0,
+        competence_date: str = "",
+        notes: str = "",
+    ) -> str:
+        if not items:
+            raise ValueError("compra precisa de ao menos um item")
+        pid = new_id()
+        total = 0
+        prepared = []
+        for it in items:
+            qty = int(it.get("qty_milli", 1000))
+            unit = int(it.get("unit_cost_cents", 0))
+            if qty <= 0 or unit < 0:
+                raise ValueError("item inválido")
+            lt = _line_total(qty, unit, 0)
+            total += lt
+            prod = self.catalog.get_product(it["product_id"]) if it.get("product_id") else None
+            prepared.append((it.get("product_id"), it.get("description") or (prod["name"] if prod else ""), qty, unit, lt))
+        total = max(total - discount_cents, 0)
+        with self.conn:
+            number = self.db.next_number("COM", "purchases")
+            self.conn.execute(
+                "INSERT INTO purchases(id,number,supplier_party_id,status,competence_date,discount_cents,total_cents,notes) "
+                "VALUES(?,?,?,'draft',?,?,?,?)",
+                (pid, number, supplier_party_id, competence_date, discount_cents, total, notes),
+            )
+            for prod_id, desc, qty, unit, lt in prepared:
+                self.conn.execute(
+                    "INSERT INTO purchase_items(id,purchase_id,product_id,description,qty_milli,unit_cost_cents,line_total_cents) "
+                    "VALUES(?,?,?,?,?,?,?)",
+                    (new_id(), pid, prod_id, desc, qty, unit, lt),
+                )
+            self.db.audit("purchase", pid, "create", {"number": number})
+        return pid
+
+    def get_purchase(self, pid: str):
+        r = self.conn.execute("SELECT * FROM purchases WHERE id=?", (pid,)).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM purchase_items WHERE purchase_id=?", (pid,))]
+        return d
+
+    def confirm_purchase(self, pid: str, due_date: str = "", account_id: str | None = None) -> str | None:
+        pur = self.get_purchase(pid)
+        if not pur:
+            raise ValueError("compra não encontrada")
+        if pur["status"] == "confirmed":
+            return None
+        if pur["status"] == "cancelled":
+            raise ValueError("compra cancelada")
+        entry_id = None
+        with self.conn:
+            for it in pur["items"]:
+                prod_id = it.get("product_id")
+                if prod_id:
+                    prod = self.catalog.get_product(prod_id)
+                    if prod and prod["kind"] == "product":
+                        self.catalog.adjust_stock(prod_id, "in", it["qty_milli"], it["unit_cost_cents"], "purchase", pid)
+            self.conn.execute("UPDATE purchases SET status='confirmed' WHERE id=?", (pid,))
+            if pur["total_cents"] > 0 and self.finance is not None:
+                entry_id = self.finance._create_entry_tx(
+                    "payable",
+                    pur["total_cents"],
+                    party_id=pur.get("supplier_party_id"),
+                    description=f"Compra {pur['number']}",
+                    due_date=due_date,
+                    competence_date=pur.get("competence_date") or "",
+                    account_id=account_id,
+                    purchase_id=pid,
+                )
+            self.db.audit("purchase", pid, "confirm", {"entry": entry_id})
+        return entry_id

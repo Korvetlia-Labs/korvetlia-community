@@ -1,0 +1,54 @@
+# Arquitetura — Korvetlia Community
+
+## Visão geral
+
+Aplicação desktop **offline-first** em Python + Kivy, com todo o domínio independente
+da interface para ser testável sem janela e reutilizável (planilha, API local, futuros clientes).
+
+```
+┌────────────────────────────────────────────────────────────┐
+│ app/  (Kivy: telas, navegação, tema) — sem regra de negócio │
+├────────────────────────────────────────────────────────────┤
+│ core/services/  casos de uso transacionais                  │
+│   Crm · Catalog (estoque) · Sales · Finance · Dashboard     │
+│   Library · Import/Export                                   │
+├────────────────────────────────────────────────────────────┤
+│ core/calculations/  fórmulas puras com Decimal              │
+│ core/domain/        dinheiro (centavos) · quantidades (milli)│
+├────────────────────────────────────────────────────────────┤
+│ core/repositories/  SQLite, migrações, backup, auditoria    │
+└────────────────────────────────────────────────────────────┘
+        ▲ esquema canônico único (schema/)  ▲ planilha ODS/XLSX (mesmas regras)
+        ▲ api/ REST local opcional (127.0.0.1)
+```
+
+## Decisões e invariantes
+
+- **Dinheiro**: `Decimal` nos cálculos, **centavos inteiros** no SQLite, arredondamento
+  `ROUND_HALF_UP`. Quantidades em milésimos inteiros. Nunca float para valores financeiros.
+- **Financeiro**: transferência entre contas próprias é neutra (nunca receita/despesa);
+  baixas parciais atualizam `paid_cents`; estornos são movimentos reversos (histórico
+  preservado); cancelamento não apaga movimentações; competência ≠ caixa.
+- **Vendas/compras**: confirmar venda baixa estoque e gera no máximo **um** recebível
+  (idempotente); confirmar compra entra estoque e gera no máximo um pagável.
+- **Esquema canônico**: `schema/*.json` + `schema/migrations/*.sql` são a única definição
+  dos dados; app e planilha derivam dela e um teste de contrato impede divergências.
+- **Importação**: arquivos são não confiáveis — pré-visualização, validação, detecção de
+  duplicados, aplicação transacional (tudo ou nada por erro de validação) e proteção
+  anti-injeção de fórmulas em CSV.
+- **Privacidade**: sem rede obrigatória, sem telemetria, sem conta. A API local é opcional
+  e vinculada a `127.0.0.1` por padrão.
+- **Extensibilidade**: `integrations/` mantém registro vazio (Connector Hub) — nenhuma
+  integração é anunciada sem implementação testada.
+
+## Camadas (responsabilidades)
+
+| Camada | Onde | Responsável |
+|---|---|---|
+| Interface | `app/` | Telas Kivy, formulários, listas, tema esmeralda |
+| Aplicação/casos de uso | `core/services/` | Transações, invariantes financeiras, relatórios |
+| Domínio | `core/domain/` | Dinheiro, quantidades, validações puras |
+| Cálculos | `core/calculations/` | Fórmulas documentadas e testadas (mesmas da planilha) |
+| Persistência | `core/repositories/` | SQLite, migrações, backup, integridade, auditoria |
+| Planilha | `spreadsheet/` | Geração ODS/XLSX fiel ao esquema canônico |
+| Testes | `tests/` | Domínio, financeiro, vendas/estoque, importação, planilha, API, segurança |

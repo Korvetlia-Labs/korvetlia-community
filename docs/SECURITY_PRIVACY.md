@@ -1,0 +1,37 @@
+# Segurança e privacidade — Korvetlia Community
+
+## Modelo de privacidade
+
+- **Offline-first**: o aplicativo funciona sem internet, sem conta, sem servidor e sem nuvem.
+- **Sem telemetria**: nenhum dado de uso, financeiro ou pessoal é coletado ou enviado.
+  Não há analytics, rastreadores, publicidade nem comunicação externa obrigatória.
+- **Dados locais**: tudo fica no banco SQLite do usuário (`~/.local/share/korvetlia-community/`
+  por padrão, ou `KORVETLIA_DB`). Backups são arquivos gerados sob demanda pelo usuário.
+- **Minimização (espírito da LGPD)**: o sistema não pede dados pessoais para permitir o uso.
+  Campos de documento/contato existem apenas quando o usuário opta por preenchê-los.
+
+## Proteções implementadas
+
+| Ameaça | Proteção |
+|---|---|
+| Injeção de fórmula em CSV exportado | Células começando com `= + - @` são neutralizadas com prefixo `'` |
+| Arquivo importado malicioso | Tratamento como não confiável: validação, duplicados, transação única; **nunca** executamos macros/scripts de arquivos |
+| Backup adulterado | Manifesto SHA-256 + `integrity_check` + versão do esquema antes de restaurar |
+| Vazamento em logs | Não imprimimos dados financeiros/pessoais; auditoria interna guarda apenas metadados da operação |
+| Segredos no repositório | Nenhuma credencial versionada; CI usa Actions fixadas por SHA e menor privilégio |
+| Corrupção por sincronização | Documentado: não sincronizar o SQLite por Dropbox/Drive; usar backup ZIP |
+
+## API local (opcional)
+
+Quando executada (`uvicorn api.app:app --host 127.0.0.1`), a API escuta **apenas em
+localhost**, sem autenticação remota e sem coleta de credenciais de terceiros.
+O aplicativo desktop não depende dela. Nunca exponha essa porta fora da sua máquina sem proteção adicional.
+
+## O que NÃO fazemos
+
+- Sem DRM, chave de ativação, verificação de licença ou bloqueio remoto (licença MIT).
+- Sem coleta de credenciais bancárias, números completos de cartão ou senhas de serviços externos.
+- Connector Hub (`integrations/`) está vazio por design: nenhuma integração é anunciada
+  sem implementação, testes e documentação com APIs oficiais.
+
+Relato de vulnerabilidades: veja [`../SECURITY.md`](../SECURITY.md).

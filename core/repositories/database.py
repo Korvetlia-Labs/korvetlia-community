@@ -1,0 +1,141 @@
+# SPDX-License-Identifier: MIT
+"""Persistência SQLite local: migrações versionadas, backup e integridade."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import uuid
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MIGRATIONS_DIR = ROOT / "schema" / "migrations"
+SCHEMA_VERSION = 1
+
+
+def new_id() -> str:
+    return str(uuid.uuid4())
+
+
+class Database:
+    def __init__(self, path: str | Path = ":memory:"):
+        self.path = str(path)
+        self.conn = sqlite3.connect(self.path, check_same_thread=False)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("PRAGMA foreign_keys = ON")
+        self.conn.execute("PRAGMA journal_mode = WAL")
+        self.migrate()
+
+    # -- migrações ---------------------------------------------------------
+    def migrate(self) -> None:
+        cur = self.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'")
+        if cur.fetchone() is None:
+            applied = 0
+        else:
+            row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            applied = int(row[0]) if row else 0
+        if applied >= SCHEMA_VERSION:
+            return
+        files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+        if files:
+            for mig in files:
+                num = int(mig.name.split("_", 1)[0])
+                if num > applied:
+                    self.conn.executescript(mig.read_text(encoding="utf-8"))
+        else:  # pacote instalado sem a pasta schema/: usa SQL embutido (mesma fonte)
+            from core.embedded_data import MIGRATIONS
+
+            for num in sorted(MIGRATIONS):
+                if num > applied:
+                    self.conn.executescript(MIGRATIONS[num])
+        self.conn.commit()
+
+    def schema_version(self) -> int:
+        row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+        return int(row[0]) if row else 0
+
+    # -- utilidades --------------------------------------------------------
+    def audit(self, entity: str, entity_id: str, action: str, details: dict | None = None) -> None:
+        self.conn.execute(
+            "INSERT INTO audit_log(id, entity, entity_id, action, details) VALUES (?,?,?,?,?)",
+            (new_id(), entity, entity_id, action, json.dumps(details or {}, ensure_ascii=False)),
+        )
+
+    def next_number(self, prefix: str, table: str, column: str = "number") -> str:
+        """ID humano secundário sequencial (ex.: REC-0001), dentro da transação do chamador."""
+        key = f"counter:{table}:{prefix}"
+        row = self.conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        n = (int(row[0]) + 1) if row else 1
+        if row:
+            self.conn.execute("UPDATE settings SET value=? WHERE key=?", (str(n), key))
+        else:
+            self.conn.execute("INSERT INTO settings(key, value) VALUES (?,?)", (key, str(n)))
+        return f"{prefix}-{n:04d}"
+
+    def get_setting(self, key: str, default: str = "") -> str:
+        row = self.conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        return row[0] if row and not key.startswith("counter:") else (row[0] if row else default)
+
+    def set_setting(self, key: str, value: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (key, str(value)),
+            )
+
+    def integrity_check(self) -> str:
+        row = self.conn.execute("PRAGMA integrity_check").fetchone()
+        fk = self.conn.execute("PRAGMA foreign_key_check").fetchall()
+        if fk:
+            return f"foreign_key_check: {len(fk)} violação(ões)"
+        return str(row[0]) if row else "unknown"
+
+    # -- backup / restauração ------------------------------------------------
+    def backup(self, dest: str | Path) -> Path:
+        dest = Path(dest)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        target = sqlite3.connect(str(dest))
+        try:
+            with target:
+                self.conn.backup(target)
+        finally:
+            target.close()
+        return dest
+
+    def restore(self, source: str | Path) -> None:
+        """Valida integridade/versão antes de substituir os dados (via backup API)."""
+        source = Path(source)
+        if not source.exists():
+            raise FileNotFoundError(source)
+        tmp = sqlite3.connect(str(source))
+        try:
+            ok = tmp.execute("PRAGMA integrity_check").fetchone()[0]
+            if ok != "ok":
+                raise ValueError(f"backup inválido: integrity_check={ok}")
+            has_meta = tmp.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
+            if not has_meta:
+                raise ValueError("backup sem tabela meta")
+            ver = tmp.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
+            if not ver or int(ver[0]) != SCHEMA_VERSION:
+                raise ValueError(f"versão de esquema incompatível: {ver}")
+        finally:
+            tmp.close()
+        target = sqlite3.connect(self.path) if self.path != ":memory:" else None
+        src = sqlite3.connect(str(source))
+        try:
+            if target is not None:
+                with target:
+                    src.backup(target)
+                target.close()
+            else:
+                with self.conn:
+                    src.backup(self.conn)
+        finally:
+            src.close()
+
+    def file_sha256(self, path: str | Path) -> str:
+        return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+    def close(self) -> None:
+        self.conn.close()

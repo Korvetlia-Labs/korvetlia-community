@@ -1,0 +1,10 @@
+{
+  "conventions": {"*_cents": "INTEGER centavos", "*_milli": "INTEGER milésimos de unidade", "id": "UUID texto", "dates": "ISO YYYY-MM-DD"},
+  "entities": {
+    "parties": "Clientes, fornecedores, leads, empresas e pessoas (tabela única relacionada).",
+    "financial_entries": "Contas a receber/pagar com competência, vencimento, pagos/parciais e vínculo opcional a venda/compra.",
+    "cash_movements": "Movimentos de caixa por conta; base dos saldos. Transferências não são receita/despesa.",
+    "products": "Produtos e serviços; estoque somente para produtos.",
+    "sales": "Orçamentos, pedidos, ordens de serviço e vendas compartilham itens e totais."
+  }
+}

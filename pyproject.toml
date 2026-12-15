@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: MIT
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "korvetlia-community"
+version = "0.1.0"
+description = "Plataforma open source (MIT) de gestão empresarial: CRM, ERP, financeiro, calculadoras, templates, kits e planilha — offline-first."
+readme = "README.md"
+license = "MIT"  # SPDX (PEP 639)
+requires-python = ">=3.11"
+dependencies = [
+  "kivy>=2.3,<3",
+  "openpyxl>=3.1,<4",
+  "odfpy>=1.4,<2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+api = ["fastapi>=0.111", "uvicorn>=0.30"]
+
+[project.scripts]
+korvetlia-community = "app.main:main"
+
+[tool.setuptools]
+packages = ["app", "core", "core.domain", "core.services", "core.calculations", "core.repositories", "spreadsheet", "api", "integrations"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 140  # SQL/texto exigem linhas maiores; ruff format mantém o restante contido
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

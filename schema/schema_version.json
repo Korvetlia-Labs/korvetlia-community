@@ -1,0 +1,1 @@
+{"schema_version": 1, "app_version": "0.1.0", "migration_file": "001_initial.sql", "money": "integer_cents", "quantity": "integer_milli_units"}

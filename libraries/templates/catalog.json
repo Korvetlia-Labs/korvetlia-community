@@ -1,0 +1,279 @@
+[
+  {
+    "id": "tpl-fluxo-caixa",
+    "name": "Fluxo de caixa semanal",
+    "description": "Controlar entradas e saídas previstas e realizadas da semana.",
+    "category": "Financeiro",
+    "tags": [
+      "fluxo",
+      "caixa"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-fluxo-caixa.md",
+    "license": "MIT",
+    "audience": "MEI, autônomos e pequenas empresas"
+  },
+  {
+    "id": "tpl-contas-receber",
+    "name": "Controle de contas a receber",
+    "description": "Acompanhar recebíveis, vencimentos e inadimplência.",
+    "category": "Financeiro",
+    "tags": [
+      "recebíveis",
+      "cobrança"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-contas-receber.md",
+    "license": "MIT",
+    "audience": "Negócios com vendas a prazo"
+  },
+  {
+    "id": "tpl-contas-pagar",
+    "name": "Controle de contas a pagar",
+    "description": "Controlar compromissos, vencimentos e fluxo de pagamentos.",
+    "category": "Financeiro",
+    "tags": [
+      "pagáveis",
+      "fornecedores"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-contas-pagar.md",
+    "license": "MIT",
+    "audience": "Negócios com compras a prazo"
+  },
+  {
+    "id": "tpl-formacao-preco",
+    "name": "Formação de preço de venda",
+    "description": "Formar preço a partir de custo e margem desejada sobre o preço.",
+    "category": "Vendas",
+    "tags": [
+      "preço",
+      "margem",
+      "markup"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-formacao-preco.md",
+    "license": "MIT",
+    "audience": "Comércio, serviços e indústria"
+  },
+  {
+    "id": "tpl-estoque-inventario",
+    "name": "Inventário de estoque",
+    "description": "Conferir quantidades físicas e registrar ajustes auditáveis.",
+    "category": "Estoque",
+    "tags": [
+      "estoque",
+      "inventário"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-estoque-inventario.md",
+    "license": "MIT",
+    "audience": "Lojas, oficinas e operações com estoque"
+  },
+  {
+    "id": "tpl-crm-pipeline",
+    "name": "Pipeline comercial (CRM)",
+    "description": "Organizar oportunidades por etapa até o fechamento.",
+    "category": "CRM",
+    "tags": [
+      "crm",
+      "pipeline",
+      "leads"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-crm-pipeline.md",
+    "license": "MIT",
+    "audience": "Vendas consultivas e prestação de serviços"
+  },
+  {
+    "id": "tpl-proposta-comercial",
+    "name": "Modelo de proposta comercial",
+    "description": "Apresentar escopo, prazo, investimento e condições ao cliente.",
+    "category": "Vendas",
+    "tags": [
+      "proposta",
+      "orçamento"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-proposta-comercial.md",
+    "license": "MIT",
+    "audience": "Prestadores de serviços e consultores"
+  },
+  {
+    "id": "tpl-ordem-servico",
+    "name": "Ordem de serviço",
+    "description": "Controlar execução, materiais e horas de um serviço.",
+    "category": "Operacional",
+    "tags": [
+      "ordem de serviço",
+      "serviços"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-ordem-servico.md",
+    "license": "MIT",
+    "audience": "Assistência técnica, oficinas e prestadores"
+  },
+  {
+    "id": "tpl-dre-simplificado",
+    "name": "Relatório de resultados (DRE simplificado)",
+    "description": "Apurar lucro bruto e líquido por competência.",
+    "category": "Financeiro",
+    "tags": [
+      "dre",
+      "resultado"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-dre-simplificado.md",
+    "license": "MIT",
+    "audience": "Gestores de qualquer porte"
+  },
+  {
+    "id": "tpl-metas-indicadores",
+    "name": "Painel de metas e indicadores",
+    "description": "Definir metas mensais e acompanhar indicadores-chave com fonte identificada.",
+    "category": "Planejamento",
+    "tags": [
+      "metas",
+      "indicadores",
+      "kpi"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-metas-indicadores.md",
+    "license": "MIT",
+    "audience": "Negócios orientados a resultados"
+  },
+  {
+    "id": "tpl-atendimento-faq",
+    "name": "Roteiro de atendimento e FAQ",
+    "description": "Padronizar respostas e registrar interações com clientes.",
+    "category": "Atendimento",
+    "tags": [
+      "atendimento",
+      "faq",
+      "suporte"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-atendimento-faq.md",
+    "license": "MIT",
+    "audience": "Suporte, vendas e pós-venda"
+  },
+  {
+    "id": "tpl-ordem-compra",
+    "name": "Ordem de compra",
+    "description": "Formalizar compras com preço, prazo e condições.",
+    "category": "Compras",
+    "tags": [
+      "compra",
+      "fornecedor"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-ordem-compra.md",
+    "license": "MIT",
+    "audience": "Negócios que compram insumos ou produtos"
+  },
+  {
+    "id": "tpl-planejamento-projeto",
+    "name": "Planejamento de projeto",
+    "description": "Planejar escopo, cronograma, custos e responsáveis.",
+    "category": "Projetos",
+    "tags": [
+      "projeto",
+      "planejamento"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-planejamento-projeto.md",
+    "license": "MIT",
+    "audience": "Agências, consultores e equipes de serviço"
+  },
+  {
+    "id": "tpl-rh-admissao",
+    "name": "Checklist de admissão",
+    "description": "Organizar documentos e passos de admissão de colaborador.",
+    "category": "RH",
+    "tags": [
+      "rh",
+      "admissão",
+      "onboarding"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-rh-admissao.md",
+    "license": "MIT",
+    "audience": "Empresas em crescimento"
+  },
+  {
+    "id": "tpl-marketing-calendario",
+    "name": "Calendário de marketing",
+    "description": "Planejar campanhas e conteúdos com responsável e orçamento.",
+    "category": "Marketing",
+    "tags": [
+      "marketing",
+      "conteúdo",
+      "campanhas"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-marketing-calendario.md",
+    "license": "MIT",
+    "audience": "Negócios com presença digital"
+  },
+  {
+    "id": "tpl-conciliacao",
+    "name": "Conciliação bancária",
+    "description": "Confrontar extrato com os lançamentos de caixa.",
+    "category": "Financeiro",
+    "tags": [
+      "conciliação",
+      "banco",
+      "extrato"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-conciliacao.md",
+    "license": "MIT",
+    "audience": "Qualquer negócio com conta bancária"
+  },
+  {
+    "id": "tpl-ponto-equilibrio",
+    "name": "Ponto de equilíbrio",
+    "description": "Calcular o volume mínimo para cobrir custos fixos e variáveis.",
+    "category": "Financeiro",
+    "tags": [
+      "ponto de equilíbrio",
+      "viabilidade"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-ponto-equilibrio.md",
+    "license": "MIT",
+    "audience": "Novos negócios e revisão de preços"
+  },
+  {
+    "id": "tpl-contrato-registro",
+    "name": "Registro de contrato simplificado",
+    "description": "Registrar partes, objeto, valores e vigência de contratos.",
+    "category": "Administrativo",
+    "tags": [
+      "contrato",
+      "jurídico"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-contrato-registro.md",
+    "license": "MIT",
+    "audience": "Negócios que contratam serviços ou fornecimentos"
+  }
+]

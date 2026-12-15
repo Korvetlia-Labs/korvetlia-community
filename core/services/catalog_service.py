@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: MIT
+"""Catálogo (produtos/serviços) e estoque — movimentos auditáveis."""
+
+from __future__ import annotations
+
+from core.repositories.database import Database, new_id
+
+
+class CatalogService:
+    def __init__(self, db: Database):
+        self.db = db
+        self.conn = db.conn
+
+    def create_product(
+        self,
+        sku: str,
+        name: str,
+        kind: str = "product",
+        price_cents: int = 0,
+        cost_cents: int = 0,
+        unit: str = "un",
+        **kw,
+    ) -> str:
+        if kind not in ("product", "service"):
+            raise ValueError("kind deve ser product ou service")
+        if price_cents < 0 or cost_cents < 0:
+            raise ValueError("preço/custo não podem ser negativos")
+        pid = new_id()
+        stock = 0 if kind == "service" else kw.get("stock_milli", 0)
+        with self.conn:
+            self.conn.execute(
+                """INSERT INTO products(id,sku,name,kind,category_id,unit,price_cents,cost_cents,
+                   stock_milli,min_stock_milli,description) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    pid,
+                    sku.strip(),
+                    name.strip(),
+                    kind,
+                    kw.get("category_id"),
+                    unit,
+                    price_cents,
+                    cost_cents,
+                    stock,
+                    kw.get("min_stock_milli", 0),
+                    kw.get("description", ""),
+                ),
+            )
+            self.db.audit("product", pid, "create", {"sku": sku})
+        return pid
+
+    def get_product(self, pid: str):
+        r = self.conn.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
+        return dict(r) if r else None
+
+    def get_by_sku(self, sku: str):
+        r = self.conn.execute("SELECT * FROM products WHERE sku=?", (sku,)).fetchone()
+        return dict(r) if r else None
+
+    def list_products(self, kind: str | None = None, search: str = "", only_active: bool = True):
+        sql = "SELECT * FROM products WHERE 1=1"
+        args = []
+        if only_active:
+            sql += " AND active=1"
+        if kind:
+            sql += " AND kind=?"
+            args.append(kind)
+        if search:
+            sql += " AND (name LIKE ? OR sku LIKE ?)"
+            args += [f"%{search}%"] * 2
+        sql += " ORDER BY name"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def update_product(self, pid: str, **kw) -> None:
+        allowed = {
+            "name",
+            "sku",
+            "unit",
+            "price_cents",
+            "cost_cents",
+            "category_id",
+            "min_stock_milli",
+            "description",
+            "active",
+        }
+        kw = {k: v for k, v in kw.items() if k in allowed}
+        if not kw:
+            return
+        sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
+        with self.conn:
+            self.conn.execute(f"UPDATE products SET {sets} WHERE id=?", (*kw.values(), pid))
+
+    def adjust_stock(
+        self,
+        product_id: str,
+        kind: str,
+        qty_milli: int,
+        unit_cost_cents: int = 0,
+        ref_type: str = "",
+        ref_id: str = "",
+        notes: str = "",
+    ) -> str:
+        """kind: in|out|adjust. 'adjust' define o saldo exato (qty_milli = novo saldo)."""
+        prod = self.get_product(product_id)
+        if not prod:
+            raise ValueError("produto não encontrado")
+        if prod["kind"] == "service":
+            raise ValueError("serviços não possuem estoque")
+        if kind not in ("in", "out", "adjust"):
+            raise ValueError("kind deve ser in, out ou adjust")
+        mid = new_id()
+        with self.conn:
+            if kind == "adjust":
+                delta = qty_milli - prod["stock_milli"]
+                new_stock = qty_milli
+                if new_stock < 0:
+                    raise ValueError("estoque não pode ser negativo")
+            elif kind == "in":
+                if qty_milli <= 0:
+                    raise ValueError("quantidade deve ser > 0")
+                delta, new_stock = qty_milli, prod["stock_milli"] + qty_milli
+            else:
+                if qty_milli <= 0:
+                    raise ValueError("quantidade deve ser > 0")
+                delta, new_stock = -qty_milli, prod["stock_milli"] - qty_milli
+                if new_stock < 0:
+                    raise ValueError("estoque insuficiente")
+            self.conn.execute(
+                "INSERT INTO stock_movements(id,product_id,kind,qty_milli,unit_cost_cents,ref_type,ref_id,notes) VALUES(?,?,?,?,?,?,?,?)",
+                (mid, product_id, kind, delta, unit_cost_cents, ref_type, ref_id, notes),
+            )
+            self.conn.execute("UPDATE products SET stock_milli=? WHERE id=?", (new_stock, product_id))
+            self.db.audit("product", product_id, "stock_" + kind, {"qty_milli": delta})
+        return mid
+
+    def movements(self, product_id: str):
+        return [
+            dict(r) for r in self.conn.execute("SELECT * FROM stock_movements WHERE product_id=? ORDER BY created_at, rowid", (product_id,))
+        ]
+
+    def low_stock(self):
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT * FROM products WHERE kind='product' AND active=1 AND stock_milli <= min_stock_milli ORDER BY name"
+            )
+        ]

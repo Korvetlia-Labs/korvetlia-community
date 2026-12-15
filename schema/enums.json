@@ -1,0 +1,14 @@
+{
+  "party_kind": ["customer", "supplier", "partner", "lead", "company", "person"],
+  "product_kind": ["product", "service"],
+  "sale_kind": ["quote", "order", "service_order", "sale"],
+  "sale_status": ["draft", "confirmed", "paid", "cancelled"],
+  "opportunity_stage": ["qualification", "proposal", "negotiation", "won", "lost"],
+  "opportunity_status": ["open", "won", "lost"],
+  "financial_direction": ["receivable", "payable"],
+  "financial_status": ["pending", "partial", "paid", "cancelled"],
+  "cash_kind": ["receipt", "payment", "transfer_in", "transfer_out", "reversal_receipt", "reversal_payment", "opening"],
+  "stock_kind": ["in", "out", "adjust"],
+  "category_kind": ["party", "product", "financial"],
+  "locale": ["pt-BR", "en-US", "es-419"]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Korvetlia Community canonical schema",
+  "version": 1,
+  "money": {"representation": "integer_cents", "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"},
+  "quantity": {"representation": "integer_milli_units", "note": "1000 = 1 unit"},
+  "entities": {
+    "parties": {"pk": "id (uuid)", "human_id": null, "fields": ["kind","name","document","email","phone","address","city","state","zip_code","country","origin","category_id","tags","notes","archived"]},
+    "contacts": {"pk": "id (uuid)", "fields": ["party_id","name","role","email","phone","notes"]},
+    "opportunities": {"pk": "id (uuid)", "fields": ["party_id","title","stage","value_cents","probability","expected_close_date","source","status","notes"]},
+    "categories": {"pk": "id (uuid)", "fields": ["kind","name","active"]},
+    "cost_centers": {"pk": "id (uuid)", "fields": ["name","active"]},
+    "financial_accounts": {"pk": "id (uuid)", "fields": ["name","kind","opening_balance_cents","active"]},
+    "products": {"pk": "id (uuid)", "human_id": "sku", "fields": ["sku","name","kind","category_id","unit","price_cents","cost_cents","stock_milli","min_stock_milli","active","description"]},
+    "stock_movements": {"pk": "id (uuid)", "fields": ["product_id","kind","qty_milli","unit_cost_cents","ref_type","ref_id","notes"]},
+    "sales": {"pk": "id (uuid)", "human_id": "number (SAL/ORC/OS-####)", "fields": ["kind","party_id","status","competence_date","discount_cents","total_cents","notes"]},
+    "sale_items": {"pk": "id (uuid)", "fields": ["sale_id","product_id","description","qty_milli","unit_price_cents","discount_cents","line_total_cents"]},
+    "purchases": {"pk": "id (uuid)", "human_id": "number (COM-####)", "fields": ["supplier_party_id","status","competence_date","discount_cents","total_cents","notes"]},
+    "purchase_items": {"pk": "id (uuid)", "fields": ["purchase_id","product_id","description","qty_milli","unit_cost_cents","line_total_cents"]},
+    "financial_entries": {"pk": "id (uuid)", "human_id": "number (REC/PAG-####)", "fields": ["direction","party_id","category_id","cost_center_id","account_id","description","amount_cents","paid_cents","due_date","competence_date","status","sale_id","purchase_id","installment_index","installment_total","recurrence_group","notes"]},
+    "cash_movements": {"pk": "id (uuid)", "fields": ["financial_entry_id","account_id","kind","amount_cents","occurred_date","description","transfer_group","reverses_movement_id","reversed"]},
+    "audit_log": {"pk": "id (uuid)", "fields": ["entity","entity_id","action","details"]},
+    "library_favorites": {"pk": "kind+item_id", "fields": ["kind","item_id"]}
+  },
+  "rules": [
+    "Transferências entre contas próprias geram transfer_in/transfer_out e nunca receita/despesa.",
+    "Estorno cria movimento reverso; nunca apaga o lançamento original.",
+    "Cancelamento não apaga movimentações; exige paid_cents=0.",
+    "Competência (competence_date) é separada da data de caixa (occurred_date).",
+    "Confirmar venda gera no máximo um recebível; confirmar compra gera no máximo um pagável."
+  ]
+}

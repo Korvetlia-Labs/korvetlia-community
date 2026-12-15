@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: MIT
+import pytest
+
+from core.repositories.database import Database
+from core.services import (
+    CatalogService,
+    CrmService,
+    DashboardService,
+    FinanceService,
+    ImportExportService,
+    LibraryService,
+    SalesService,
+)
+
+
+class Env:
+    def __init__(self):
+        self.db = Database(":memory:")
+        self.finance = FinanceService(self.db)
+        self.catalog = CatalogService(self.db)
+        self.crm = CrmService(self.db)
+        self.sales = SalesService(self.db, self.catalog, finance=self.finance)
+        self.dashboard = DashboardService(self.db, self.finance)
+        self.library = LibraryService(self.db)
+        self.import_export = ImportExportService(self.db)
+        self.account = self.finance.list_accounts()[0]["id"]
+
+
+@pytest.fixture()
+def env():
+    return Env()

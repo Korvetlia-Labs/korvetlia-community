@@ -1,0 +1,15 @@
+{
+  "rounding": "ROUND_HALF_UP",
+  "calculations": [
+    {"id": "margin_pct", "formula": "(price-cost)/price*100", "note": "Margem ≠ markup"},
+    {"id": "markup_pct", "formula": "(price-cost)/cost*100"},
+    {"id": "price_from_markup", "formula": "cost*(1+markup/100)"},
+    {"id": "discount", "formula": "value*(1-discount_pct/100)"},
+    {"id": "commission", "formula": "base*rate_pct/100"},
+    {"id": "simple_interest", "formula": "principal*rate_per_period*periods"},
+    {"id": "compound_interest", "formula": "principal*((1+rate)^periods-1)"},
+    {"id": "financing_payment", "formula": "P*r/(1-(1+r)^-n)"},
+    {"id": "break_even_units", "formula": "fixed_costs/(price-variable_unit_cost)"},
+    {"id": "split_installments", "formula": "divmod in cents; remainder goes one cent per installment from the first"}
+  ]
+}

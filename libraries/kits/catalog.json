@@ -1,0 +1,190 @@
+[
+  {
+    "id": "kit-mei",
+    "name": "Kit MEI — abertura e rotina",
+    "description": "Organizar abertura, rotina mensal e controles do MEI.",
+    "category": "MEI",
+    "tags": [
+      "mei",
+      "autônomo"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-mei.md",
+    "license": "MIT",
+    "audience": "MEI e autônomos formalizados"
+  },
+  {
+    "id": "kit-autonomo-servicos",
+    "name": "Kit para autônomos e prestadores de serviços",
+    "description": "Propostas, ordens de serviço e financeiro de quem vende serviços.",
+    "category": "Prestação de serviços",
+    "tags": [
+      "autônomo",
+      "serviços",
+      "freelancer"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-autonomo-servicos.md",
+    "license": "MIT",
+    "audience": "Prestadores, freelancers e consultores"
+  },
+  {
+    "id": "kit-loja-varejo",
+    "name": "Kit para lojas e varejo",
+    "description": "Estoque, compras, vendas e margem para varejo.",
+    "category": "Varejo",
+    "tags": [
+      "loja",
+      "varejo",
+      "estoque"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-loja-varejo.md",
+    "license": "MIT",
+    "audience": "Lojas físicas e pequenos varejos"
+  },
+  {
+    "id": "kit-ecommerce",
+    "name": "Kit para comércio eletrônico",
+    "description": "Operar catálogo, pedidos e recebíveis de loja virtual.",
+    "category": "E-commerce",
+    "tags": [
+      "ecommerce",
+      "loja virtual"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-ecommerce.md",
+    "license": "MIT",
+    "audience": "Lojas virtuais e vendedores em marketplaces"
+  },
+  {
+    "id": "kit-agencia-consultoria",
+    "name": "Kit para agências e consultores",
+    "description": "Projetos, propostas recorrentes e carteira de clientes.",
+    "category": "Agências",
+    "tags": [
+      "agência",
+      "consultoria",
+      "projetos"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-agencia-consultoria.md",
+    "license": "MIT",
+    "audience": "Agências de marketing/comunicação e consultorias"
+  },
+  {
+    "id": "kit-oficina",
+    "name": "Kit para oficinas",
+    "description": "Ordens de serviço, peças e mão de obra para oficinas.",
+    "category": "Oficinas",
+    "tags": [
+      "oficina",
+      "ordem de serviço"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-oficina.md",
+    "license": "MIT",
+    "audience": "Oficinas mecânicas e assistência técnica"
+  },
+  {
+    "id": "kit-alimentacao",
+    "name": "Kit para alimentação",
+    "description": "Fichas técnicas, custo de prato e insumos.",
+    "category": "Alimentação",
+    "tags": [
+      "alimentação",
+      "restaurante",
+      "fichas"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-alimentacao.md",
+    "license": "MIT",
+    "audience": "Restaurantes, marmitas, lanchonetes e confeitaria"
+  },
+  {
+    "id": "kit-locacoes",
+    "name": "Kit para locações",
+    "description": "Bens locados, prazos de retirada/devolução e cobranças.",
+    "category": "Locações",
+    "tags": [
+      "locação",
+      "aluguel",
+      "ativos"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-locacoes.md",
+    "license": "MIT",
+    "audience": "Locadoras de equipamentos, veículos e espaços"
+  },
+  {
+    "id": "kit-representante-comercial",
+    "name": "Kit para representantes comerciais",
+    "description": "Carteira, visitas, pedidos e comissões.",
+    "category": "Vendas",
+    "tags": [
+      "representante",
+      "comercial"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-representante-comercial.md",
+    "license": "MIT",
+    "audience": "Representantes comerciais autônomos"
+  },
+  {
+    "id": "kit-gestao-financeira",
+    "name": "Kit de gestão financeira completa",
+    "description": "Rotina completa: tesouraria, competência, DRE e conciliação.",
+    "category": "Financeiro",
+    "tags": [
+      "financeiro",
+      "gestão",
+      "indicadores"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-gestao-financeira.md",
+    "license": "MIT",
+    "audience": "Qualquer empresa com contas a pagar/receber"
+  },
+  {
+    "id": "kit-catalogo",
+    "name": "Kit de catálogo: produtos e serviços",
+    "description": "Padronizar cadastro, preços e estoque mínimo.",
+    "category": "Catálogo",
+    "tags": [
+      "catálogo",
+      "produtos",
+      "serviços"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-catalogo.md",
+    "license": "MIT",
+    "audience": "Negócios com produtos e/ou serviços"
+  },
+  {
+    "id": "kit-planejamento-negocio",
+    "name": "Kit de planejamento do negócio",
+    "description": "Plano enxuto, metas e indicadores do trimestre.",
+    "category": "Planejamento",
+    "tags": [
+      "planejamento",
+      "estratégia",
+      "metas"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "kit-planejamento-negocio.md",
+    "license": "MIT",
+    "audience": "Empreendedores e gestores"
+  }
+]
