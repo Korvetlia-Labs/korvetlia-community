@@ -7,7 +7,7 @@ Validado em dispositivo real · Publicado · Bloqueado por infraestrutura · Blo
 |---|---|---|---|---|---|
 | Linux | x86_64 | AppImage, DEB, RPM, TAR.GZ | PyInstaller onedir em runner nativo | smoke headless (inicialização, loop, SQLite v3) | Publicado (v0.1.0 onefile; pacotes da v0.2.0 via `packaging-linux.yml`) |
 | Linux | ARM64 | AppImage, DEB, RPM, TAR.GZ | PyInstaller em `ubuntu-24.04-arm` | smoke headless no runner ARM | Aguardando evidência do workflow `packaging-linux` |
-| Windows | x86_64 | ZIP portátil, instalador EXE (Inno) | PyInstaller onedir em `windows-latest` | smoke headless no runner | Aguardando evidência do workflow `packaging-windows` |
+| Windows | x86_64 | ZIP portátil, instalador EXE (Inno) | PyInstaller onedir em `windows-latest` | smoke headless no runner | **Empacotado em CI** (run 49874284186, job x64 verde; artefato `windows-x64-main`) |
 | Windows | ARM64 | ZIP portátil (Inno bloqueado) | **Bloqueado**: `kivy_deps.gstreamer_dev~=0.3.3` não possui wheel para ARM64 no PyPI; Kivy não instala no runner ARM64 | — | Bloqueado por dependência upstream (Kivy/gstreamer_dev) |
 | Windows | x86_64/ARM64 | MSI | WiX | — | Não produzido na v0.2.0 (sem declaração de suporte; EXE/ZIP são os formatos oficiais) |
 | macOS | ARM64 | .app (DMG/PKG/ZIP), assinatura ad-hoc | PyInstaller `--windowed` em `macos-latest` | smoke do binário interno | Aguardando evidência do workflow `packaging-macos` |
