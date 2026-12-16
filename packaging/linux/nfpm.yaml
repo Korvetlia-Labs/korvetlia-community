@@ -1,0 +1,23 @@
+# Configuração nfpm (DEB/RPM) — o workflow ajusta arch/version por ambiente.
+# Conteúdo: árvore onedir do PyInstaller em dist/appdir/korvetlia-community/
+name: korvetlia-community
+arch: amd64
+platform: linux
+version: "0.2.0"
+section: default
+priority: optional
+maintainer: Korvetlia Community contributors
+description: |
+  Plataforma livre de gestão empresarial (CRM, ERP, financeiro, calculadoras,
+  templates, kits e planilha). Offline-first, SQLite local, licença MIT.
+license: MIT
+contents:
+  - src: dist/appdir/korvetlia-community/
+    dst: /opt/korvetlia-community
+  - src: packaging/linux/korvetlia-community.desktop
+    dst: /usr/share/applications/korvetlia-community.desktop
+  - src: assets/brand/optimized/icon-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/korvetlia-community.png
+  - src: dist/appdir/korvetlia-community/korvetlia-community
+    dst: /usr/bin/korvetlia-community
+    type: symlink

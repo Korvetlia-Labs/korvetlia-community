@@ -1,0 +1,27 @@
+# Matriz de suporte multiplataforma — Korvetlia Community
+
+Estados possíveis: Implementado · Compilado · Empacotado · Testado em CI · Smoke aprovado ·
+Validado em dispositivo real · Publicado · Bloqueado por infraestrutura · Bloqueado por dependência upstream.
+
+| Sistema | Arquitetura | Formatos | Build | Testes | Status |
+|---|---|---|---|---|---|
+| Linux | x86_64 | AppImage, DEB, RPM, TAR.GZ | PyInstaller onedir em runner nativo | smoke headless (inicialização, loop, SQLite v3) | Publicado (v0.1.0 onefile; pacotes da v0.2.0 via `packaging-linux.yml`) |
+| Linux | ARM64 | AppImage, DEB, RPM, TAR.GZ | PyInstaller em `ubuntu-24.04-arm` | smoke headless no runner ARM | Aguardando evidência do workflow `packaging-linux` |
+| Windows | x86_64 | ZIP portátil, instalador EXE (Inno) | PyInstaller onedir em `windows-latest` | smoke headless no runner | Aguardando evidência do workflow `packaging-windows` |
+| Windows | ARM64 | ZIP portátil, instalador EXE (Inno) | PyInstaller em `windows-11-arm` | smoke headless no runner | Aguardando evidência (runner ARM64 preview) |
+| Windows | x86_64/ARM64 | MSI | WiX | — | Não produzido na v0.2.0 (sem declaração de suporte; EXE/ZIP são os formatos oficiais) |
+| macOS | ARM64 | .app (DMG/PKG/ZIP), assinatura ad-hoc | PyInstaller `--windowed` em `macos-14` | smoke do binário interno | Aguardando evidência do workflow `packaging-macos` |
+| macOS | Intel x86_64 | .app (DMG/PKG/ZIP), ad-hoc | `macos-13` (runner Intel pode estar indisponível) | smoke do binário interno | Aguardando evidência / possível bloqueio de runner |
+| macOS | Universal2 | DMG, ZIP (lipo) | mescla dos bundles via `packaging/macos/universal2_merge.py` | `file`/lipo + smoke | Aguardando evidência dos dois builds |
+| Android | arm64-v8a (+armeabi-v7a, x86_64 no mesmo APK de debug) | APK (Buildozer/p4a) | ubuntu-latest, JDK 17 | inspeção do APK (sem device/emulador no CI) | Aguardando evidência; validação em dispositivo pendente |
+| Android | — | AAB | p4a | — | Não produzido ainda (sem declaração) |
+| iOS | ARM64 | IPA **não-assinado** (tentativa via kivy-ios) | `macos-14`, `CODE_SIGNING_ALLOWED=NO` | compilação apenas | Bloqueado sem certificados/perfil do proprietário — ver IOS_BUILD.md |
+
+## Notas
+
+- Binário x86_64 **não** é anunciado como ARM64 nativo em nenhum destino; cada artefato é
+  construído no runner da sua arquitetura (ou cross via p4a, que compila para o alvo).
+- macOS: sem Developer ID/notarização — artefatos ad-hoc podem exigir remoção de quarentena
+  (`xattr -dr com.apple.quarantine`) pelo usuário. Ver MACOS_PACKAGING.md.
+- Android: APK de debug assinado com chave de debug gerada no CI (não é chave de release).
+- Windows: instaladores não assinados podem disparar o SmartScreen.

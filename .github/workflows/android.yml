@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: MIT
+# Android via Buildozer/python-for-android: APK (debug) + tentativa de AAB.
+# Ver docs/ANDROID_BUILD.md para limitações de assinatura/validação em dispositivo.
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Dependências do sistema (Buildozer)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential ccache git python3-pip unzip zip libncurses5-dev \
+            libncursesw5-dev libtinfo5 libzstd-dev libsdl2-dev libsdl2-image-dev libsdl2-mixer-dev \
+            libsdl2-ttf-dev autopoint gettext libltdl-dev libffi-dev libssl-dev
+      - name: Instalar Buildozer
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install buildozer "cython<3"
+      - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
+        run: |
+          buildozer android debug
+          ls -lh bin/
+      - name: Inspeção do APK
+        run: |
+          APK=$(ls bin/*.apk | head -1)
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          z = zipfile.ZipFile(sys.argv[1])
+          names = z.namelist()
+          assert any(n.endswith(".so") for n in names), "sem bibliotecas nativas"
+          assert any("kivy" in n.lower() for n in names) or any(n.endswith(".py") for n in names)
+          print(f"APK OK: {len(names)} entradas")
+          PY
+      - name: Renomear artefato
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)"; fi
+          cp bin/*.apk "korvetlia-community-${V}-android.apk"
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-apk-${{ github.ref_name }}
+          path: korvetlia-community-${{ env.VERSION }}-android.apk
+          retention-days: 30
+          if-no-files-found: error

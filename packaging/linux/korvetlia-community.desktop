@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Korvetlia Community
+GenericName=Gestão empresarial
+Comment=CRM, ERP, financeiro, calculadoras, templates, kits e planilha (offline-first, MIT)
+Exec=korvetlia-community
+Icon=korvetlia-community
+Terminal=false
+Categories=Office;Finance;
+Keywords=erp;crm;finanças;gestão;planilha;
+StartupWMClass=korvetlia-community
