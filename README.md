@@ -115,3 +115,11 @@ MIT — veja [`LICENSE`](LICENSE). Dependências de terceiros em [`THIRD_PARTY_N
 
 **Korvetlia Community** — software livre da família Korvetlia, independente do Korvetlia Suite (proprietário),
 com código, repositório, identidade e governança próprios.
+
+---
+
+### ☕ Apoie meus projetos
+
+Gostou do meu trabalho? Sua contribuição ajuda a manter e desenvolver softwares, aplicativos, ferramentas digitais e projetos open source.
+
+<a href="https://www.buymeacoffee.com/jonathandebrito" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" style="height: 60px !important;width: 217px !important;" ></a>
