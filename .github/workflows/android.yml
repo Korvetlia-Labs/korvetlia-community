@@ -37,6 +37,19 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install buildozer "cython<3"
+      - name: Ajustar build-tools do Buildozer (evitar 38.0.0rc1 inexistente)
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib, re
+          # buildozer 1.x hardcoda 38.0.0rc1 em alguns builds; forca para a versao disponivel
+          for path in pathlib.Path("/home/runner/.local", "/usr/lib/python3/dist-packages", "/opt/hostedtoolcache").rglob("buildozer*.py"):
+              text = path.read_text(errors="ignore")
+              if "38.0.0rc1" in text:
+                  path.write_text(text.replace("38.0.0rc1", "34.0.0"))
+                  print("patched", path)
+          PYEOF
+          grep -rn "38.0.0rc1" /home/runner/.buildozer 2>/dev/null | head -3 || true
+
       - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
         run: |
           buildozer android debug
