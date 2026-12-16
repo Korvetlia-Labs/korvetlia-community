@@ -25,6 +25,21 @@ fiel ao esquema canônico em `../schema/`. Valores monetários na planilha em **
 Painel · Configurações · Cadastros · CRM · Produtos/Serviços · Vendas · Compras · Estoque ·
 Financeiro · Contas a Pagar/Receber · Fluxo de Caixa · Calculadoras · Templates/Kits · Dicionário.
 
+## Abas (29)
+
+Painel · Configurações · Cadastros · CRM · Produtos/Serviços · Vendas · Compras · Estoque ·
+Financeiro · Contas a Receber · Contas a Pagar · Fluxo de Caixa · Calculadoras · Templates/Kits ·
+Dicionário · Início · Atividades · Contratos · Projetos · Tarefas · Comissões · Categorias ·
+Centros de Custo · Metas · Extrato · Relatórios · Modelo DRE · Modelo Orçamento · Modelo Funil.
+
+## Padrão visual
+
+- Cabeçalhos esmeralda com texto branco em negrito; coluna de rótulos em negrito nas abas de leitura.
+- **Amarelo-claro = célula de entrada; verde-claro = fórmula calculada** (não sobrescreva).
+- Percentuais em pontos percentuais (0–100), como no aplicativo; valores monetários em R$ (BRL).
+- A coluna **Unidade** (Painel/Relatórios) distingue valores em R$ de quantidades.
+- Impressão em A4 paisagem com área de impressão por aba e cabeçalho repetido.
+
 ## Qualidade verificada
 
 - Fórmulas auditáveis (margem × markup separados, SUMIF no Painel, saldo acumulado com guarda para linhas vazias).

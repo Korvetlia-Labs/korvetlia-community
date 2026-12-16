@@ -73,4 +73,4 @@ def test_ods_recalculates_in_libreoffice(generated, tmp_path):
 
     wb = load_workbook(tmp_path / "korvetlia-community.xlsx", data_only=True)
     assert wb["Painel"]["B2"].value == 700  # saldo: 1000 + 500 − 800
-    assert wb["Calculadoras"]["E2"].value == pytest.approx(0.4)
+    assert wb["Calculadoras"]["E2"].value == pytest.approx(40.0)  # margem em pontos percentuais (0-100), como no app

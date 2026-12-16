@@ -17,35 +17,39 @@ SCHEMA_VERSION = 1
 SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
     (
         "Painel",
-        ["Indicador", "Valor (R$)", "Observação"],
+        ["Indicador", "Valor", "Unidade", "Observação"],
         [
-            ["Saldo em caixa (Fluxo_Caixa)", "=Fluxo_Caixa!E1000", "Saldo da última linha movimentada"],
+            ["Saldo em caixa (Fluxo_Caixa)", "=Fluxo_Caixa!E1000", "R$", "Saldo da última linha movimentada"],
             [
                 "Total de entradas",
                 '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)',
+                "R$",
                 "Soma de entradas",
             ],
             [
                 "Total de saídas",
                 '=SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)',
+                "R$",
                 "Soma de saídas",
             ],
-            ["Resultado (entradas − saídas)", "=B3-B4", ""],
+            ["Resultado (entradas − saídas)", "=B3-B4", "R$", ""],
             [
                 "Total a receber (em aberto)",
                 '=SUMIF(Contas_Receber!H2:H1000,"Pendente",Contas_Receber!E2:E1000)+SUMIF(Contas_Receber!H2:H1000,"Parcial",Contas_Receber!G2:G1000)',
+                "R$",
                 "Ver aba Contas_Receber",
             ],
             [
                 "Total a pagar (em aberto)",
                 '=SUMIF(Contas_Pagar!H2:H1000,"Pendente",Contas_Pagar!E2:E1000)+SUMIF(Contas_Pagar!H2:H1000,"Parcial",Contas_Pagar!G2:G1000)',
+                "R$",
                 "Ver aba Contas_Pagar",
             ],
-            ["Comissões sobre vendas (R$)", "=SUM(Comissoes!G2:G1000)", "Aba Comissoes (base x alíquota)"],
-            ["Atividades pendentes", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "Aba Atividades"],
-            ["Projetos ativos", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "Aba Projetos"],
+            ["Comissões sobre vendas", "=SUM(Comissoes!G2:G1000)", "R$", "Aba Comissoes (base × alíquota)"],
+            ["Atividades pendentes", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "qtd", "Aba Atividades"],
+            ["Projetos ativos", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "qtd", "Aba Projetos"],
         ],
-        [38, 18, 44],
+        [38, 18, 10, 40],
     ),
     (
         "Configuracoes",
@@ -123,8 +127,8 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
                 "un",
                 60.00,
                 100.00,
-                '=IF(F2>0,(F2-E2)/F2,"")',
-                '=IF(E2>0,(F2-E2)/E2,"")',
+                '=IF(F2>0,(F2-E2)/F2*100,"")',
+                '=IF(E2>0,(F2-E2)/E2*100,"")',
                 10,
                 2,
             ],
@@ -229,16 +233,16 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
                 100.00,
                 60.00,
                 "",
-                '=IF(B2>0,(B2-C2)/B2,"")',
-                "(preço − custo) / preço. A=preço, B=custo",
+                '=IF(B2>0,(B2-C2)/B2*100,"")',
+                "(preço − custo) / preço × 100. A=preço, B=custo",
             ],
             [
                 "Markup sobre custo (%)",
                 100.00,
                 60.00,
                 "",
-                '=IF(C3>0,(B3-C3)/C3,"")',
-                "(preço − custo) / custo — DIFERENTE da margem. A=preço, B=custo",
+                '=IF(C3>0,(B3-C3)/C3*100,"")',
+                "(preço − custo) / custo × 100 — DIFERENTE da margem. A=preço, B=custo",
             ],
             [
                 "Preço por markup (R$)",
@@ -369,7 +373,7 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
                 "2026-06-30",
                 '=COUNTIFS(Tarefas!A2:A1000,A2,Tarefas!E2:E1000,"Concluída")',
                 "=COUNTIF(Tarefas!A2:A1000,A2)",
-                '=IF(I2=0,"",H2/I2)',
+                '=IF(I2=0,"",H2/I2*100)',
             ],
         ],
         [12, 26, 26, 12, 16, 12, 12, 16, 14, 12],
@@ -415,8 +419,8 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
         "Metas",
         ["Indicador", "Meta", "Realizado", "Desvio %"],
         [
-            ["Receita mensal (R$)", 20000.00, 15000.00, '=IF(B2=0,"",(C2-B2)/B2)'],
-            ["Conversão de propostas (%)", 50, 40, '=IF(B3=0,"",(C3-B3)/B3)'],
+            ["Receita mensal (R$)", 20000.00, 15000.00, '=IF(B2=0,"",(C2-B2)/B2*100)'],
+            ["Conversão de propostas (%)", 50, 40, '=IF(B3=0,"",(C3-B3)/B3*100)'],
         ],
         [34, 16, 16, 14],
     ),
@@ -432,20 +436,21 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
     ),
     (
         "Relatorios",
-        ["Relatório", "Valor (R$)", "Fonte"],
+        ["Relatório", "Valor", "Unidade", "Fonte"],
         [
-            ["Receitas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)', "Fluxo_Caixa"],
-            ["Despesas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)', "Fluxo_Caixa"],
+            ["Receitas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)', "R$", "Fluxo_Caixa"],
+            ["Despesas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)', "R$", "Fluxo_Caixa"],
             [
                 "Resultado de caixa",
                 '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)-SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)',
+                "R$",
                 "Fluxo_Caixa",
             ],
-            ["Comissões de vendas", "=SUM(Comissoes!G2:G1000)", "Comissoes"],
-            ["Atividades pendentes (qtd)", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "Atividades"],
-            ["Projetos ativos (qtd)", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "Projetos"],
+            ["Comissões de vendas", "=SUM(Comissoes!G2:G1000)", "R$", "Comissoes"],
+            ["Atividades pendentes", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "qtd", "Atividades"],
+            ["Projetos ativos", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "qtd", "Projetos"],
         ],
-        [34, 18, 30],
+        [34, 18, 10, 28],
     ),
     (
         "Modelo_DRE",
@@ -479,8 +484,8 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
             ["Proposta", 8, 60000.00],
             ["Negociação", 3, 30000.00],
             ["Ganhos", 2, 20000.00],
-            ["Conversão qualificação→proposta", '=IF(B2=0,"",B3/B2)', ""],
-            ["Conversão proposta→ganho", '=IF(B3=0,"",B5/B3)', ""],
+            ["Conversão qualificação→proposta", '=IF(B2=0,"",B3/B2*100)', ""],
+            ["Conversão proposta→ganho", '=IF(B3=0,"",B5/B3*100)', ""],
         ],
         [38, 18, 24],
     ),
@@ -501,11 +506,16 @@ INSTRUCOES_EXTRA = [
 ]
 
 
+NUMBER_BRL = '"R$" #,##0.00'
+NUMBER_PCT = '0.00"%"'
+
+
 def _to_xlsx(path: Path) -> Path:
     from openpyxl import Workbook
     from openpyxl.formatting.rule import CellIsRule
     from openpyxl.styles import Alignment, Font, PatternFill
     from openpyxl.worksheet.datavalidation import DataValidation
+    from openpyxl.worksheet.properties import PageSetupProperties
 
     wb = Workbook()
     wb.remove(wb.active)
@@ -521,13 +531,33 @@ def _to_xlsx(path: Path) -> Path:
         input_fill = PatternFill("solid", fgColor="FFF8DC")
         calc_fill = PatternFill("solid", fgColor="E8F5EE")
         for i, row in enumerate(rows, start=2):
+            kinds = _row_kinds(headers, row)
             for j, v in enumerate(row, start=1):
                 c = ws.cell(row=i, column=j, value=v)
                 c.fill = calc_fill if (isinstance(v, str) and v.startswith("=")) else input_fill
+                kind = kinds[j - 1] if j - 1 < len(kinds) else "plain"
+                if kind == "brl":
+                    c.number_format = NUMBER_BRL
+                elif kind == "pct":
+                    c.number_format = NUMBER_PCT
         for j, w in enumerate(widths, start=1):
             ws.column_dimensions[ws.cell(row=1, column=j).column_letter].width = w
         ws.freeze_panes = "A2"
         ws.auto_filter.ref = ws.dimensions
+        ws.sheet_properties.tabColor = "008F65"
+        ws.row_dimensions[1].height = 28
+        if name in ("Painel", "Relatorios", "Inicio", "Modelo_DRE", "Dicionario", "Configuracoes"):
+            ws.sheet_view.showGridLines = False
+            ws.column_dimensions["A"].font = Font(bold=True)
+            for r in range(2, ws.max_row + 1):
+                ws.cell(row=r, column=1).font = Font(bold=True)
+        ws.page_setup.paperSize = ws.PAPERSIZE_A4
+        ws.page_setup.orientation = "landscape"
+        ws.page_setup.fitToWidth = 1
+        ws.page_setup.fitToHeight = 0
+        ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+        ws.print_title_rows = "1:1"
+        ws.print_area = _print_area(name, headers, rows)
 
     # validações de lista (XLSX)
     def add_list(sheet, rng, options):
@@ -550,7 +580,9 @@ def _to_xlsx(path: Path) -> Path:
     # pré-preenche a fórmula de saldo do Fluxo_Caixa até a linha 1000 (Painel referencia E1000)
     ws_fc = wb["Fluxo_Caixa"]
     for r in range(5, 1001):
-        ws_fc.cell(row=r, column=5, value=f'=E{r - 1}+IF(C{r}="Entrada",IF(D{r}="",0,D{r}),-IF(D{r}="",0,D{r}))')
+        ws_fc.cell(row=r, column=4).number_format = NUMBER_BRL
+        saldo = ws_fc.cell(row=r, column=5, value=f'=E{r - 1}+IF(C{r}="Entrada",IF(D{r}="",0,D{r}),-IF(D{r}="",0,D{r}))')
+        saldo.number_format = NUMBER_BRL
     # formatação condicional simples: saldo negativo em Fluxo_Caixa
     wb["Fluxo_Caixa"].conditional_formatting.add(
         "E2:E1000",
@@ -564,6 +596,9 @@ def _to_xlsx(path: Path) -> Path:
         r += 1
         ws.cell(row=r, column=1, value=text)
         r += 2
+    wb.properties.title = "Korvetlia Community"
+    wb.properties.creator = "Korvetlia Community contributors"
+    wb.properties.description = "Planilha independente de gestão empresarial (MIT)"
     wb.active = wb["Painel"]
     path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(path)
@@ -587,77 +622,175 @@ def _ods_formula(expr: str) -> str:
     return "".join(out)
 
 
+def _fmt_br(value) -> str:
+    """Formata número no padrão brasileiro (milhar '.', decimal ',')."""
+    txt = f"{float(value):,.2f}"
+    return txt.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _print_area(name, headers, rows) -> str:
+    """Intervalo impresso por aba: dados usados (Fluxo_Caixa não imprime 1000 linhas vazias)."""
+    from openpyxl.utils import get_column_letter
+
+    last_col = get_column_letter(max(len(headers), 1))
+    if name == "Fluxo_Caixa":
+        last_row = 60
+    else:
+        last_row = len(rows) + 1 + (2 * len(INSTRUCOES_EXTRA) if name == "Calculadoras" else 0)
+    return f"A1:{last_col}{max(last_row, 2)}"
+
+
+def _col_kind(header) -> str:
+    h = str(header)
+    if "(R$" in h:
+        return "brl"
+    if "%" in h:
+        return "pct"
+    return "plain"
+
+
+def _row_kinds(headers, row) -> list[str]:
+    """Tipo por célula; a coluna Unidade (quando existe) define o formato do valor à esquerda."""
+    kinds = [_col_kind(h) for h in headers]
+    if "Unidade" in headers:
+        u = headers.index("Unidade")
+        if 0 < u < len(row):
+            unit = str(row[u]).strip()
+            kinds[u - 1] = "brl" if unit == "R$" else "pct" if unit == "%" else "plain"
+    return kinds
+
+
 def _to_ods(path: Path) -> Path:
-    from odf.style import Style, TableCellProperties, TableColumnProperties, TextProperties
-    from odf.table import Table, TableCell, TableColumn, TableRow
+    from odf.number import CurrencyStyle, CurrencySymbol, Number, NumberStyle
+    from odf.number import Text as NumText
+    from odf.style import (
+        MasterPage,
+        PageLayout,
+        PageLayoutProperties,
+        Style,
+        TableCellProperties,
+        TableColumnProperties,
+        TableProperties,
+        TextProperties,
+    )
+    from odf.table import Table, TableCell, TableColumn, TableHeaderRows, TableRow
     from odf.text import P
 
     doc = OpenDocumentSpreadsheetCompat()
+    auto = doc._doc.automaticstyles
 
-    # Identidade esmeralda na planilha: cabeçalho escuro, entrada em amarelo-claro, fórmula em verde-claro.
-    def _cell_style(name, background):
-        style = Style(name=name, family="table-cell")
-        style.addElement(TableCellProperties(attributes={"backgroundcolor": background}))
-        doc._doc.automaticstyles.addElement(style)
+    def _style(name, family, element, **attrs):
+        s = Style(name=name, family=family, **attrs)
+        s.addElement(element)
+        auto.addElement(s)
+        return name
+
+    # formatos numéricos: R$ 1.234,56 e 12,34%
+    cur = CurrencyStyle(name="kc-brl")
+    cur.addElement(CurrencySymbol(text="R$ "))
+    cur.addElement(Number(decimalplaces="2", grouping="true", minintegerdigits="1"))
+    doc._doc.styles.addElement(cur)
+    pct = NumberStyle(name="kc-pct")
+    pct.addElement(Number(decimalplaces="2", minintegerdigits="1"))
+    pct.addElement(NumText(text="%"))
+    doc._doc.styles.addElement(pct)
+
+    def _cell_style(name, background, number=None):
+        s = Style(name=name, family="table-cell", datastylename=number)
+        s.addElement(TableCellProperties(attributes={"backgroundcolor": background, "padding": "0.08cm"}))
+        auto.addElement(s)
         return name
 
     _cell_style("kc-header", "#008F65")
     _cell_style("kc-input", "#FFF8DC")
     _cell_style("kc-calc", "#E8F5EE")
-    header_text = Style(name="kc-header-text", family="text")
-    header_text.addElement(TextProperties(attributes={"color": "#FFFFFF", "fontweight": "bold"}))
-    doc._doc.automaticstyles.addElement(header_text)
+    _cell_style("kc-input-brl", "#FFF8DC", "kc-brl")
+    _cell_style("kc-calc-brl", "#E8F5EE", "kc-brl")
+    _cell_style("kc-input-pct", "#FFF8DC", "kc-pct")
+    _cell_style("kc-calc-pct", "#E8F5EE", "kc-pct")
 
-    def cell(value, formula=False):
+    htext = Style(name="kc-header-text", family="text")
+    htext.addElement(TextProperties(attributes={"color": "#FFFFFF", "fontweight": "bold"}))
+    auto.addElement(htext)
+    bold = Style(name="kc-bold", family="text")
+    bold.addElement(TextProperties(attributes={"fontweight": "bold"}))
+    auto.addElement(bold)
+
+    READ_SHEETS = ("Painel", "Relatorios", "Inicio", "Modelo_DRE", "Configuracoes", "Dicionario")
+
+    col_styles: dict = {}
+
+    def _col_style(cm):
+        key = f"kc-col-{str(cm).replace('.', '_')}"
+        if key not in col_styles:
+            _style(key, "table-column", TableColumnProperties(columnwidth=f"{cm}cm"))
+            col_styles[key] = key
+        return key
+
+    # página A4 paisagem com margens de 1 cm (legível ao abrir/imprimir no LibreOffice)
+    page = PageLayout(name="kc-page")
+    page.addElement(PageLayoutProperties(printorientation="landscape", margin="1cm", pagewidth="29.7cm", pageheight="21cm"))
+    auto.addElement(page)
+    doc._doc.masterstyles.addElement(MasterPage(name="kc-master", pagelayoutname="kc-page"))
+    _style("ta-kc", "table", TableProperties(), masterpagename="kc-master")
+
+    def _cell(value, kind="plain", formula=False, bold=False):
+        suffix = {"brl": "-brl", "pct": "-pct"}.get(kind, "")
+        style = ("kc-calc" if formula else "kc-input") + suffix
         if formula:
-            c = TableCell(valuetype="float", stylename="kc-calc")
+            c = TableCell(valuetype="float", stylename=style)
             c.setAttribute("formula", f"of:={_ods_formula(value)}")
             c.addElement(P(text=""))
             return c
         if isinstance(value, (int, float)):
-            c = TableCell(valuetype="float", value=str(value), stylename="kc-input")
-            c.addElement(P(text=str(value)))
+            c = TableCell(valuetype="float", value=str(value), stylename=style)
+            if kind == "brl":
+                shown = f"R$ {_fmt_br(value)}"
+            elif kind == "pct":
+                shown = f"{_fmt_br(value)}%"
+            else:
+                shown = str(int(value)) if float(value).is_integer() else _fmt_br(value)
+            c.addElement(P(stylename="kc-bold", text=shown) if bold else P(text=shown))
             return c
         c = TableCell(valuetype="string", stylename="kc-input")
-        c.addElement(P(text="" if value is None else str(value)))
+        txt = "" if value is None else str(value)
+        c.addElement(P(stylename="kc-bold", text=txt) if bold else P(text=txt))
         return c
 
-    def header_row(headers):
+    def _header_row(headers):
         row = TableRow()
         for h in headers:
             c = TableCell(valuetype="string", stylename="kc-header")
-            p_el = P(stylename="kc-header-text", text=str(h))
-            c.addElement(p_el)
+            c.addElement(P(stylename="kc-header-text", text=str(h)))
             row.addElement(c)
         return row
 
+    def _data_row(values, kinds, bold_first=False):
+        row = TableRow()
+        for j, v in enumerate(values):
+            kind = kinds[j] if j < len(kinds) else "plain"
+            is_formula = isinstance(v, str) and v.startswith("=")
+            row.addElement(_cell(v[1:] if is_formula else v, kind=kind, formula=is_formula, bold=bold_first and j == 0))
+        return row
+
     for name, headers, rows, widths in SHEETS:
-        table = Table(name=name)
+        table = Table(name=name, stylename="ta-kc", printranges=_print_area(name, headers, rows))
         for w in widths:
-            table.addElement(TableColumn(stylename=TableColumnProperties(columnwidth=f"{w * 0.22}cm")))
-        tr = header_row(headers)
-        table.addElement(tr)
+            table.addElement(TableColumn(stylename=_col_style(round(w * 0.22, 2))))
+        header_rows = TableHeaderRows()
+        header_rows.addElement(_header_row(headers))
+        table.addElement(header_rows)
         for row in rows:
-            table.addElement(doc._row(row, cell))
+            table.addElement(_data_row(row, _row_kinds(headers, row), bold_first=name in READ_SHEETS))
         if name == "Fluxo_Caixa":
+            kinds = [_col_kind(h) for h in headers]
             for r in range(5, 1001):
-                table.addElement(
-                    doc._row(
-                        [
-                            "",
-                            "",
-                            "",
-                            "",
-                            f'=E{r - 1}+IF(C{r}="Entrada",IF(D{r}="",0,D{r}),-IF(D{r}="",0,D{r}))',
-                        ],
-                        cell,
-                    )
-                )
-        # linhas de instrução ao fim de Calculadoras
+                f = f'=E{r - 1}+IF(C{r}="Entrada",IF(D{r}="",0,D{r}),-IF(D{r}="",0,D{r}))'
+                table.addElement(_data_row(["", "", "", "", f], kinds))
         if name == "Calculadoras":
             for title, text in INSTRUCOES_EXTRA:
-                table.addElement(doc._row([title], cell))
-                table.addElement(doc._row([text], cell))
+                table.addElement(_data_row([title], ["plain"]))
+                table.addElement(_data_row([text], ["plain"]))
         doc.spreadsheet.addElement(table)
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))
