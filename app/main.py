@@ -108,7 +108,8 @@ class KorvetliaApp(App):
         self.theme_name = name
         self.db.set_setting("theme", name)
         resolved = resolve(name)
-        Window.clearcolor = THEMES[resolved]["bg"]
+        if Window is not None:  # em execução headless (CI/mock) não existe janela
+            Window.clearcolor = THEMES[resolved]["bg"]
         self.root = self.build()
 
     def on_start(self):
@@ -117,7 +118,8 @@ class KorvetliaApp(App):
     def build(self):
         self._init_services()
         resolved = set_current_theme(self.theme_name)
-        Window.clearcolor = THEMES[resolved]["bg"]
+        if Window is not None:  # em execução headless (CI/mock) não existe janela
+            Window.clearcolor = THEMES[resolved]["bg"]
         root = BoxLayout(orientation="horizontal", spacing=0)
         sidebar = BoxLayout(orientation="vertical", spacing=4, padding=10, size_hint_x=0.22)
         # Marca: usa o logo otimizado se existir; caso contrário, assinatura textual
