@@ -17,10 +17,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Intel (macos-13) e Universal2 ficam bloqueados por runner indisponível;
+          # ver docs/PLATFORM_SUPPORT_MATRIX.md (não declaramos x86_64 sem build real).
           - arch: arm64
-            runner: macos-14
-          - arch: x86_64
-            runner: macos-13
+            runner: macos-latest
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -103,7 +103,11 @@ jobs:
           ls -R incoming | head -40
           ARM_ZIP=$(find incoming -path '*macos-arm64*' -name '*.zip' | head -1)
           INTEL_ZIP=$(find incoming -path '*macos-x86_64*' -name '*.zip' | head -1)
-          test -n "$ARM_ZIP" && test -n "$INTEL_ZIP"
+          if [ -z "$INTEL_ZIP" ]; then
+            echo "Universal2 bloqueado: build Intel x86_64 indisponível (runner macos-13 indisponível)."
+            exit 1
+          fi
+          test -n "$ARM_ZIP"
           mkdir -p work/arm work/intel
           unzip -q "$ARM_ZIP" -d work/arm
           unzip -q "$INTEL_ZIP" -d work/intel

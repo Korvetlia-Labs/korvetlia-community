@@ -10,9 +10,9 @@ Validado em dispositivo real · Publicado · Bloqueado por infraestrutura · Blo
 | Windows | x86_64 | ZIP portátil, instalador EXE (Inno) | PyInstaller onedir em `windows-latest` | smoke headless no runner | Aguardando evidência do workflow `packaging-windows` |
 | Windows | ARM64 | ZIP portátil (Inno bloqueado) | **Bloqueado**: `kivy_deps.gstreamer_dev~=0.3.3` não possui wheel para ARM64 no PyPI; Kivy não instala no runner ARM64 | — | Bloqueado por dependência upstream (Kivy/gstreamer_dev) |
 | Windows | x86_64/ARM64 | MSI | WiX | — | Não produzido na v0.2.0 (sem declaração de suporte; EXE/ZIP são os formatos oficiais) |
-| macOS | ARM64 | .app (DMG/PKG/ZIP), assinatura ad-hoc | PyInstaller `--windowed` em `macos-14` | smoke do binário interno | Aguardando evidência do workflow `packaging-macos` |
-| macOS | Intel x86_64 | .app (DMG/PKG/ZIP), ad-hoc | `macos-13` (runner Intel pode estar indisponível) | smoke do binário interno | Aguardando evidência / possível bloqueio de runner |
-| macOS | Universal2 | DMG, ZIP (lipo) | mescla dos bundles via `packaging/macos/universal2_merge.py` | `file`/lipo + smoke | Aguardando evidência dos dois builds |
+| macOS | ARM64 | .app (DMG/PKG/ZIP), assinatura ad-hoc | PyInstaller `--windowed` em `macos-latest` | smoke do binário interno | Aguardando evidência do workflow `packaging-macos` |
+| macOS | Intel x86_64 | .app (DMG/PKG/ZIP), ad-hoc | `macos-13` | — | **Bloqueado por infraestrutura**: runner Intel indisponível; não há build x86_64 real |
+| macOS | Universal2 | DMG, ZIP (lipo) | mescla dos bundles via `packaging/macos/universal2_merge.py` | `file`/lipo + smoke | **Bloqueado**: depende do build Intel x86_64 |
 | Android | arm64-v8a (+armeabi-v7a, x86_64 no mesmo APK de debug) | APK (Buildozer/p4a) | ubuntu-latest, JDK 17 | inspeção do APK (sem device/emulador no CI) | Aguardando evidência; validação em dispositivo pendente |
 | Android | — | AAB | p4a | — | Não produzido ainda (sem declaração) |
 | iOS | ARM64 | IPA **não-assinado** (tentativa via kivy-ios) | `macos-14`, `CODE_SIGNING_ALLOWED=NO` | compilação apenas | Bloqueado sem certificados/perfil do proprietário — ver IOS_BUILD.md |
