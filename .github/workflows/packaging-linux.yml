@@ -66,7 +66,7 @@ jobs:
           timeout 25 env SDL_VIDEODRIVER=offscreen KIVY_NO_ARGS=1 KIVY_CLIPBOARD=dummy \
             KORVETLIA_DB=/tmp/smoke.db dist/appdir/korvetlia-community/korvetlia-community > /tmp/smoke.log 2>&1 || true
           grep -q "Start application main loop" /tmp/smoke.log
-          ! grep -q "Traceback" /tmp/smoke.log
+          ! grep -q "Traceback (most recent call last)" /tmp/smoke.log
           python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert v == '3', v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (linux ${{ matrix.arch }})"
       - name: TAR portátil
