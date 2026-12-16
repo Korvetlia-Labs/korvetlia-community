@@ -40,29 +40,24 @@ jobs:
       - name: Ajustar build-tools do Buildozer (evitar 38.0.0rc1 inexistente)
         run: |
           python3 - <<'PYEOF'
-          import pathlib, re
-          # buildozer 1.x hardcoda 38.0.0rc1 em alguns builds; forca para a versao disponivel
+          import pathlib
           import subprocess
-          # Encontra onde o buildozer define a versao 38.0.0rc1
-          result = subprocess.run(["grep", "-rl", "38.0.0rc1", "/home/runner", "/opt", "/usr"], capture_output=True, text=True)
-          print("grep 38.0.0rc1:", result.stdout.strip() or "(nenhum)")
+
+          # O buildozer 1.x pode referenciar build-tools 38.0.0rc1 (nao publicada);
+          # localiza em qualquer arquivo dos diretorios do runner e troca por 34.0.0.
+          result = subprocess.run(
+              ["grep", "-rl", "38.0.0rc1", "/home/runner/.local", "/opt/hostedtoolcache", "/home/runner/.buildozer"],
+              capture_output=True, text=True,
+          )
+          print("arquivos com 38.0.0rc1:", result.stdout.strip() or "(nenhum)")
           for fpath in result.stdout.splitlines():
               try:
                   p = pathlib.Path(fpath)
-                  text = p.read_text(errors="ignore")
-                  p.write_text(text.replace("38.0.0rc1", "34.0.0"))
+                  p.write_text(p.read_text(errors="ignore").replace("38.0.0rc1", "34.0.0"))
                   print("patched", fpath)
-              except Exception as e:
-                  print("skip", fpath, e)
-              try:
-                  text = path.read_text(errors="ignore")
-              except (PermissionError, OSError):
-                  continue
-              if "38.0.0rc1" in text:
-                  path.write_text(text.replace("38.0.0rc1", "34.0.0"))
-                  print("patched", path)
+              except OSError as exc:
+                  print("skip", fpath, exc)
           PYEOF
-          grep -rn "38.0.0rc1" /home/runner/.buildozer 2>/dev/null | head -3 || true
 
       - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
         run: |
