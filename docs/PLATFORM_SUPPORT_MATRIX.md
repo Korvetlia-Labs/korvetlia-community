@@ -13,7 +13,7 @@ Validado em dispositivo real · Publicado · Bloqueado por infraestrutura · Blo
 | macOS | ARM64 | .app (DMG/PKG/ZIP), assinatura ad-hoc | PyInstaller `--windowed` em `macos-latest` | smoke do binário interno | **Bloqueado por infraestrutura**: runner macOS indisponível ("not acquired... capacity constraints"); workflow pronto para retentativa |
 | macOS | Intel x86_64 | .app (DMG/PKG/ZIP), ad-hoc | `macos-13` | — | **Bloqueado por infraestrutura**: runner Intel indisponível; não há build x86_64 real |
 | macOS | Universal2 | DMG, ZIP (lipo) | mescla dos bundles via `packaging/macos/universal2_merge.py` | `file`/lipo + smoke | **Bloqueado**: depende do build Intel x86_64 |
-| Android | arm64-v8a (+armeabi-v7a, x86_64 no mesmo APK de debug) | APK (Buildozer/p4a) | ubuntu-latest, JDK 17 | inspeção do APK (sem device/emulador no CI) | Aguardando evidência; validação em dispositivo pendente |
+| Android | arm64-v8a (+armeabi-v7a, x86_64 no mesmo APK de debug) | APK (Buildozer/p4a) | ubuntu-latest, JDK 17 | inspeção do APK (sem device/emulador no CI) | **Bloqueado por dependência upstream**: compilação das extensões do Kivy falha incluindo headers glibc do host (p4a/NDK r28/CPython 3.14); ver ANDROID_BUILD.md |
 | Android | — | AAB | p4a | — | Não produzido ainda (sem declaração) |
 | iOS | ARM64 | IPA **não-assinado** (tentativa via kivy-ios) | `macos-14`, `CODE_SIGNING_ALLOWED=NO` | compilação apenas | Bloqueado sem certificados/perfil do proprietário — ver IOS_BUILD.md |
 

@@ -17,3 +17,17 @@ de validação (o código já usa o armazenamento do app no Android via `android
 
 AAB: ainda não produzido (nenhum artefato AAB é anunciado). Para publicar na Play Store será
 necessária chave de upload do proprietário — nunca versionar keystores/credenciais.
+
+
+## Bloqueio atual (registrado em 2026-12-16)
+
+Correções já aplicadas no CI: instalação do SDK/build-tools 34 (o preview 38.0.0rc1 não existe),
+`requirements` sem pinos (o p4a separa por vírgula) e fixação do p4a na release estável v2026.05.09.
+
+O build ainda falha ao compilar as extensões do Kivy para Android: o clang (NDK r28c) acaba
+incluindo `/usr/include/x86_64-linux-gnu/sys/cdefs.h` do host, gerando
+`error: function-like macro '__GNUC_PREREQ' is not defined`. É uma incompatibilidade da cadeia
+p4a/NDK/CPython 3.14 usada pela receita `python3` atual, fora do escopo de correção deste
+repositório. Status: **bloqueado por dependência upstream**; nenhum APK é anunciado até existir
+build real. O workflow `android.yml` permanece pronto para ser reexecutado quando a cadeia
+upstream for compatível (ou quando uma combinação de versões for validada).
