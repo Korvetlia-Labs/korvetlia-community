@@ -42,7 +42,9 @@ jobs:
           python3 - <<'PYEOF'
           import pathlib, re
           # buildozer 1.x hardcoda 38.0.0rc1 em alguns builds; forca para a versao disponivel
-          for path in pathlib.Path("/home/runner/.local", "/usr/lib/python3/dist-packages", "/opt/hostedtoolcache").rglob("buildozer*.py"):
+          for path in pathlib.Path("/").rglob("*.py"):
+              if "buildozer" not in str(path).lower():
+                  continue
               text = path.read_text(errors="ignore")
               if "38.0.0rc1" in text:
                   path.write_text(text.replace("38.0.0rc1", "34.0.0"))
