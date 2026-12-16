@@ -124,4 +124,4 @@ Gostou do meu trabalho? Sua contribuição ajuda a manter e desenvolver software
 
 <a href="https://www.buymeacoffee.com/jonathandebrito" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me a Coffee" style="height: 60px !important;width: 217px !important;" ></a>
 
-**[Pix](https://botapix.com/s/jonathandebrito)**
+[![BotaPix](https://img.shields.io/badge/BotaPix-FFFFFF?style=for-the-badge&labelColor=FFFFFF&color=008000)](https://botapix.com/s/jonathandebrito)
