@@ -32,6 +32,10 @@ jobs:
           python -m pip install ".[dev,api]" build pyinstaller
       - name: Testes antes de publicar
         run: python -m pytest tests -q
+      - name: Dependência do Kivy (libmtdev)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libmtdev1
       - name: Executável Linux x86_64 (PyInstaller)
         run: |
           pyinstaller --noconfirm --onefile \
