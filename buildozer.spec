@@ -20,5 +20,6 @@ android.skip_update = False
 icon.filename = assets/brand/optimized/icon-512.png
 
 [buildozer]
+p4a.branch = v2026.05.09
 log_level = 2
 warn_on_root = 1
