@@ -68,7 +68,7 @@ jobs:
         run: |
           set -e
           rm -f /tmp/smoke.db*
-          timeout 60 env SDL_VIDEODRIVER=dummy KIVY_NO_ARGS=1 KIVY_CLIPBOARD=dummy KIVY_WINDOW=mock \
+          timeout 60 env SDL_VIDEODRIVER=dummy KIVY_NO_ARGS=1 KIVY_CLIPBOARD=dummy KIVY_GL_BACKEND=mock \
             KORVETLIA_DB=/tmp/smoke.db "dist/Korvetlia Community.app/Contents/MacOS/Korvetlia Community" > /tmp/smoke.log 2>&1 || true
           ! grep -q "Traceback (most recent call last)" /tmp/smoke.log
           python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); assert c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0] == '3'"
