@@ -7,9 +7,35 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 
 Primeira release pública.
 
-## [0.2.0] - 2026-12-15
+## [0.2.0] - 2026-12-16
 
-Identidade visual oficial incorporada (logos esmeralda no app, site e ícones) e distribuição multiplataforma em andamento (ver docs/PLATFORM_SUPPORT_MATRIX.md).
+### Adicionado
+- Identidade visual oficial (Verde Esmeralda Metálico) no aplicativo, README, website,
+  favicon e ícones; originais preservados em `assets/brand/original/` com hashes.
+- Planilha ampliada: 29 abas (Início, Atividades, Contratos, Projetos, Tarefas, Comissões,
+  Categorias, Centros de Custo, Metas, Extrato, Relatórios, modelos DRE/Orçamento/Funil),
+  gráficos nativos no XLSX, cabeçalhos esmeralda, formatos R$ e %, coluna Unidade.
+- 3 templates novos (orçamento empresarial, metas de vendas, funil de conversão) — 21 no total.
+- Workflows de empacotamento multiplataforma (Linux x86_64/ARM64, Windows x64/ARM64,
+  macOS ARM64/Intel/Universal2, Android, iOS) e documentação de build/distribuição.
+- `docs/GITHUB_COMPLIANCE.md`, `docs/PLATFORM_SUPPORT_MATRIX.md` e `docs/TEMPLATE_REFERENCES.md`.
+
+### Alterado
+- Produto exclusivamente pt-BR nesta fase (sem seletor de idiomas).
+- Percentuais da planilha em pontos (0-100), como no aplicativo.
+- Remotes migrados para a organização Korvetlia-Labs.
+
+### Corrigido
+- Estrutura do ODS: larguras de coluna reais, A4 paisagem, área de impressão e cabeçalho fixo
+  (PDF de 66 para 37 páginas legíveis); zero células de erro no LibreOffice.
+- Projeções com guarda para linhas vazias.
+
+### Limitado / bloqueado (não declarado como suportado)
+- Windows ARM64 (dependência upstream `kivy_deps.gstreamer_dev` sem wheel ARM64).
+- macOS Intel/Universal2 (runner Intel indisponível) e assinatura/notarização Apple
+  (requer certificados do proprietário).
+- Android/iOS: Android em validação no CI; iOS exige certificados Apple (IPA não assinado possível).
+- Sem dispositivos físicos validados; sem MSI/Flatpak/Snap nesta versão.
 
 ## [Não publicado]
 
