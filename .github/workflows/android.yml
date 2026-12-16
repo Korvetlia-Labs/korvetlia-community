@@ -44,7 +44,7 @@ jobs:
           buildozer android debug || true
           SDK="$HOME/.buildozer/android/platform/android-sdk"
           test -x "$SDK/tools/bin/sdkmanager"
-          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-33" "platforms;android-34" "build-tools;34.0.0" >/dev/null
           ls "$SDK/build-tools"
           # 2ª execução: com skip_update evita re-tentar o preview e usa o build-tools 34 instalado
           sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
