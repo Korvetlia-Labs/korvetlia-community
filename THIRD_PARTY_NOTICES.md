@@ -15,6 +15,7 @@ que um projeto é MIT apenas por ser open source** — cada item foi verificado.
 | pytest (extra `dev`) | Testes | MIT |
 | Ruff (extra `dev`) | Lint/formatação | MIT |
 | PyInstaller (somente build de executável, não é dependência de runtime) | Empacotamento | GPL-2.0-or-later (com exceção de bootloader) |
+| Pillow (somente geração dos derivados de marca em tempo de build; não vai para o runtime) | Redimensionamento de ícones/logos | BSD-3-Clause |
 
 Observações:
 
