@@ -41,6 +41,9 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
                 '=SUMIF(Contas_Pagar!H2:H1000,"Pendente",Contas_Pagar!E2:E1000)+SUMIF(Contas_Pagar!H2:H1000,"Parcial",Contas_Pagar!G2:G1000)',
                 "Ver aba Contas_Pagar",
             ],
+            ["Comissões sobre vendas (R$)", "=SUM(Comissoes!G2:G1000)", "Aba Comissoes (base x alíquota)"],
+            ["Atividades pendentes", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "Aba Atividades"],
+            ["Projetos ativos", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "Aba Projetos"],
         ],
         [38, 18, 44],
     ),
@@ -317,6 +320,170 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
         ],
         [22, 26, 64],
     ),
+    (
+        "Inicio",
+        ["Área", "Aba", "O que fazer"],
+        [
+            ["Visão geral", "Painel", "Comece aqui: saldos e indicadores calculados das demais abas"],
+            ["Cadastros e CRM", "Cadastros / CRM / Atividades", "Clientes, leads, contatos, empresas, fornecedores e follow-ups"],
+            ["Comercial", "Produtos_Servicos / Vendas / Compras / Contratos", "Catálogo, orçamentos, pedidos, OS, compras e contratos"],
+            ["Operações", "Estoque / Projetos / Tarefas / Comissoes", "Movimentações, inventário, projetos, tarefas e comissões"],
+            [
+                "Financeiro",
+                "Fluxo_Caixa / Extrato / Contas_Pagar / Contas_Receber",
+                "Caixa diário, extrato conciliado, pagar/receber e parcelamentos",
+            ],
+            ["Planejamento", "Metas / Relatorios / Modelo_Orcamento", "Metas, relatórios gerenciais e projeção mensal"],
+            ["Modelos", "Modelo_DRE / Modelo_Funil", "Exemplos estruturados prontos para copiar e adaptar"],
+            ["Células", "Amarelo = entrada", "Verde-claro = fórmula calculada (não sobrescreva)"],
+        ],
+        [24, 38, 62],
+    ),
+    (
+        "Atividades",
+        ["ID", "Tipo", "Cliente", "Título", "Vencimento", "Status"],
+        [
+            ["AT-0001", "Follow-up", "Empresa Exemplo", "Retorno da proposta", "2026-01-15", "Pendente"],
+        ],
+        [12, 14, 26, 34, 14, 13],
+    ),
+    (
+        "Contratos",
+        ["Número", "Cliente", "Título", "Valor (R$)", "Início", "Fim", "Status"],
+        [
+            ["CTR-0001", "Empresa Exemplo", "Contrato anual de serviços", 12000.00, "2026-01-01", "2026-12-31", "Ativo"],
+        ],
+        [12, 26, 36, 14, 12, 12, 12],
+    ),
+    (
+        "Projetos",
+        ["Número", "Nome", "Cliente", "Status", "Orçamento (R$)", "Início", "Fim", "Tarefas concluídas", "Tarefas totais", "Progresso %"],
+        [
+            [
+                "PRJ-0001",
+                "Implantação",
+                "Empresa Exemplo",
+                "Ativo",
+                50000.00,
+                "2026-01-01",
+                "2026-06-30",
+                '=COUNTIFS(Tarefas!A2:A1000,A2,Tarefas!E2:E1000,"Concluída")',
+                "=COUNTIF(Tarefas!A2:A1000,A2)",
+                '=IF(I2=0,"",H2/I2)',
+            ],
+        ],
+        [12, 26, 26, 12, 16, 12, 12, 16, 14, 12],
+    ),
+    (
+        "Tarefas",
+        ["Projeto", "Título", "Responsável", "Vencimento", "Status"],
+        [
+            ["PRJ-0001", "Kickoff", "Maria", "2026-01-10", "Concluída"],
+            ["PRJ-0001", "Entrega final", "João", "2026-06-20", "Pendente"],
+        ],
+        [12, 36, 18, 14, 13],
+    ),
+    (
+        "Comissoes",
+        ["Data", "Venda", "Vendedor", "Cliente", "Base (R$)", "Alíquota %", "Comissão (R$)"],
+        [
+            ["2026-01-05", "SAL-0001", "Vendedor Exemplo", "Empresa Exemplo", 10000.00, 3, "=E2*F2/100"],
+        ],
+        [12, 12, 24, 26, 14, 12, 16],
+    ),
+    (
+        "Categorias",
+        ["Tipo", "Nome"],
+        [
+            ["Financeiro", "Receitas"],
+            ["Financeiro", "Despesas operacionais"],
+            ["Produto", "Insumos"],
+            ["Cliente", "Ativo"],
+        ],
+        [18, 34],
+    ),
+    (
+        "Centros_Custo",
+        ["Centro de custo", "Orçamento mensal (R$)", "Realizado (R$)", "Saldo (R$)"],
+        [
+            ["Operacional", 5000.00, 3200.00, "=B2-C2"],
+            ["Comercial", 2000.00, 2600.00, "=B3-C3"],
+        ],
+        [26, 22, 18, 16],
+    ),
+    (
+        "Metas",
+        ["Indicador", "Meta", "Realizado", "Desvio %"],
+        [
+            ["Receita mensal (R$)", 20000.00, 15000.00, '=IF(B2=0,"",(C2-B2)/B2)'],
+            ["Conversão de propostas (%)", 50, 40, '=IF(B3=0,"",(C3-B3)/B3)'],
+        ],
+        [34, 16, 16, 14],
+    ),
+    (
+        "Extrato",
+        ["Data", "Conta", "Descrição", "Tipo", "Valor (R$)", "Conciliado"],
+        [
+            ["2026-01-05", "Caixa", "Saldo inicial", "Entrada", 1000.00, "Sim"],
+            ["2026-01-06", "Caixa", "Venda cliente A", "Entrada", 500.00, "Não"],
+            ["2026-01-06", "Caixa", "Aluguel", "Saída", 800.00, "Não"],
+        ],
+        [12, 16, 34, 12, 14, 13],
+    ),
+    (
+        "Relatorios",
+        ["Relatório", "Valor (R$)", "Fonte"],
+        [
+            ["Receitas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)', "Fluxo_Caixa"],
+            ["Despesas realizadas", '=SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)', "Fluxo_Caixa"],
+            [
+                "Resultado de caixa",
+                '=SUMIF(Fluxo_Caixa!C2:C1000,"Entrada",Fluxo_Caixa!D2:D1000)-SUMIF(Fluxo_Caixa!C2:C1000,"Saída",Fluxo_Caixa!D2:D1000)',
+                "Fluxo_Caixa",
+            ],
+            ["Comissões de vendas", "=SUM(Comissoes!G2:G1000)", "Comissoes"],
+            ["Atividades pendentes (qtd)", '=COUNTIF(Atividades!F2:F1000,"Pendente")', "Atividades"],
+            ["Projetos ativos (qtd)", '=COUNTIF(Projetos!D2:D1000,"Ativo")', "Projetos"],
+        ],
+        [34, 18, 30],
+    ),
+    (
+        "Modelo_DRE",
+        ["Linha (gerencial — não substitui demonstrações contábeis)", "Valor (R$)"],
+        [
+            ["Receita", 100000.00],
+            ["(-) Custos", 60000.00],
+            ["(=) Lucro bruto", "=B2-B3"],
+            ["(-) Despesas operacionais", 15000.00],
+            ["(-) Impostos", 3000.00],
+            ["(=) Lucro líquido", "=B4-B5-B6"],
+        ],
+        [52, 18],
+    ),
+    (
+        "Modelo_Orcamento",
+        ["Mês", "Receitas previstas (R$)", "Despesas previstas (R$)", "Saldo do mês (R$)", "Saldo acumulado (R$)"],
+        [
+            ["2026-01", 10000.00, 7000.00, '=IF(AND(B2="",C2=""),"",B2-C2)', '=IF(D2="","",D2)'],
+            ["2026-02", 10500.00, 7200.00, '=IF(AND(B3="",C3=""),"",B3-C3)', '=IF(D3="","",E2+D3)'],
+            ["2026-03", 11000.00, 7400.00, '=IF(AND(B4="",C4=""),"",B4-C4)', '=IF(D4="","",E3+D4)'],
+            ["2026-04", "", "", '=IF(AND(B5="",C5=""),"",B5-C5)', '=IF(D5="","",E4+D5)'],
+        ],
+        [14, 24, 24, 20, 22],
+    ),
+    (
+        "Modelo_Funil",
+        ["Etapa", "Quantidade", "Valor potencial (R$)"],
+        [
+            ["Qualificação", 20, 100000.00],
+            ["Proposta", 8, 60000.00],
+            ["Negociação", 3, 30000.00],
+            ["Ganhos", 2, 20000.00],
+            ["Conversão qualificação→proposta", '=IF(B2=0,"",B3/B2)', ""],
+            ["Conversão proposta→ganho", '=IF(B3=0,"",B5/B3)', ""],
+        ],
+        [38, 18, 24],
+    ),
 ]
 
 INSTRUCOES_EXTRA = [
@@ -351,9 +518,12 @@ def _to_xlsx(path: Path) -> Path:
             c.fill = hdr_fill
             c.font = hdr_font
             c.alignment = Alignment(horizontal="center")
+        input_fill = PatternFill("solid", fgColor="FFF8DC")
+        calc_fill = PatternFill("solid", fgColor="E8F5EE")
         for i, row in enumerate(rows, start=2):
             for j, v in enumerate(row, start=1):
-                ws.cell(row=i, column=j, value=v)
+                c = ws.cell(row=i, column=j, value=v)
+                c.fill = calc_fill if (isinstance(v, str) and v.startswith("=")) else input_fill
         for j, w in enumerate(widths, start=1):
             ws.column_dimensions[ws.cell(row=1, column=j).column_letter].width = w
         ws.freeze_panes = "A2"
@@ -370,6 +540,13 @@ def _to_xlsx(path: Path) -> Path:
     add_list("Contas_Receber", "H2:H1000", "Pendente,Parcial,Recebido,Cancelado")
     add_list("Contas_Pagar", "H2:H1000", "Pendente,Pago,Cancelado")
     add_list("Estoque", "D2:D1000", "Entrada,Saída,Ajuste")
+    add_list("Atividades", "F2:F1000", "Pendente,Concluída")
+    add_list("Atividades", "B2:B1000", "Ligação,E-mail,Reunião,Tarefa,Nota,Follow-up")
+    add_list("Contratos", "G2:G1000", "Ativo,Encerrado,Cancelado")
+    add_list("Projetos", "D2:D1000", "Ativo,Pausado,Concluído,Cancelado")
+    add_list("Tarefas", "E2:E1000", "Pendente,Concluída")
+    add_list("Extrato", "D2:D1000", "Entrada,Saída")
+    add_list("Extrato", "F2:F1000", "Sim,Não")
     # pré-preenche a fórmula de saldo do Fluxo_Caixa até a linha 1000 (Painel referencia E1000)
     ws_fc = wb["Fluxo_Caixa"]
     for r in range(5, 1001):
@@ -411,31 +588,54 @@ def _ods_formula(expr: str) -> str:
 
 
 def _to_ods(path: Path) -> Path:
-    from odf.style import TableColumnProperties
-    from odf.table import Table, TableCell, TableColumn
+    from odf.style import Style, TableCellProperties, TableColumnProperties, TextProperties
+    from odf.table import Table, TableCell, TableColumn, TableRow
     from odf.text import P
 
     doc = OpenDocumentSpreadsheetCompat()
 
+    # Identidade esmeralda na planilha: cabeçalho escuro, entrada em amarelo-claro, fórmula em verde-claro.
+    def _cell_style(name, background):
+        style = Style(name=name, family="table-cell")
+        style.addElement(TableCellProperties(attributes={"backgroundcolor": background}))
+        doc._doc.automaticstyles.addElement(style)
+        return name
+
+    _cell_style("kc-header", "#008F65")
+    _cell_style("kc-input", "#FFF8DC")
+    _cell_style("kc-calc", "#E8F5EE")
+    header_text = Style(name="kc-header-text", family="text")
+    header_text.addElement(TextProperties(attributes={"color": "#FFFFFF", "fontweight": "bold"}))
+    doc._doc.automaticstyles.addElement(header_text)
+
     def cell(value, formula=False):
         if formula:
-            c = TableCell(valuetype="float")
+            c = TableCell(valuetype="float", stylename="kc-calc")
             c.setAttribute("formula", f"of:={_ods_formula(value)}")
             c.addElement(P(text=""))
             return c
         if isinstance(value, (int, float)):
-            c = TableCell(valuetype="float", value=str(value))
+            c = TableCell(valuetype="float", value=str(value), stylename="kc-input")
             c.addElement(P(text=str(value)))
             return c
-        c = TableCell(valuetype="string")
+        c = TableCell(valuetype="string", stylename="kc-input")
         c.addElement(P(text="" if value is None else str(value)))
         return c
+
+    def header_row(headers):
+        row = TableRow()
+        for h in headers:
+            c = TableCell(valuetype="string", stylename="kc-header")
+            p_el = P(stylename="kc-header-text", text=str(h))
+            c.addElement(p_el)
+            row.addElement(c)
+        return row
 
     for name, headers, rows, widths in SHEETS:
         table = Table(name=name)
         for w in widths:
             table.addElement(TableColumn(stylename=TableColumnProperties(columnwidth=f"{w * 0.22}cm")))
-        tr = doc._row(headers, cell)
+        tr = header_row(headers)
         table.addElement(tr)
         for row in rows:
             table.addElement(doc._row(row, cell))

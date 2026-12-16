@@ -100,14 +100,11 @@ def test_xml_import_with_xxe_guard(env, tmp_path):
         env.import_export.preview_import("parties", bad)
 
 
-def test_i18n_parity_and_fallback():
-    keys = None
-    for locale in LOCALES:
-        from core.i18n import STRINGS
+def test_i18n_is_ptbr_only():
+    from core.i18n import STRINGS
 
-        current = set(STRINGS[locale])
-        keys = current if keys is None else keys & current
-    assert keys, "nenhuma chave comum entre locales"
-    assert t("nav.dashboard", "en-US") == "Dashboard"
-    assert t("nav.dashboard", "es-419") == "Panel"
-    assert t("inexistente", "en-US") == "inexistente"  # fallback: retorna a chave
+    assert LOCALES == ("pt-BR",)
+    assert t("nav.dashboard") == "Painel"
+    assert t("nav.dashboard", "en-US") == "Painel"  # qualquer locale resolve p/ pt-BR
+    assert t("inexistente") == "inexistente"  # fallback: retorna a chave
+    assert set(STRINGS) == {"pt-BR"}

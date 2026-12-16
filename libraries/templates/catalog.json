@@ -275,5 +275,52 @@
     "file": "tpl-contrato-registro.md",
     "license": "MIT",
     "audience": "Negócios que contratam serviços ou fornecimentos"
+  },
+  {
+    "id": "tpl-orcamento-empresarial",
+    "name": "Orçamento empresarial mensal (previsto × realizado)",
+    "description": "Planejar receitas/despesas do mês e comparar previsto × realizado com desvio e ação corretiva.",
+    "category": "Financeiro",
+    "tags": [
+      "orçamento",
+      "planejamento"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-orcamento-empresarial.md",
+    "license": "MIT",
+    "audience": "Micro e pequenas empresas"
+  },
+  {
+    "id": "tpl-metas-vendas",
+    "name": "Metas comerciais e acompanhamento de vendas",
+    "description": "Metas mensuráveis (receita, volume, conversão, ticket) com fonte, desvio e ação corretiva.",
+    "category": "Vendas",
+    "tags": [
+      "metas",
+      "vendas",
+      "kpi"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-metas-vendas.md",
+    "license": "MIT",
+    "audience": "Vendedores e representantes comerciais"
+  },
+  {
+    "id": "tpl-funil-conversao",
+    "name": "Funil comercial e conversão (CRM)",
+    "description": "Conversões entre etapas do pipeline para identificar gargalos comerciais.",
+    "category": "CRM",
+    "tags": [
+      "funil",
+      "conversão",
+      "pipeline"
+    ],
+    "version": "1.0.0",
+    "format": "markdown",
+    "file": "tpl-funil-conversao.md",
+    "license": "MIT",
+    "audience": "Vendas consultivas e serviços"
   }
 ]

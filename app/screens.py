@@ -29,8 +29,6 @@ from core.calculations import (
     price_from_markup,
 )
 from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
-from core.i18n import LOCALES
-from core.i18n import t as tr
 
 
 def _btn(text, on_press, primary=False):
@@ -379,12 +377,6 @@ class SettingsScreen(BaseScreen):
         row.add_widget(self.theme_spinner)
         row.add_widget(_btn("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
         self.add_widget(row)
-        self.locale_spinner = Spinner(text=getattr(app, "locale_name", "pt-BR"), values=list(LOCALES), size_hint_y=None, height=42)
-        row2 = BoxLayout(size_hint_y=None, height=44, spacing=6)
-        row2.add_widget(_field_label(tr("settings.locale", getattr(app, "locale_name", "pt-BR")), 0.3))
-        row2.add_widget(self.locale_spinner)
-        row2.add_widget(_btn("Aplicar idioma", lambda *_: app.apply_locale(self.locale_spinner.text), primary=True))
-        self.add_widget(row2)
         self.add_widget(_label(f"Banco de dados local: {app.db_path}"))
         self.add_widget(_label("Exportação / backup (pasta):"))
         self.path_inp = _input(str(app.default_export_dir))

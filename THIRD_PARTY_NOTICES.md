@@ -25,3 +25,14 @@ Observações:
 - Templates e kits em `libraries/` são conteúdo original deste projeto, sob MIT.
 - Ao adicionar uma dependência, avalie licença, manutenção, tamanho, segurança e
   justificativa — e atualize esta tabela na mesma PR.
+
+
+## Referências de templates consultadas (nenhum material copiado)
+
+Estruturas de templates open source foram estudadas como referência de qualidade —
+PlanoraNest/excel-template, ML-nerd-dev/financial-dashboard-template,
+Trisons Solutions/Financial-Model-Templates e Samrat Thapa/Personal-Finance-Dashboard,
+todos com licença MIT verificada nos arquivos `LICENSE`/`license.txt` dos respectivos
+repositórios. Nenhum arquivo, fórmula, imagem ou texto deles foi incorporado ao
+Korvetlia Community; todo o conteúdo da biblioteca é original deste projeto.
+Detalhes e créditos: `docs/TEMPLATE_REFERENCES.md`.

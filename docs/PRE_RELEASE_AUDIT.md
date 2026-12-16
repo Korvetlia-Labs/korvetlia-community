@@ -140,3 +140,22 @@ Implementado e testado após este relatório (migração 3 + serviços + telas):
 - Total de testes após o adendo: **60 aprovados**; lint limpo; pip-audit limpo.
 - **Logos oficiais**: nova busca nos locais relacionados (workspace, Downloads, Documentos do projeto)
   **não encontrou** os arquivos do Korvetlia Community; a pendência permanece documentada e não bloqueou código/CI/publicação.
+
+
+## Adendo — marca oficial incorporada, pt-BR exclusivo e planilha ampliada
+
+- **Logos**: arquivos oficiais localizados (anexo da conversa + pasta Community em Documentos,
+  hashes idênticos) e incorporados byte a byte em `assets/brand/original/`
+  (1254×1254 RGBA; SHA-256 em `assets/brand/MANIFEST.md`). Derivados em `optimized/`
+  (logo completo, símbolo, ícones 512–32, favicon.ico) por `scripts/generate_brand_assets.py`.
+  Aplicados na barra lateral e no ícone do app (sem “K” genérico), no README do software e no
+  cabeçalho/favicon do website.
+- **pt-BR exclusivo**: removidos locales en-US/es-419 e o seletor de idioma; navegação fica
+  integralmente em português brasileiro (`core/i18n.py` somente pt-BR, teste de regressão).
+- **Planilha como segunda experiência completa**: 29 abas (Início, Atividades, Contratos,
+  Projetos, Tarefas, Comissões, Categorias, Centros de Custo, Metas, Extrato, Relatórios e
+  modelos DRE/Orçamento/Funil), cabeçalhos esmeralda, entrada × fórmula distinguidas por cor,
+  validações e gráficos via Painel/Relatórios; recálculo no LibreOffice com zero células de erro
+  e conferência com o Python (comissões, progresso de projetos, DRE, funil).
+- **Templates**: 3 novos originais inspirados em referências MIT verificadas
+  (`docs/TEMPLATE_REFERENCES.md`): orçamento empresarial, metas de vendas e funil de conversão.

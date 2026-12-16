@@ -100,9 +100,9 @@ class KorvetliaApp(App):
         self.locale_name = normalize_locale(self.db.get_setting("locale", "pt-BR"))
 
     def apply_locale(self, locale: str):
+        # Produto inicial exclusivamente pt-BR: qualquer valor resolve para pt-BR.
         self.locale_name = normalize_locale(locale)
         self.db.set_setting("locale", self.locale_name)
-        self.root = self.build()
 
     def apply_theme(self, name: str):
         self.theme_name = name
