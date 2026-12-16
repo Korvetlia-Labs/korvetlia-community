@@ -37,28 +37,18 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install buildozer "cython<3"
-      - name: Ajustar build-tools do Buildozer (evitar 38.0.0rc1 inexistente)
+      - name: Provisionar SDK e instalar build-tools 34 (evita o preview 38.0.0rc1)
         run: |
-          python3 - <<'PYEOF'
-          import pathlib
-          import subprocess
-
-          # O buildozer 1.x pode referenciar build-tools 38.0.0rc1 (nao publicada);
-          # localiza em qualquer arquivo dos diretorios do runner e troca por 34.0.0.
-          result = subprocess.run(
-              ["grep", "-rl", "38.0.0rc1", "/home/runner/.local", "/opt/hostedtoolcache", "/home/runner/.buildozer"],
-              capture_output=True, text=True,
-          )
-          print("arquivos com 38.0.0rc1:", result.stdout.strip() or "(nenhum)")
-          for fpath in result.stdout.splitlines():
-              try:
-                  p = pathlib.Path(fpath)
-                  p.write_text(p.read_text(errors="ignore").replace("38.0.0rc1", "34.0.0"))
-                  print("patched", fpath)
-              except OSError as exc:
-                  print("skip", fpath, exc)
-          PYEOF
-
+          set -e
+          # 1ª execução: o buildozer baixa o SDK e falha ao tentar o build-tools preview inexistente
+          buildozer android debug || true
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          test -x "$SDK/tools/bin/sdkmanager"
+          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" >/dev/null
+          ls "$SDK/build-tools"
+          # 2ª execução: com skip_update evita re-tentar o preview e usa o build-tools 34 instalado
+          sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
+          grep -n "skip_update" buildozer.spec
       - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
         run: |
           buildozer android debug

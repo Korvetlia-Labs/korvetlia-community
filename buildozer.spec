@@ -16,6 +16,7 @@ android.api = 34
 android.minapi = 21
 android.ndk_api = 21
 android.accept_sdk_license = True
+android.skip_update = False
 icon.filename = assets/brand/optimized/icon-512.png
 
 [buildozer]
