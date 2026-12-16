@@ -7,6 +7,10 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 
 Primeira release pública.
 
+## [0.2.0] - 2026-12-15
+
+Identidade visual oficial incorporada (logos esmeralda no app, site e ícones) e distribuição multiplataforma em andamento (ver docs/PLATFORM_SUPPORT_MATRIX.md).
+
 ## [Não publicado]
 
 ### Adicionado

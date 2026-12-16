@@ -52,12 +52,28 @@ def default_db_path() -> Path:
     env = os.environ.get("KORVETLIA_DB")
     if env:
         return Path(env)
+    try:
+        from kivy.utils import platform
+
+        if platform == "android":
+            try:
+                from android.storage import app_storage_path
+
+                return Path(app_storage_path()) / "korvetlia.db"
+            except Exception:
+                pass  # cai para o caminho padrão abaixo
+    except Exception:
+        pass
     base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
     return base / "korvetlia-community" / "korvetlia.db"
 
 
+_APP_ICON = Path(__file__).resolve().parents[1] / "assets" / "brand" / "optimized" / "icon-512.png"
+
+
 class KorvetliaApp(App):
     title = "Korvetlia Community"
+    icon = str(_APP_ICON) if _APP_ICON.exists() else ""
 
     def _init_services(self):
         if getattr(self, "_initialized", False):

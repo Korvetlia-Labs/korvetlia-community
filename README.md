@@ -1,6 +1,10 @@
 # Korvetlia Community
 
 <p align="center">
+  <img src="assets/brand/optimized/logo-com-tipografia.png" alt="Korvetlia Community — logotipo oficial verde esmeralda metálico" width="360">
+</p>
+
+<p align="center">
   <strong>Gestão empresarial livre, gratuita e offline-first — CRM, ERP, financeiro, calculadoras, templates, kits e planilha.</strong>
 </p>
 
