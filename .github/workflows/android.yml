@@ -42,10 +42,18 @@ jobs:
           python3 - <<'PYEOF'
           import pathlib, re
           # buildozer 1.x hardcoda 38.0.0rc1 em alguns builds; forca para a versao disponivel
-          for root in ("/home/runner", "/opt/hostedtoolcache", "/usr/lib/python3", "/usr/local/lib/python3"):
-              for path in pathlib.Path(root).rglob("*.py"):
-                  if "buildozer" not in str(path).lower():
-                      continue
+          import subprocess
+          # Encontra onde o buildozer define a versao 38.0.0rc1
+          result = subprocess.run(["grep", "-rl", "38.0.0rc1", "/home/runner", "/opt", "/usr"], capture_output=True, text=True)
+          print("grep 38.0.0rc1:", result.stdout.strip() or "(nenhum)")
+          for fpath in result.stdout.splitlines():
+              try:
+                  p = pathlib.Path(fpath)
+                  text = p.read_text(errors="ignore")
+                  p.write_text(text.replace("38.0.0rc1", "34.0.0"))
+                  print("patched", fpath)
+              except Exception as e:
+                  print("skip", fpath, e)
               try:
                   text = path.read_text(errors="ignore")
               except (PermissionError, OSError):
