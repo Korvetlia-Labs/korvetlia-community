@@ -11,11 +11,12 @@ requirements = python3, kivy>=2.3,<3, openpyxl>=3.1,<4, odfpy>=1.4,<2
 orientation = landscape
 fullscreen = 0
 android.permissions =
-android.arch = arm64-v8a,armeabi-v7a,x86_64
+android.archs = arm64-v8a,armeabi-v7a,x86_64
 android.api = 34
 android.minapi = 21
 android.ndk_api = 21
 android.accept_sdk_license = True
+android.build_tools_version = 34.0.0
 icon.filename = assets/brand/optimized/icon-512.png
 
 [buildozer]

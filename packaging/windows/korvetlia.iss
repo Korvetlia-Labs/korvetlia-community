@@ -3,9 +3,6 @@
 #ifndef AppVersion
   #define AppVersion "0.2.0"
 #endif
-#ifndef ArchAllowed
-  #define ArchAllowed "x64compatible"
-#endif
 #define AppName "Korvetlia Community"
 #define AppExe "korvetlia-community.exe"
 
@@ -23,7 +20,7 @@ OutputBaseFilename=korvetlia-community-{#AppVersion}-windows-setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed={#ArchAllowed}
+ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
