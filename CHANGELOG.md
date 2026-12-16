@@ -3,6 +3,10 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.1.0] - 2026-12-15
+
+Primeira release pública.
+
 ## [Não publicado]
 
 ### Adicionado

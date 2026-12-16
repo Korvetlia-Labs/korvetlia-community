@@ -11,6 +11,25 @@
    contas e estorne quando necessário — o histórico nunca é apagado.
 6. Acompanhe tudo no **Painel**: saldos, vencidos, projeção de caixa e fluxo mensal.
 
+## Atividades e contratos
+
+- **Atividades** (tela Atividades): registre ligações, e-mails, reuniões, tarefas e follow-ups
+  por cliente, com vencimento; conclua ao finalizar. Vencidas ficam visíveis na lista.
+- **Contratos** (tela Contratos): título, cliente, valor e vigência (número `CTR-####`).
+  Encerre/cancele pela lista quando mudar o status.
+
+## Projetos, inventário e extrato
+
+- **Projetos**: crie o projeto (cliente, orçamento, vigência), selecione-o na lista e adicione
+  tarefas; o progresso (% concluído) aparece ao selecionar. Concluir tarefa não muda o status do projeto.
+- **Inventário guiado**: em Inventário, conte fisicamente, preencha as contagens e aplique —
+  linhas vazias são ignoradas e os ajustes entram no histórico de estoque com o motivo.
+- **Extrato**: em Extrato, escolha a conta e veja os movimentos e o saldo; filtre os não
+  conciliados e concilie/desconcilie o movimento selecionado (não altera saldos).
+- **Importação de planilha/OFX/XML**: a importação aceita CSV, JSON, ODS/XLSX (abas Cadastros e
+  Produtos_Servicos da nossa planilha, com conversão de R$ para centavos) e XML de registros;
+  extratos OFX são lançados como movimentos na conta escolhida. Tudo com pré-visualização.
+
 ## Conceitos importantes
 
 - **Competência × caixa**: a data do fato (venda/compra) é separada da data do pagamento.
@@ -21,6 +40,12 @@
   movimentações; um lançamento com baixas só pode ser cancelado após estornar as baixas.
 - **Margem ≠ markup**: margem é sobre o preço de venda; markup é sobre o custo.
   Ex.: custo R$ 60 e preço R$ 100 ⇒ margem 40%, markup 66,67%.
+- **Recorrências**: no serviço/API, `create_recurring` gera lançamentos mensais com vencimentos
+  somados por mês (o dia é limitado ao último dia do mês, ex.: 31/jan → 28/fev → 31/mar).
+- **Conciliação**: movimentos de caixa podem ser marcados como conciliados (`reconcile_movement`);
+  a conciliação não altera saldos — apenas marca o confronto com o extrato.
+- **Encargos por atraso**: `late_charges` calcula multa + juros pro-rata sobre o saldo em aberto
+  (informativo; não lança automaticamente).
 - **Estoque**: serviços não têm estoque. Ajustes de inventário são movimentos registrados
   (motivo no campo de observações), nunca edição silenciosa do saldo.
 

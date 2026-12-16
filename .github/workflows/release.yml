@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
-# Publicação SOMENTE em tags de versão (vX.Y.Z) criadas pelo proprietário.
-# Não cria releases vazias: anexa wheel/sdist, planilhas e SHA256SUMS quando os builds passam.
+# Publicação SOMENTE em tags de versão (vX.Y.Z) autorizadas.
+# Não cria releases vazias: anexa wheel/sdist, executável Linux x86_64, planilhas e SHA256SUMS
+# somente quando testes e builds passam. Plataformas não validadas são declaradas nas notas.
 name: Release
 
 on:
@@ -28,15 +29,25 @@ jobs:
       - name: Instalar dependências
         run: |
           python -m pip install --upgrade pip
-          python -m pip install ".[dev,api]" build
+          python -m pip install ".[dev,api]" build pyinstaller
       - name: Testes antes de publicar
         run: python -m pytest tests -q
+      - name: Executável Linux x86_64 (PyInstaller)
+        run: |
+          pyinstaller --noconfirm --onefile \
+            --name korvetlia-community-linux-x86_64 \
+            --paths . \
+            --add-data "schema:schema" \
+            --add-data "libraries:libraries" \
+            --add-data "assets:assets" \
+            app/main.py
       - name: Buildar pacote e planilhas
         run: |
           python -m build
           python scripts/generate_spreadsheet.py
           mkdir -p release-assets
-          cp dist/*.whl dist/*.tar.gz release-assets/ || true
+          cp dist/*.whl dist/*.tar.gz release-assets/
+          cp dist/korvetlia-community-linux-x86_64 release-assets/
           cp spreadsheet/ods/*.ods spreadsheet/xlsx/*.xlsx release-assets/
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets
@@ -44,7 +55,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          cat > release-notes.md <<EOF
+          ## Korvetlia Community ${GITHUB_REF_NAME}
+
+          Primeira release pública (MIT, offline-first). Artefatos: wheel/sdist, executável
+          autocontido Linux x86_64, planilhas ODS (principal) e XLSX, e SHA256SUMS.txt.
+
+          Instalação: veja o README (código-fonte) ou abra a planilha ODS no LibreOffice Calc.
+
+          Limitações conhecidas: builds para Windows/macOS/Android/iOS ainda não validados
+          (o suporte é via código-fonte/planilha nessas plataformas); logos oficiais da marca
+          são incorporados quando os arquivos forem disponibilizados pelo mantenedor.
+          EOF
           gh release create "${GITHUB_REF_NAME}" \
             --title "Korvetlia Community ${GITHUB_REF_NAME}" \
-            --generate-notes \
+            --notes-file release-notes.md \
             release-assets/*
