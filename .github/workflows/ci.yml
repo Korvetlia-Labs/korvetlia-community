@@ -97,6 +97,12 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libmtdev1
       - name: Executável autocontido (PyInstaller)
+        env:
+          # Headless no runner: sem DISPLAY o Kivy escolheria X11 e morreria na análise do PyInstaller.
+          KIVY_WINDOW: mock
+          KIVY_GL_BACKEND: mock
+          KIVY_AUDIO: dummy
+          SDL_VIDEODRIVER: dummy
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then SEP=';'; else SEP=':'; fi
