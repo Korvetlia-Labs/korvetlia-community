@@ -596,6 +596,40 @@ def _to_xlsx(path: Path) -> Path:
         r += 1
         ws.cell(row=r, column=1, value=text)
         r += 2
+    # gráficos nativos (XLSX)
+    from openpyxl.chart import BarChart, PieChart, Reference
+
+    ws_p = wb["Painel"]
+    bar = BarChart()
+    bar.type = "col"
+    bar.title = "Indicadores em R$ (Painel)"
+    bar.y_axis.title = "R$"
+    data = Reference(ws_p, min_col=2, min_row=1, max_row=8)
+    cats = Reference(ws_p, min_col=1, min_row=2, max_row=8)
+    bar.add_data(data, titles_from_data=True)
+    bar.set_categories(cats)
+    bar.height, bar.width = 8, 20
+    ws_p.add_chart(bar, "F2")
+
+    ws_fc = wb["Fluxo_Caixa"]
+    bar2 = BarChart()
+    bar2.type = "col"
+    bar2.title = "Fluxo de caixa (valor e saldo)"
+    data2 = Reference(ws_fc, min_col=4, max_col=5, min_row=1, max_row=30)
+    bar2.add_data(data2, titles_from_data=True)
+    bar2.height, bar2.width = 8, 20
+    ws_fc.add_chart(bar2, "G2")
+
+    ws_cc = wb["Centros_Custo"]
+    pie = PieChart()
+    pie.title = "Orçamento por centro de custo"
+    data3 = Reference(ws_cc, min_col=2, min_row=1, max_row=max(ws_cc.max_row, 2))
+    cats3 = Reference(ws_cc, min_col=1, min_row=2, max_row=max(ws_cc.max_row, 2))
+    pie.add_data(data3, titles_from_data=True)
+    pie.set_categories(cats3)
+    pie.height, pie.width = 8, 14
+    ws_cc.add_chart(pie, "F2")
+
     wb.properties.title = "Korvetlia Community"
     wb.properties.creator = "Korvetlia Community contributors"
     wb.properties.description = "Planilha independente de gestão empresarial (MIT)"
@@ -794,7 +828,86 @@ def _to_ods(path: Path) -> Path:
         doc.spreadsheet.addElement(table)
     path.parent.mkdir(parents=True, exist_ok=True)
     doc.save(str(path))
+    _inject_ods_charts(path)
     return path
+
+
+# (aba, célula de ancoragem, nome do gráfico, título, [(rótulos, valores)], tipo, largura, altura)
+ODS_CHARTS = [
+    ("Painel", "Painel.F2", "grafico-painel", "Indicadores em R$ (Painel)", [("Painel.A2:A8", "Painel.B2:B8")], "chart:bar", "16cm", "7cm"),
+    (
+        "Fluxo_Caixa",
+        "Fluxo_Caixa.G2",
+        "grafico-fluxo",
+        "Fluxo de caixa (valor e saldo)",
+        [("Fluxo_Caixa.A2:A30", "Fluxo_Caixa.D2:D30"), ("Fluxo_Caixa.A2:A30", "Fluxo_Caixa.E2:E30")],
+        "chart:bar",
+        "16cm",
+        "7cm",
+    ),
+    (
+        "Centros_Custo",
+        "Centros_Custo.F2",
+        "grafico-centros",
+        "Orçamento por centro de custo",
+        [("Centros_Custo.A2:A3", "Centros_Custo.B2:B3")],
+        "chart:pie",
+        "12cm",
+        "7cm",
+    ),
+]
+
+
+def _chart_frame(spec) -> str:
+    (sheet, anchor, name, title, series, kind, width, height) = spec
+    series_xml = "".join(
+        f'<chart:series chart:class="{kind}" chart:values-cell-range-address="{values}" chart:label-cell-address="{labels.split(":")[0]}"/>'
+        for labels, values in series
+    )
+    data_range = series[0][0].split(":")[0].rsplit(".", 1)[0] + f".A1:{series[0][1].split(':')[1]}"
+    return (
+        f'<draw:frame xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0" '
+        f'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" '
+        f'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" '
+        f'draw:name="{name}" svg:width="{width}" svg:height="{height}" '
+        f'table:end-cell-address="{anchor}" table:end-x="{width}" table:end-y="{height}">'
+        f'<chart:chart chart:class="{kind}" svg:width="{width}" svg:height="{height}">'
+        f"<chart:title><text:p>{title}</text:p></chart:title>"
+        f'<chart:plot-area table:cell-range-address="{data_range}" chart:data-source="{data_range}">'
+        f"{series_xml}</chart:plot-area></chart:chart></draw:frame>"
+    )
+
+
+def _inject_ods_charts(path: Path) -> None:
+    """Ancora gráficos nativos nas abas indicadas (LibreOffice renderiza; validado em teste)."""
+    import re
+    import zipfile
+
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        content = z.read("content.xml").decode("utf-8")
+        payload = {n: z.read(n) for n in names if n != "content.xml"}
+
+    for spec in ODS_CHARTS:
+        sheet = spec[0]
+        m = re.search(r'(<table:table table:name="' + re.escape(sheet) + r'"[^>]*>.*?)(</table:table>)', content, re.S)
+        if not m:
+            continue
+        ncols = spec[5] and len(re.findall(r"<table:table-column", m.group(1))) or 4
+        cell = (
+            "<table:table-row>"
+            f'<table:table-cell table:number-columns-repeated="{max(ncols, 4)}">'
+            f"<text:p>{_chart_frame(spec)}</text:p></table:table-cell></table:table-row>"
+        )
+        content = content[: m.end(1)] + cell + content[m.start(2) :]
+
+    tmp = path.with_suffix(".tmp.ods")
+    with zipfile.ZipFile(tmp, "w") as z:
+        z.writestr("mimetype", payload.pop("mimetype"), compress_type=zipfile.ZIP_STORED)
+        for name, data in payload.items():
+            z.writestr(name, data)
+        z.writestr("content.xml", content)
+    tmp.replace(path)
 
 
 class OpenDocumentSpreadsheetCompat:

@@ -39,6 +39,8 @@ Centros de Custo · Metas · Extrato · Relatórios · Modelo DRE · Modelo Orç
 - Percentuais em pontos percentuais (0–100), como no aplicativo; valores monetários em R$ (BRL).
 - A coluna **Unidade** (Painel/Relatórios) distingue valores em R$ de quantidades.
 - Impressão em A4 paisagem com área de impressão por aba e cabeçalho repetido.
+- Gráficos: nativos no XLSX (Painel, Fluxo de Caixa e Centros de Custo) e no ODS para
+  visualização em tela (não fazem parte da área impressa da planilha).
 
 ## Qualidade verificada
 
