@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="Licença MIT" src="https://img.shields.io/badge/Licença-MIT-008F65"></a>
-  <a href="https://github.com/Korvetlia-Community/korvetlia-community/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Korvetlia-Community/korvetlia-community/ci.yml?label=CI"></a>
+  <a href="https://github.com/Korvetlia-Labs/korvetlia-community/actions"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Korvetlia-Labs/korvetlia-community/ci.yml?label=CI"></a>
 </p>
 
 > **Crescimento, colaboração, confiança e desenvolvimento coletivo.**
@@ -50,7 +50,7 @@ Baixe `spreadsheet/ods/korvetlia-community.ods` (ou gere com o script abaixo), a
 ### Opção B — aplicativo (Python 3.11+)
 
 ```bash
-git clone https://github.com/Korvetlia-Community/korvetlia-community.git
+git clone https://github.com/Korvetlia-Labs/korvetlia-community.git
 cd korvetlia-community
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
