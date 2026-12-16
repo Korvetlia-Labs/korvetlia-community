@@ -7,7 +7,7 @@ package.domain = org.korvetlia
 source.dir = .
 source.include_exts = py,png,jpg,kv,json,sql,md,html,css
 version = 0.2.0
-requirements = python3, kivy>=2.3,<3, openpyxl>=3.1,<4, odfpy>=1.4,<2
+requirements = python3, kivy, openpyxl, odfpy
 orientation = landscape
 fullscreen = 0
 android.permissions =
