@@ -34,6 +34,8 @@ class SalesService:
         discount_cents: int = 0,
         competence_date: str = "",
         notes: str = "",
+        seller_party_id: str | None = None,
+        commission_pct_x100: int = 0,
     ) -> str:
         if kind not in PREFIX:
             raise ValueError(f"kind inválido: {kind}")
@@ -58,10 +60,24 @@ class SalesService:
         total = max(total_items - discount_cents, 0)
         with self.conn:
             number = self.db.next_number(PREFIX[kind], "sales")
+            if commission_pct_x100 < 0:
+                raise ValueError("comissão não pode ser negativa")
             self.conn.execute(
-                "INSERT INTO sales(id,number,kind,party_id,status,competence_date,discount_cents,total_cents,notes) "
-                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?)",
-                (sid, number, kind, party_id, competence_date, discount_cents, total, notes),
+                "INSERT INTO sales(id,number,kind,party_id,status,competence_date,discount_cents,total_cents,notes,"
+                "seller_party_id,commission_pct_x100) "
+                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?, ?, ?)",
+                (
+                    sid,
+                    number,
+                    kind,
+                    party_id,
+                    competence_date,
+                    discount_cents,
+                    total,
+                    notes,
+                    seller_party_id,
+                    commission_pct_x100,
+                ),
             )
             for pid, desc, qty, unit, disc, lt in prepared:
                 self.conn.execute(
@@ -226,3 +242,25 @@ class SalesService:
                 )
             self.db.audit("purchase", pid, "confirm", {"entry": entry_id})
         return entry_id
+
+    # -- comissão por vendedor ---------------------------------------------------
+    def commission_cents_for_sale(self, sale_id: str) -> int:
+        """Comissão (centavos) se a venda estiver confirmada/paga; 0 caso contrário.
+        Base: total da venda × pontos-base/10000, arredondamento ROUND_HALF_UP."""
+        from decimal import ROUND_HALF_UP, Decimal
+
+        sale = self.get_sale(sale_id)
+        if not sale or sale["kind"] != "sale" or sale["status"] not in ("confirmed", "paid"):
+            return 0
+        pct = int(sale.get("commission_pct_x100") or 0)
+        if pct <= 0:
+            return 0
+        return int((Decimal(sale["total_cents"]) * Decimal(pct) / Decimal(10000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+    def commission_total_cents(self, seller_party_id: str | None = None) -> int:
+        sql = "SELECT id FROM sales WHERE kind='sale' AND status IN ('confirmed','paid') AND commission_pct_x100 > 0"
+        args: list = []
+        if seller_party_id:
+            sql += " AND seller_party_id=?"
+            args.append(seller_party_id)
+        return sum(self.commission_cents_for_sale(r[0]) for r in self.conn.execute(sql, args))

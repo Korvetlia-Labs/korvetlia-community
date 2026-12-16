@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from functools import partial
 
+from kivy.graphics import Color, Line, Rectangle
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
@@ -16,6 +17,7 @@ from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
 
 from app.theme import CURRENT_TEXT, PRIMARY
 from core.calculations import (
@@ -27,6 +29,8 @@ from core.calculations import (
     price_from_markup,
 )
 from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
+from core.i18n import LOCALES
+from core.i18n import t as tr
 
 
 def _btn(text, on_press, primary=False):
@@ -71,14 +75,50 @@ class BaseScreen(BoxLayout):
         self.add_widget(_label(title, bold=True, size=20, color=PRIMARY[:3] + (1,)))
 
 
+class CashflowChart(Widget):
+    """Barras mensais de líquido de caixa (recebido − pago), dados reais do dashboard."""
+
+    def __init__(self, **kw):
+        super().__init__(size_hint_y=None, height=150, **kw)
+        self.data: list[dict] = []
+        self.bind(pos=self._draw, size=self._draw)
+
+    def set_data(self, data):
+        self.data = data
+        self._draw()
+
+    def _draw(self, *_a):
+        self.canvas.clear()
+        if not self.data or self.width <= 10 or self.height <= 10:
+            return
+        values = [d["net_cents"] for d in self.data]
+        peak = max([abs(v) for v in values] + [1])
+        slot = self.width / len(self.data)
+        bar_w = max(slot * 0.55, 4)
+        mid = self.y + self.height / 2
+        with self.canvas:
+            Color(0.55, 0.62, 0.58, 1)
+            Line(points=[self.x, mid, self.x + self.width, mid], width=1)
+            for i, d in enumerate(self.data):
+                v = d["net_cents"]
+                h = (self.height / 2 - 14) * abs(v) / peak
+                bx = self.x + slot * i + (slot - bar_w) / 2
+                Color(0x00 / 255, 0x8F / 255, 0x65 / 255, 1) if v >= 0 else Color(0.75, 0.22, 0.17, 1)
+                Rectangle(pos=(bx, mid if v >= 0 else mid - h), size=(bar_w, max(h, 1)))
+
+
 class DashboardScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Painel geral", **kw)
-        self.info = Label(text="", valign="top", halign="left", size_hint_y=1)
+        self.info = Label(text="", valign="top", halign="left", size_hint_y=None, height=280)
         self.info.color = CURRENT_TEXT[0]
         self.info.bind(size=lambda inst, s: setattr(inst, "text_size", (max(s[0] - 8, 50), s[1])))
         self.add_widget(self.info)
+        self.add_widget(_label("Fluxo líquido mensal (recebido − pago):", size=13, color=CURRENT_TEXT[0]))
+        self.chart = CashflowChart()
+        self.add_widget(self.chart)
         self.add_widget(_btn("Atualizar indicadores", lambda *_: self.refresh(), primary=True))
+        self.add_widget(Label(size_hint_y=1))  # absorve o espaço restante abaixo do botão
         self.refresh()
 
     def refresh(self):
@@ -90,7 +130,7 @@ class DashboardScreen(BaseScreen):
             f"A pagar (em aberto): {format_brl(s['payables_open_cents'])}",
             f"Recebido no mês: {format_brl(s['received_this_month_cents'])}",
             f"Pago no mês: {format_brl(s['paid_this_month_cents'])}",
-            f"Vencidos (a receber): {format_brl(s['overdue_receivables_cents'])}  ({s['overdue_count']} lançamento(s))",
+            f"Vencidos a receber: {format_brl(s['overdue_receivables_cents'])}  ·  vencidos no total: {s['overdue_count']} lançamento(s)",
             f"Vendas confirmadas (total): {format_brl(s['sales_confirmed_cents'])}",
             f"Compras confirmadas (total): {format_brl(s['purchases_confirmed_cents'])}",
             f"Cadastros ativos: {s['parties_count']}   Produtos/serviços: {s['products_count']}",
@@ -105,6 +145,7 @@ class DashboardScreen(BaseScreen):
                 f" · saldo projetado {format_brl(p['projected_balance_cents'])}"
             )
         self.info.text = "\n".join(lines)
+        self.chart.set_data(self.app.services.dashboard.cashflow_by_month())
 
 
 class FormListScreen(BaseScreen):
@@ -115,7 +156,7 @@ class FormListScreen(BaseScreen):
     formatter(row)->str ; deleter(app, id) ; extra_actions: [(texto, fn(screen, id))]
     """
 
-    def __init__(self, app, title, fields, loader, saver, formatter, deleter=None, extra_actions=(), **kw):
+    def __init__(self, app, title, fields, loader, saver, formatter, deleter=None, extra_actions=(), extra_widgets=(), **kw):
         super().__init__(app, title, **kw)
         self.fields = fields
         self.loader = loader
@@ -138,10 +179,14 @@ class FormListScreen(BaseScreen):
         self.add_widget(form)
         self.search_inp = _input("Pesquisar…")
         self.add_widget(self.search_inp)
+        for w in extra_widgets:
+            self.add_widget(w)
         btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
         btns.add_widget(_btn("Salvar / Novo", lambda *_: self._save(), primary=True))
         btns.add_widget(_btn("Pesquisar", lambda *_: self.refresh()))
         btns.add_widget(_btn("Limpar", lambda *_: self._clear()))
+        if deleter:
+            btns.add_widget(_btn("Arquivar/Excluir selecionado", lambda *_: self._delete_selected()))
         for text, fn in extra_actions:
             btns.add_widget(_btn(text, partial(lambda *_a, f=fn: f(self, self.editing_id))))
         self.add_widget(btns)
@@ -177,14 +222,19 @@ class FormListScreen(BaseScreen):
             if k in row:
                 inp.text = "" if row[k] is None else str(row[k])
 
-    def _delete(self, row_id):
-        if self.deleter:
-            try:
-                self.deleter(self.app, row_id)
-                self.msg.text = "Excluído/arquivado."
-                self.refresh()
-            except Exception as exc:
-                self.msg.text = f"Erro: {exc}"
+    def _delete_selected(self):
+        if not self.deleter:
+            return
+        if not self.editing_id:
+            self.msg.text = "Selecione um registro na lista antes de excluir/arquivar."
+            return
+        try:
+            self.deleter(self.app, self.editing_id)
+            self.msg.text = "Excluído/arquivado."
+            self._clear()
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
 
     def refresh(self):
         self.list_box.clear_widgets()
@@ -197,13 +247,6 @@ class FormListScreen(BaseScreen):
             b = _btn(self.formatter(row)[:180], partial(lambda *_a, r=row: self._select(r)))
             b.bind(width=lambda inst, w: setattr(inst, "text_size", (max(w - 12, 60), None)))
             self.list_box.add_widget(b)
-            if self.deleter:
-                self.list_box.add_widget(
-                    _btn(
-                        "Arquivar/excluir selecionado da linha acima",
-                        partial(lambda *_a, r=row: self._delete(r.get("_id"))),
-                    )
-                )
 
 
 class CalculatorScreen(BaseScreen):
@@ -270,6 +313,8 @@ class LibraryScreen(BaseScreen):
         btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
         btns.add_widget(_btn("Pesquisar", lambda *_: self.refresh(), primary=True))
         self.add_widget(btns)
+        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
+        self.add_widget(self.msg)
         self.box = BoxLayout(orientation="vertical", spacing=4, size_hint_y=None)
         self.box.bind(minimum_height=self.box.setter("height"))
         scroll = ScrollView()
@@ -293,6 +338,18 @@ class LibraryScreen(BaseScreen):
                 )
             )
             self.box.add_widget(_btn("Favoritar / desfavoritar", partial(lambda *_a, i=it: self._fav(i))))
+            self.box.add_widget(_btn("Exportar .md", partial(lambda *_a, i=it: self._export(i))))
+
+    def _export(self, it):
+        try:
+            from pathlib import Path
+
+            dest = Path(self.app.default_export_dir)
+            dest.mkdir(parents=True, exist_ok=True)
+            out = self.app.services.library.export_item(self.kind, it["id"], dest)
+            self.msg.text = f"Exportado: {out}"
+        except Exception as exc:
+            self.msg.text = f"Erro ao exportar: {exc}"
 
     def _fav(self, it):
         self.app.services.library.toggle_favorite(self.kind, it["id"])
@@ -322,6 +379,12 @@ class SettingsScreen(BaseScreen):
         row.add_widget(self.theme_spinner)
         row.add_widget(_btn("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
         self.add_widget(row)
+        self.locale_spinner = Spinner(text=getattr(app, "locale_name", "pt-BR"), values=list(LOCALES), size_hint_y=None, height=42)
+        row2 = BoxLayout(size_hint_y=None, height=44, spacing=6)
+        row2.add_widget(_field_label(tr("settings.locale", getattr(app, "locale_name", "pt-BR")), 0.3))
+        row2.add_widget(self.locale_spinner)
+        row2.add_widget(_btn("Aplicar idioma", lambda *_: app.apply_locale(self.locale_spinner.text), primary=True))
+        self.add_widget(row2)
         self.add_widget(_label(f"Banco de dados local: {app.db_path}"))
         self.add_widget(_label("Exportação / backup (pasta):"))
         self.path_inp = _input(str(app.default_export_dir))
@@ -460,7 +523,8 @@ def build_finance_screen(app):
             screen.msg.text = "Nenhuma conta financeira cadastrada."
             return
         try:
-            screen.app.services.finance.settle(eid, accs[0]["id"], amt)
+            method_id = getattr(screen, "method_by_name", {}).get(getattr(getattr(screen, "method_spin", None), "text", ""))
+            screen.app.services.finance.settle(eid, accs[0]["id"], amt, payment_method_id=method_id)
             screen.msg.text = "Baixa registrada."
             screen.refresh()
         except Exception as exc:
@@ -477,7 +541,18 @@ def build_finance_screen(app):
         except Exception as exc:
             screen.msg.text = f"Erro: {exc}"
 
-    return FormListScreen(
+    methods = app.services.finance.list_payment_methods()
+    method_by_name = {m["name"]: m["id"] for m in methods}
+    method_spin = Spinner(
+        text=(next(iter(method_by_name)) if method_by_name else "(sem formas de pagamento)"),
+        values=list(method_by_name) or ["(sem formas de pagamento)"],
+        size_hint_y=None,
+        height=40,
+    )
+    method_row = BoxLayout(spacing=6, size_hint_y=None, height=42)
+    method_row.add_widget(_field_label("Forma p/ baixa:", 0.28))
+    method_row.add_widget(method_spin)
+    screen = FormListScreen(
         app,
         "Financeiro — contas a receber/pagar e caixa",
         [
@@ -493,4 +568,8 @@ def build_finance_screen(app):
             f" — {format_brl(r['amount_cents'])} (pago {format_brl(r['paid_cents'])}) — {r['status']}"
         ),
         extra_actions=[("Baixar valor do campo Valor", settle), ("Cancelar lançamento", cancel)],
+        extra_widgets=[method_row],
     )
+    screen.method_spin = method_spin
+    screen.method_by_name = method_by_name
+    return screen

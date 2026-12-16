@@ -17,7 +17,15 @@ from pydantic import BaseModel
 
 from core.calculations import break_even_units, financing_payment, margin_pct, markup_pct
 from core.repositories.database import Database
-from core.services import CatalogService, CrmService, DashboardService, FinanceService, LibraryService
+from core.services import (
+    CatalogService,
+    ContractService,
+    CrmService,
+    DashboardService,
+    FinanceService,
+    LibraryService,
+    ProjectService,
+)
 
 
 class PartyIn(BaseModel):
@@ -42,6 +50,57 @@ class CalcIn(BaseModel):
     c: float = 0
 
 
+class ActivityIn(BaseModel):
+    title: str
+    party_id: str | None = None
+    kind: str = "note"
+    description: str = ""
+    due_date: str = ""
+
+
+class ContractIn(BaseModel):
+    title: str
+    party_id: str | None = None
+    amount_cents: int = 0
+    start_date: str = ""
+    end_date: str = ""
+
+
+class RecurringIn(BaseModel):
+    direction: str
+    amount_cents: int
+    n: int
+    first_due_date: str
+    interval_months: int = 1
+    description: str = ""
+
+
+class ProjectIn(BaseModel):
+    name: str
+    party_id: str | None = None
+    budget_cents: int = 0
+    start_date: str = ""
+    end_date: str = ""
+    description: str = ""
+
+
+class ProjectTaskIn(BaseModel):
+    title: str
+    due_date: str = ""
+    assignee: str = ""
+
+
+class InventoryIn(BaseModel):
+    counts_milli: dict[str, int]
+    reason: str = "Inventário via API"
+
+
+class LateChargesIn(BaseModel):
+    today: str
+    monthly_rate_pct: float = 0
+    fine_pct: float = 0
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     path = db_path or os.environ.get("KORVETLIA_DB") or str(Path.home() / ".local" / "share" / "korvetlia-community" / "korvetlia.db")
     if path != ":memory:":
@@ -54,6 +113,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "finance": finance,
         "dashboard": DashboardService(db, finance),
         "library": LibraryService(db),
+        "contracts": ContractService(db),
+        "projects": ProjectService(db),
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
@@ -135,6 +196,97 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"kind": body.kind, "result": str(result)}
+
+    @app.get("/activities")
+    def activities(party_id: str | None = None, only_open: bool = False):
+        return services["crm"].list_activities(party_id=party_id, only_open=only_open)
+
+    @app.post("/activities", status_code=201)
+    def create_activity(body: ActivityIn):
+        try:
+            aid = services["crm"].log_activity(
+                body.title, party_id=body.party_id, kind=body.kind, description=body.description, due_date=body.due_date
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": aid}
+
+    @app.get("/contracts")
+    def contracts(status: str | None = None):
+        return services["contracts"].list_contracts(status=status)
+
+    @app.post("/contracts", status_code=201)
+    def create_contract(body: ContractIn):
+        try:
+            cid = services["contracts"].create_contract(
+                body.title, party_id=body.party_id, amount_cents=body.amount_cents, start_date=body.start_date, end_date=body.end_date
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["contracts"].get_contract(cid)
+
+    @app.get("/finance/payment-methods")
+    def payment_methods():
+        return services["finance"].list_payment_methods()
+
+    @app.post("/finance/recurring", status_code=201)
+    def recurring(body: RecurringIn):
+        try:
+            ids = services["finance"].create_recurring(
+                body.direction,
+                body.amount_cents,
+                body.n,
+                body.first_due_date,
+                interval_months=body.interval_months,
+                description=body.description,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"ids": ids}
+
+    @app.get("/projects")
+    def projects(status: str | None = None):
+        return services["projects"].list_projects(status=status)
+
+    @app.post("/projects", status_code=201)
+    def create_project(body: ProjectIn):
+        try:
+            pid = services["projects"].create_project(
+                body.name,
+                party_id=body.party_id,
+                budget_cents=body.budget_cents,
+                start_date=body.start_date,
+                end_date=body.end_date,
+                description=body.description,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["projects"].get_project(pid)
+
+    @app.post("/projects/{project_id}/tasks", status_code=201)
+    def add_project_task(project_id: str, body: ProjectTaskIn):
+        try:
+            tid = services["projects"].add_task(project_id, body.title, due_date=body.due_date, assignee=body.assignee)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": tid}
+
+    @app.post("/stock/inventory")
+    def inventory(body: InventoryIn):
+        try:
+            return services["catalog"].inventory_count(body.counts_milli, reason=body.reason)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/finance/entries/{entry_id}/late-charges", status_code=201)
+    def late_charges(entry_id: str, body: LateChargesIn):
+        try:
+            cid = services["finance"].apply_late_charges(
+                entry_id, body.today, monthly_rate_pct=body.monthly_rate_pct, fine_pct=body.fine_pct
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"charge_entry_id": cid}
 
     return app
 

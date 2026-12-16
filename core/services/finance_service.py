@@ -12,7 +12,9 @@ Regras invioláveis:
 
 from __future__ import annotations
 
+from calendar import monthrange
 from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
 
 from core.domain.money import split_installments
 from core.repositories.database import Database, new_id
@@ -200,6 +202,7 @@ class FinanceService:
         amount_cents: int,
         occurred_date: str = "",
         description: str = "",
+        payment_method_id: str | None = None,
     ) -> str:
         e = self.get_entry(entry_id)
         if not e:
@@ -232,6 +235,11 @@ class FinanceService:
                 "UPDATE financial_entries SET paid_cents=paid_cents+?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 (amount_cents, entry_id),
             )
+            if payment_method_id:
+                self.conn.execute(
+                    "UPDATE financial_entries SET payment_method_id=? WHERE id=?",
+                    (payment_method_id, entry_id),
+                )
             self._refresh_status(entry_id)
             self.db.audit("financial_entry", entry_id, "settle", {"amount_cents": amount_cents, "kind": kind})
         return mid
@@ -358,3 +366,123 @@ class FinanceService:
 
     def overdue(self, today: str):
         return self.list_entries(status=None, overdue_only=True, today=today)
+
+    # -- formas de pagamento -----------------------------------------------------
+    def list_payment_methods(self, only_active: bool = True):
+        sql = "SELECT * FROM payment_methods"
+        if only_active:
+            sql += " WHERE active=1"
+        sql += " ORDER BY name"
+        return [dict(r) for r in self.conn.execute(sql)]
+
+    def create_payment_method(self, name: str) -> str:
+        name = name.strip()
+        if not name:
+            raise ValueError("nome da forma de pagamento é obrigatório")
+        mid = new_id()
+        with self.conn:
+            self.conn.execute("INSERT INTO payment_methods(id,name) VALUES(?,?)", (mid, name))
+        return mid
+
+    # -- recorrências mensais -------------------------------------------------------
+    def create_recurring(self, direction, amount_cents, n: int, first_due_date: str, interval_months: int = 1, **kw) -> list[str]:
+        """n lançamentos mensais (mesmo valor) com vencimentos somando meses (dia limitado ao mês)."""
+        if n < 1:
+            raise ValueError("número de recorrências deve ser >= 1")
+        if interval_months < 1:
+            raise ValueError("intervalo deve ser >= 1 mês")
+        try:
+            y, m, d = (int(x) for x in first_due_date.split("-"))
+        except Exception as exc:
+            raise ValueError(f"data inicial inválida (use AAAA-MM-DD): {first_due_date}") from exc
+        ids = []
+        group = kw.pop("recurrence_group", "") or new_id()
+        with self.conn:
+            for i in range(n):
+                total_months = (y * 12 + (m - 1)) + i * interval_months
+                yy, mm = divmod(total_months, 12)
+                due = f"{yy:04d}-{mm + 1:02d}-{min(d, monthrange(yy, mm + 1)[1]):02d}"
+                ids.append(
+                    self._create_entry_tx(
+                        direction,
+                        amount_cents,
+                        due_date=due,
+                        installment_index=i + 1,
+                        installment_total=n,
+                        recurrence_group=group,
+                        **kw,
+                    )
+                )
+        return ids
+
+    # -- conciliação ------------------------------------------------------------------
+    def reconcile_movement(self, movement_id: str, reconciled: bool = True) -> None:
+        with self.conn:
+            cur = self.conn.execute(
+                "UPDATE cash_movements SET reconciled=? WHERE id=?",
+                (1 if reconciled else 0, movement_id),
+            )
+            if cur.rowcount == 0:
+                raise ValueError("movimento não encontrado")
+            self.db.audit("cash_movement", movement_id, "reconcile", {"reconciled": reconciled})
+
+    def unreconciled_movements(self, account_id: str | None = None):
+        sql = "SELECT * FROM cash_movements WHERE reconciled=0"
+        args: list = []
+        if account_id:
+            sql += " AND account_id=?"
+            args.append(account_id)
+        sql += " ORDER BY occurred_date, created_at"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    # -- encargos por atraso (cálculo informativo; não lança automaticamente) -----
+    def late_charges(self, entry_id: str, today: str, monthly_rate_pct=0, fine_pct=0) -> dict:
+        """Multa (% sobre o saldo) + juros simples pro-rata (saldo × taxa%/mês × dias/30)."""
+        e = self.get_entry(entry_id)
+        if not e:
+            raise ValueError("lançamento não encontrado")
+        remaining = e["amount_cents"] - e["paid_cents"]
+        zero = {"days_overdue": 0, "fine_cents": 0, "interest_cents": 0, "total_cents": remaining}
+        if not e.get("due_date") or remaining <= 0 or e["status"] == "cancelled":
+            return zero
+        days = (date.fromisoformat(today) - date.fromisoformat(e["due_date"])).days
+        if days <= 0:
+            return zero
+        rem = Decimal(remaining)
+        fine = int((rem * Decimal(str(fine_pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        interest = int(
+            (rem * Decimal(str(monthly_rate_pct)) / 100 * Decimal(days) / Decimal(30)).quantize(Decimal("1"), rounding=ROUND_HALF_UP)
+        )
+        return {
+            "days_overdue": days,
+            "fine_cents": fine,
+            "interest_cents": interest,
+            "total_cents": remaining + fine + interest,
+        }
+
+    def apply_late_charges(self, entry_id: str, today: str, monthly_rate_pct=0, fine_pct=0) -> str | None:
+        """Lança multa+juros como novo lançamento (mesma direção), idempotente por dia."""
+        entry = self.get_entry(entry_id)
+        if not entry:
+            raise ValueError("lançamento não encontrado")
+        charges = self.late_charges(entry_id, today, monthly_rate_pct=monthly_rate_pct, fine_pct=fine_pct)
+        amount = charges["fine_cents"] + charges["interest_cents"]
+        if amount <= 0 or charges["days_overdue"] <= 0:
+            return None
+        marker = f"late_charges:{entry_id}:{today}"
+        exists = self.conn.execute("SELECT id FROM financial_entries WHERE notes LIKE ?", (f"%{marker}%",)).fetchone()
+        if exists:
+            return None
+        with self.conn:
+            return self._create_entry_tx(
+                entry["direction"],
+                amount,
+                party_id=entry.get("party_id"),
+                category_id=entry.get("category_id"),
+                cost_center_id=entry.get("cost_center_id"),
+                account_id=entry.get("account_id"),
+                description=f"Encargos de atraso de {entry['number']}",
+                due_date=entry.get("due_date", ""),
+                competence_date=today,
+                notes=marker,
+            )

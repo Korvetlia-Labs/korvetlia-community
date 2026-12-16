@@ -34,7 +34,7 @@ def test_schema_contract_matches_migration(env):
     )
     assert {"parties", "products", "financial_entries", "cash_movements", "sales"} <= tables
     enums = json.loads((ROOT / "schema" / "enums.json").read_text(encoding="utf-8"))
-    assert env.db.schema_version() == 1
+    assert env.db.schema_version() == 3
     assert "receivable" in enums["financial_direction"]
 
 
@@ -62,8 +62,9 @@ def test_embedded_data_matches_canonical_files():
     from core import embedded_data
 
     for num, sql in embedded_data.MIGRATIONS.items():
-        path = ROOT / "schema" / "migrations" / f"{num:03d}_initial.sql"
-        assert path.read_text(encoding="utf-8") == sql
+        matches = sorted((ROOT / "schema" / "migrations").glob(f"{num:03d}_*.sql"))
+        assert len(matches) == 1, matches
+        assert matches[0].read_text(encoding="utf-8") == sql
     for kind in ("templates", "kits"):
         catalog = json.loads((ROOT / "libraries" / kind / "catalog.json").read_text(encoding="utf-8"))
         assert embedded_data.LIBRARY_CATALOGS[kind] == catalog

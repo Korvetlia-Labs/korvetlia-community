@@ -6,6 +6,7 @@ O módulo gerado permite que o pacote instalado (wheel) e o executável encontre
 migrações e bibliotecas mesmo sem as pastas de dados ao lado. Teste de drift em
 tests/test_library_schema.py falha se as fontes mudarem sem regenerar.
 """
+
 import json
 from pathlib import Path
 

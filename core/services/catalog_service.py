@@ -144,3 +144,38 @@ class CatalogService:
                 "SELECT * FROM products WHERE kind='product' AND active=1 AND stock_milli <= min_stock_milli ORDER BY name"
             )
         ]
+
+    # -- inventário guiado ---------------------------------------------------------
+    def inventory_count(self, counts_milli: dict[str, int], reason: str = "Inventário") -> list[dict]:
+        """Aplica a contagem física (saldo exato) aos produtos informados, numa transação.
+
+        Retorna as diferenças {sku, name, expected_milli, counted_milli, diff_milli}.
+        Produtos não informados não são alterados; serviço é rejeitado pela validação de adjust.
+        """
+        # pré-valida tudo antes de mutar (a transação externa não deve meio-aplicar)
+        for pid, counted in counts_milli.items():
+            prod = self.get_product(pid)
+            if not prod:
+                raise ValueError(f"produto não encontrado: {pid}")
+            if prod["kind"] == "service":
+                raise ValueError(f"serviço não possui estoque: {prod['sku']}")
+            if int(counted) < 0:
+                raise ValueError("contagem não pode ser negativa")
+        diffs = []
+        with self.conn:
+            for pid, counted in counts_milli.items():
+                prod = self.get_product(pid)
+                expected = prod["stock_milli"]
+                if counted != expected:
+                    self.adjust_stock(pid, "adjust", int(counted), notes=reason)
+                diffs.append(
+                    {
+                        "sku": prod["sku"],
+                        "name": prod["name"],
+                        "expected_milli": expected,
+                        "counted_milli": int(counted),
+                        "diff_milli": int(counted) - expected,
+                    }
+                )
+            self.db.audit("product", "inventory", "count", {"items": len(diffs), "reason": reason})
+        return diffs

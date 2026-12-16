@@ -6,6 +6,8 @@ from __future__ import annotations
 from core.repositories.database import Database, new_id
 
 STAGES = ("qualification", "proposal", "negotiation", "won", "lost")
+PARTY_KINDS = ("customer", "supplier", "partner", "lead", "company", "person")
+ACTIVITY_KINDS = ("call", "email", "meeting", "task", "note", "follow_up")
 
 
 def _d(row):
@@ -19,6 +21,8 @@ class CrmService:
 
     # -- partes --------------------------------------------------------------
     def create_party(self, name: str, kind: str = "customer", **kw) -> str:
+        if kind not in PARTY_KINDS:
+            raise ValueError(f"tipo de parte inválido: {kind} (use {'|'.join(PARTY_KINDS)})")
         if not name.strip():
             raise ValueError("nome é obrigatório")
         pid = new_id()
@@ -201,3 +205,42 @@ class CrmService:
             "won_count": won_n,
             "lost_count": lost_n,
         }
+
+    # -- atividades / histórico / follow-ups -----------------------------------
+    def log_activity(self, title: str, party_id: str | None = None, kind: str = "note", description: str = "", due_date: str = "") -> str:
+        if kind not in ACTIVITY_KINDS:
+            raise ValueError(f"tipo de atividade inválido: {kind} (use {'|'.join(ACTIVITY_KINDS)})")
+        if not title.strip():
+            raise ValueError("título da atividade é obrigatório")
+        aid = new_id()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO activities(id,party_id,kind,title,description,due_date) VALUES(?,?,?,?,?,?)",
+                (aid, party_id, kind, title.strip(), description, due_date),
+            )
+            self.db.audit("activity", aid, "create", {"kind": kind, "party_id": party_id})
+        return aid
+
+    def list_activities(self, party_id: str | None = None, only_open: bool = False):
+        sql = "SELECT a.*, p.name AS party_name FROM activities a LEFT JOIN parties p ON p.id=a.party_id WHERE 1=1"
+        args: list = []
+        if party_id:
+            sql += " AND a.party_id=?"
+            args.append(party_id)
+        if only_open:
+            sql += " AND a.done=0"
+        sql += " ORDER BY a.done, a.due_date, a.created_at DESC"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def complete_activity(self, activity_id: str) -> None:
+        with self.conn:
+            self.conn.execute("UPDATE activities SET done=1 WHERE id=?", (activity_id,))
+            self.db.audit("activity", activity_id, "complete", {})
+
+    def overdue_activities(self, today: str):
+        return [
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT * FROM activities WHERE done=0 AND due_date != '' AND due_date < ? ORDER BY due_date", (today,)
+            )
+        ]

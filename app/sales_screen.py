@@ -22,6 +22,8 @@ class SalesScreen(BaseScreen):
         self.kind_spin = Spinner(text="sale", values=["sale", "quote", "order", "service_order"], size_hint_y=None, height=40)
         self.qty_inp = _input("Quantidade (ex.: 2 ou 1,5)")
         self.due_inp = _input("Vencimento do recebível ao confirmar (AAAA-MM-DD, opcional)")
+        self.seller_spin = Spinner(text="(sem vendedor)", size_hint_y=None, height=40)
+        self.commission_inp = _input("Comissão do vendedor (%) — ex.: 3")
         for label, w in [
             ("Cliente:", self.party_spin),
             ("Produto/serviço:", self.prod_spin),
@@ -31,7 +33,12 @@ class SalesScreen(BaseScreen):
             row.add_widget(_field_label(label, 0.25))
             row.add_widget(w)
             self.add_widget(row)
-        for label, w in [("Qtd:", self.qty_inp), ("Vencimento:", self.due_inp)]:
+        for label, w in [
+            ("Qtd:", self.qty_inp),
+            ("Vencimento:", self.due_inp),
+            ("Vendedor:", self.seller_spin),
+            ("Comissão %:", self.commission_inp),
+        ]:
             row = BoxLayout(spacing=6, size_hint_y=None, height=42)
             row.add_widget(_field_label(label, 0.25))
             row.add_widget(w)
@@ -58,6 +65,9 @@ class SalesScreen(BaseScreen):
         labels = list(self._party_by_label) or ["(nenhum cliente — crie em CRM)"]
         self.party_spin.values = labels
         self.party_spin.text = labels[0]
+        seller_labels = ["(sem vendedor)", *labels] if parties else ["(sem vendedor)"]
+        self.seller_spin.values = seller_labels
+        self.seller_spin.text = "(sem vendedor)"
         prods = self.app.services.catalog.list_products()
         self._prod_by_label = {f"{p['sku']} — {p['name']}": p for p in prods}
         plabels = list(self._prod_by_label) or ["(nenhum produto — crie em Produtos)"]
@@ -82,10 +92,15 @@ class SalesScreen(BaseScreen):
                 raise ValueError("selecione um produto/serviço válido")
             party_id = self._party_by_label.get(self.party_spin.text)
             qty = parse_qty_milli(self.qty_inp.text or "1")
+            seller_id = self._party_by_label.get(self.seller_spin.text)
+            pct_raw = (self.commission_inp.text or "0").replace(",", ".").strip()
+            pct_x100 = int(round(float(pct_raw) * 100)) if pct_raw else 0
             sid = self.app.services.sales.create_sale(
                 self.kind_spin.text,
                 party_id,
                 [{"product_id": prod["id"], "qty_milli": qty, "unit_price_cents": prod["price_cents"]}],
+                seller_party_id=seller_id,
+                commission_pct_x100=pct_x100,
             )
             self.msg.text = f"Rascunho criado: {sid}. Selecione na lista e confirme."
             self._reload_sales()

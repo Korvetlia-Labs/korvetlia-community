@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 MIGRATIONS_DIR = ROOT / "schema" / "migrations"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 3
 
 
 def new_id() -> str:
@@ -117,7 +117,7 @@ class Database:
             if not has_meta:
                 raise ValueError("backup sem tabela meta")
             ver = tmp.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
-            if not ver or int(ver[0]) != SCHEMA_VERSION:
+            if not ver or not (1 <= int(ver[0]) <= SCHEMA_VERSION):
                 raise ValueError(f"versão de esquema incompatível: {ver}")
         finally:
             tmp.close()
@@ -133,6 +133,7 @@ class Database:
                     src.backup(self.conn)
         finally:
             src.close()
+        self.migrate()  # backup de versão anterior: aplica migrações pendentes
 
     def file_sha256(self, path: str | Path) -> str:
         return hashlib.sha256(Path(path).read_bytes()).hexdigest()

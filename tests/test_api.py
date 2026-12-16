@@ -36,3 +36,27 @@ def test_calculator_endpoint(client):
     assert r.json()["result"] == "40.0000"
     r = client.post("/calculators", json={"kind": "unknown", "a": 1})
     assert r.status_code == 422
+
+
+def test_party_invalid_kind_is_422(client):
+    r = client.post("/parties", json={"name": "X", "kind": "banana"})
+    assert r.status_code == 422
+
+
+def test_activities_contracts_and_recurring_endpoints(client):
+    r = client.post("/activities", json={"title": "Visita", "kind": "meeting", "due_date": "2026-02-01"})
+    assert r.status_code == 201
+    assert client.get("/activities").json()[0]["title"] == "Visita"
+    r = client.post("/contracts", json={"title": "Contrato API", "amount_cents": 5000, "end_date": "2026-12-31"})
+    assert r.status_code == 201 and r.json()["number"].startswith("CTR-")
+    assert client.get("/finance/payment-methods").json()
+    r = client.post("/finance/recurring", json={"direction": "payable", "amount_cents": 3000, "n": 2, "first_due_date": "2026-03-15"})
+    assert r.status_code == 201 and len(r.json()["ids"]) == 2
+
+
+def test_openapi_document_is_served(client):
+    r = client.get("/openapi.json")
+    assert r.status_code == 200
+    paths = r.json()["paths"]
+    for expected in ("/health", "/parties", "/finance/entries", "/activities", "/contracts", "/calculators"):
+        assert expected in paths

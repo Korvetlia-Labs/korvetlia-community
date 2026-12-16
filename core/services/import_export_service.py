@@ -115,7 +115,10 @@ class ImportExportService:
         return manifest
 
     # -- importação ------------------------------------------------------------
-    def _parse(self, path: Path) -> list[dict]:
+    # aba da planilha por entidade importável
+    SHEET_FOR_ENTITY = {"parties": "Cadastros", "products": "Produtos_Servicos"}
+
+    def _parse(self, path: Path, entity: str | None = None) -> list[dict]:
         suffix = path.suffix.lower()
         if suffix == ".json":
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -125,7 +128,164 @@ class ImportExportService:
         if suffix == ".csv":
             with path.open(newline="", encoding="utf-8-sig") as fh:
                 return [self._normalize(r) for r in csv.DictReader(fh)]
-        raise ValueError(f"formato não suportado para importação direta: {suffix} (use ODS/XLSX via planilha)")
+        if suffix in (".xlsx", ".ods"):
+            return [self._normalize(r) for r in self._sheet_rows(path, entity)]
+        if suffix == ".xml":
+            return [self._normalize(r) for r in self._xml_rows(path)]
+        raise ValueError(f"formato não suportado para importação direta: {suffix} (use CSV, JSON, ODS, XLSX ou XML)")
+
+    def _xml_rows(self, path: Path) -> list[dict]:
+        """XML de registros (filhos da raiz = registros; netos = campos). DOCTYPE recusado (XXE)."""
+        import xml.etree.ElementTree as ET
+
+        data = path.read_bytes()
+        if b"<!DOCTYPE" in data:
+            raise ValueError("XML com DOCTYPE recusado (proteção contra XXE)")
+        root = ET.fromstring(data)
+        rows = []
+        for rec in root:
+            row = {}
+            for child in rec:
+                row[child.tag] = (child.text or "").strip()
+            if row:
+                rows.append(row)
+        return rows
+
+    def _sheet_rows(self, path: Path, entity: str | None) -> list[dict]:
+        """Lê a aba correspondente da planilha e converte cabeçalhos/valores (PT → modelo)."""
+        if entity not in self.SHEET_FOR_ENTITY:
+            raise ValueError("importação de planilha disponível para parties (Cadastros) e products (Produtos_Servicos)")
+        sheet = self.SHEET_FOR_ENTITY[entity]
+        if path.suffix.lower() == ".xlsx":
+            return self._convert_sheet_rows(entity, self._xlsx_rows(path, sheet))
+        return self._convert_sheet_rows(entity, self._ods_rows(path, sheet))
+
+    @staticmethod
+    def _xlsx_rows(path: Path, sheet: str) -> list[dict]:
+        from openpyxl import load_workbook
+
+        wb = load_workbook(path, read_only=True, data_only=True)
+        if sheet not in wb.sheetnames:
+            raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+        rows = list(wb[sheet].iter_rows(values_only=True))
+        if not rows:
+            return []
+        headers = [str(h).strip() if h is not None else "" for h in rows[0]]
+        out = []
+        for values in rows[1:]:
+            if all(v is None or (isinstance(v, str) and not v.strip()) for v in values):
+                continue
+            out.append({headers[i]: values[i] for i in range(min(len(headers), len(values))) if headers[i]})
+        return out
+
+    @staticmethod
+    def _ods_rows(path: Path, sheet: str) -> list[dict]:
+        from odf.opendocument import load
+        from odf.table import Table, TableCell, TableRow
+        from odf.text import P
+
+        doc = load(str(path))
+        table = None
+        for candidate in doc.spreadsheet.getElementsByType(Table):
+            if candidate.getAttribute("name") == sheet:
+                table = candidate
+                break
+        if table is None:
+            raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+
+        def attr(el, ns, name):
+            attrs = getattr(el, "attributes", {}) or {}
+            if (ns, name) in attrs:
+                return attrs[(ns, name)]
+            try:
+                return el.getAttribute(name)
+            except Exception:
+                return None
+
+        OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
+        TABLE_NS = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
+        raw_rows: list[str] = []
+        for row in table.getElementsByType(TableRow):
+            repeated = int(attr(row, TABLE_NS, "number-rows-repeated") or 1)
+            cells: list[str] = []
+            for cell in row.getElementsByType(TableCell):
+                crep = int(attr(cell, TABLE_NS, "number-columns-repeated") or 1)
+                text = "".join(str(n) for n in cell.getElementsByType(P))
+                value = attr(cell, OFFICE, "value")
+                cells.extend([value if value is not None else text] * min(crep, 50))
+            if repeated > 20:
+                repeated = 20  # linhas vazias repetidas ao final não interessam
+            for _ in range(repeated):
+                raw_rows.append(list(cells))
+        if not raw_rows:
+            return []
+        headers = [str(h).strip() for h in raw_rows[0]]
+        out = []
+        for values in raw_rows[1:]:
+            if all(not str(v).strip() for v in values):
+                continue
+            out.append({headers[i]: values[i] for i in range(min(len(headers), len(values))) if headers[i]})
+        return out
+
+    @staticmethod
+    def _convert_sheet_rows(entity: str, raw_rows: list[dict]) -> list[dict]:
+        """Converte a planilha (cabeçalhos/valores PT, R$) para o modelo (centavos/milli, enums EN)."""
+        from core.domain.money import parse_money_cents, parse_qty_milli
+
+        kind_map = {
+            "cliente": "customer",
+            "fornecedor": "supplier",
+            "lead": "lead",
+            "empresa": "company",
+            "pessoa": "person",
+            "parceiro": "partner",
+            "produto": "product",
+            "serviço": "service",
+            "servico": "service",
+        }
+        header_map = {
+            "tipo": "kind",
+            "nome": "name",
+            "documento": "document",
+            "e-mail": "email",
+            "email": "email",
+            "telefone": "phone",
+            "sku": "sku",
+            "unidade": "unit",
+            "preço (r$)": "price_cents",
+            "custo (r$)": "cost_cents",
+            "estoque": "stock_milli",
+            "observações": "notes",
+            "origem": "origin",
+            "etiquetas": "tags",
+        }
+        out = []
+        for raw in raw_rows:
+            row: dict = {}
+            for header, value in raw.items():
+                key = header_map.get(str(header).strip().lower(), str(header).strip().lower())
+                if value is None or (isinstance(value, str) and value.strip() == ""):
+                    continue
+                if key == "kind" and isinstance(value, str):
+                    row[key] = kind_map.get(value.strip().lower(), value.strip())
+                elif key in ("price_cents", "cost_cents"):
+                    row[key] = parse_money_cents(value)
+                elif key == "stock_milli":
+                    row[key] = parse_qty_milli(value)
+                elif key == "city" and isinstance(value, str) and "/" in value:
+                    city, _, state = value.partition("/")
+                    row["city"] = city.strip()
+                    row["state"] = state.strip()
+                else:
+                    row[key] = value
+            # Cidade/UF vem como um cabeçalho só
+            for header, value in raw.items():
+                if str(header).strip().lower() == "cidade/uf" and isinstance(value, str) and "/" in value:
+                    city, _, state = value.partition("/")
+                    row.setdefault("city", city.strip())
+                    row.setdefault("state", state.strip())
+            out.append(row)
+        return out
 
     @staticmethod
     def _normalize(row: dict) -> dict:
@@ -135,12 +295,34 @@ class ImportExportService:
             out[key] = v.strip() if isinstance(v, str) else v
         return out
 
+    @staticmethod
+    def _validate_row(entity: str, r: dict) -> str:
+        """Valida enums e números antes de qualquer gravação (pré-visualização honesta)."""
+        enums = {
+            "parties": {"kind": ("customer", "supplier", "partner", "lead", "company", "person")},
+            "products": {"kind": ("product", "service")},
+            "categories": {"kind": ("party", "product", "financial")},
+        }
+        for field, allowed in enums.get(entity, {}).items():
+            value = str(r.get(field, "")).strip()
+            if value and value not in allowed:
+                return f"{field} inválido: {value!r} (use {'|'.join(allowed)})"
+        for field in ("price_cents", "cost_cents", "stock_milli"):
+            value = str(r.get(field, "")).strip()
+            if value:
+                try:
+                    if int(value) < 0:
+                        return f"{field} não pode ser negativo: {value!r}"
+                except ValueError:
+                    return f"{field} deve ser inteiro (centavos/milésimos): {value!r}"
+        return ""
+
     def preview_import(self, entity: str, path: str | Path) -> dict:
         """Pré-visualização: valida obrigatórios e detecta duplicados sem gravar."""
         if entity not in ENTITIES:
             raise ValueError(f"entidade não importável: {entity}")
         cols, dup_key = ENTITIES[entity]
-        rows = self._parse(Path(path))
+        rows = self._parse(Path(path), entity)
         required = ["name"] if entity != "products" else ["sku", "name"]
         errors, duplicates, valid = [], [], 0
         existing = set()
@@ -151,6 +333,10 @@ class ImportExportService:
             missing = [f for f in required if not str(r.get(f, "")).strip()]
             if missing:
                 errors.append({"row": i, "message": f"campos obrigatórios ausentes: {missing}"})
+                continue
+            invalid = self._validate_row(entity, r)
+            if invalid:
+                errors.append({"row": i, "message": invalid})
                 continue
             if dup_key:
                 val = str(r.get(dup_key, "")).strip()
@@ -174,7 +360,7 @@ class ImportExportService:
         if report["errors"]:
             raise ValueError(f"importação abortada: {len(report['errors'])} erro(s) de validação")
         cols, dup_key = ENTITIES[entity]
-        rows = self._parse(Path(path))
+        rows = self._parse(Path(path), entity)
         dup_rows = {d["row"] for d in report["duplicates"]}
         if dup_rows and not skip_duplicates:
             raise ValueError(f"importação abortada: {len(dup_rows)} duplicado(s)")
@@ -196,3 +382,62 @@ class ImportExportService:
                 inserted += 1
             self.db.audit(entity, "import", "import", {"inserted": inserted})
         return {"inserted": inserted, "skipped_duplicates": len(dup_rows)}
+
+    # -- OFX (extrato bancário) ---------------------------------------------------
+    def parse_ofx(self, path: str | Path) -> list[dict]:
+        """Extrai transações OFX (DTPOSTED/TRNAMT/NAME|MEMO) sem executar nada do arquivo."""
+        import re
+        from decimal import ROUND_HALF_UP, Decimal
+
+        text = Path(path).read_text(encoding="utf-8", errors="ignore")
+        rows = []
+        for block in re.findall(r"<STMTTRN>(.*?)</STMTTRN>", text, re.S | re.I):
+
+            def field(tag):
+                m = re.search(rf"<{tag}>([^<]+)", block, re.I)
+                return m.group(1).strip() if m else ""
+
+            raw_date = field("DTPOSTED")[:8]
+            raw_amt = field("TRNAMT").replace(",", ".")
+            if len(raw_date) != 8 or not raw_amt:
+                continue
+            cents = int((Decimal(raw_amt) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            rows.append(
+                {
+                    "date": f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}",
+                    "amount_cents": cents,
+                    "description": field("MEMO") or field("NAME") or field("PAYEE"),
+                    "type": field("TRNTYPE"),
+                }
+            )
+        return rows
+
+    def preview_ofx(self, path: str | Path) -> dict:
+        rows = self.parse_ofx(path)
+        return {
+            "total": len(rows),
+            "credits_cents": sum(r["amount_cents"] for r in rows if r["amount_cents"] > 0),
+            "debits_cents": sum(-r["amount_cents"] for r in rows if r["amount_cents"] < 0),
+            "rows_preview": rows[:5],
+        }
+
+    def apply_ofx(self, path: str | Path, account_id: str) -> dict:
+        """Lança cada transação OFX como movimento de caixa/entrada ou saída na conta."""
+        acc = self.conn.execute("SELECT id FROM financial_accounts WHERE id=?", (account_id,)).fetchone()
+        if not acc:
+            raise ValueError("conta financeira não encontrada")
+        rows = self.parse_ofx(path)
+        inserted = 0
+        with self.conn:
+            for r in rows:
+                if r["amount_cents"] == 0:
+                    continue
+                kind = "receipt" if r["amount_cents"] > 0 else "payment"
+                self.conn.execute(
+                    "INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description) "
+                    "VALUES(?,NULL,?,?,?,?,?)",
+                    (new_id(), account_id, kind, abs(r["amount_cents"]), r["date"], r["description"][:200]),
+                )
+                inserted += 1
+            self.db.audit("cash_movements", "ofx-import", "import", {"inserted": inserted})
+        return {"inserted": inserted}

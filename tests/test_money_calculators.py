@@ -8,10 +8,13 @@ from core.calculations import (
     break_even_units,
     compound_interest,
     financing_payment,
+    gross_profit,
     margin_pct,
     markup_pct,
+    net_profit,
     price_from_margin,
     price_from_markup,
+    project_cashflow,
     simple_interest,
 )
 from core.domain.money import format_brl, parse_money_cents, split_installments
@@ -63,3 +66,16 @@ def test_split_installments_sums_exactly_in_cents():
     assert parts == [3334, 3333, 3333]
     assert sum(parts) == 10000
     assert sum(split_installments(1, 3)) == 1
+
+
+def test_gross_net_profit_and_cashflow_projection():
+    assert gross_profit(10000, 6000) == Decimal("4000.00")
+    assert net_profit(10000, 6000, 1500, 300) == Decimal("2200.00")
+    proj = project_cashflow(
+        1000,
+        [
+            {"receitas": 500, "despesas": 200},
+            {"receitas": 100, "despesas": 900},
+        ],
+    )
+    assert proj == [Decimal("1300.00"), Decimal("500.00")]

@@ -18,6 +18,9 @@ from kivy.uix.button import Button
 from kivy.uix.image import Image
 from kivy.uix.label import Label
 
+from app.crm_screens import ActivitiesScreen, ContractsScreen
+from app.finance_screens import StatementScreen
+from app.project_screens import InventoryScreen, ProjectsScreen
 from app.sales_screen import SalesScreen
 from app.screens import (
     CalculatorScreen,
@@ -29,14 +32,18 @@ from app.screens import (
     build_product_screen,
 )
 from app.theme import CURRENT_TEXT, PRIMARY, THEMES, resolve, set_current_theme
+from core.i18n import normalize as normalize_locale
+from core.i18n import t as tr
 from core.repositories.database import Database
 from core.services import (
     CatalogService,
+    ContractService,
     CrmService,
     DashboardService,
     FinanceService,
     ImportExportService,
     LibraryService,
+    ProjectService,
     SalesService,
 )
 
@@ -70,8 +77,16 @@ class KorvetliaApp(App):
             dashboard=DashboardService(self.db, finance),
             library=LibraryService(self.db),
             import_export=ImportExportService(self.db),
+            contracts=ContractService(self.db),
+            projects=ProjectService(self.db),
         )
         self.theme_name = self.db.get_setting("theme", "light") or "light"
+        self.locale_name = normalize_locale(self.db.get_setting("locale", "pt-BR"))
+
+    def apply_locale(self, locale: str):
+        self.locale_name = normalize_locale(locale)
+        self.db.set_setting("locale", self.locale_name)
+        self.root = self.build()
 
     def apply_theme(self, name: str):
         self.theme_name = name
@@ -99,38 +114,47 @@ class KorvetliaApp(App):
         sidebar.add_widget(Label(text="Korvetlia\nCommunity", bold=True, color=CURRENT_TEXT[0], size_hint_y=None, height=56))
         content = BoxLayout(orientation="vertical")
         screens = {
-            "Painel": DashboardScreen(self),
-            "CRM": build_party_screen(self),
-            "Produtos": build_product_screen(self),
-            "Vendas": SalesScreen(self),
-            "Financeiro": build_finance_screen(self),
-            "Calculadoras": CalculatorScreen(self),
-            "Templates": LibraryScreen(self, "templates", "Biblioteca de Templates"),
-            "Kits": LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
-            "Configurações": SettingsScreen(self),
+            "dashboard": DashboardScreen(self),
+            "crm": build_party_screen(self),
+            "products": build_product_screen(self),
+            "sales": SalesScreen(self),
+            "finance": build_finance_screen(self),
+            "activities": ActivitiesScreen(self),
+            "contracts": ContractsScreen(self),
+            "projects": ProjectsScreen(self),
+            "inventory": InventoryScreen(self),
+            "statement": StatementScreen(self),
+            "calculators": CalculatorScreen(self),
+            "templates": LibraryScreen(self, "templates", "Biblioteca de Templates"),
+            "kits": LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
+            "settings": SettingsScreen(self),
         }
 
-        def show(name):
+        def show(screen_id):
             content.clear_widgets()
-            content.add_widget(screens[name])
-            if name == "Painel":
-                screens[name].refresh()
-            if name == "Vendas":
-                screens[name]._reload_lists()
+            content.add_widget(screens[screen_id])
+            if screen_id == "dashboard":
+                screens[screen_id].refresh()
+            if screen_id == "sales":
+                screens[screen_id]._reload_lists()
+            if screen_id == "inventory":
+                screens[screen_id]._reload()
+            if screen_id == "statement":
+                screens[screen_id]._reload()
 
-        for name in screens:
-            b = Button(text=name, size_hint_y=None, height=42)
+        for screen_id in screens:
+            b = Button(text=tr(f"nav.{screen_id}", self.locale_name), size_hint_y=None, height=42)
             b.background_normal = ""
             b.background_down = ""
-            b.background_color = PRIMARY if name == "Painel" else (0.88, 0.90, 0.88, 1)
-            b.color = (1, 1, 1, 1) if name == "Painel" else (0.08, 0.10, 0.09, 1)
-            b.bind(on_press=lambda _btn, n=name: show(n))
+            b.background_color = PRIMARY if screen_id == "dashboard" else (0.88, 0.90, 0.88, 1)
+            b.color = (1, 1, 1, 1) if screen_id == "dashboard" else (0.08, 0.10, 0.09, 1)
+            b.bind(on_press=lambda _btn, n=screen_id: show(n))
             sidebar.add_widget(b)
-        sidebar.add_widget(Label(text="Offline-first · MIT", color=CURRENT_TEXT[0], size_hint_y=None, height=34))
+        sidebar.add_widget(Label(text=tr("app.tagline", self.locale_name), color=CURRENT_TEXT[0], size_hint_y=None, height=34))
         sidebar.add_widget(Label(size_hint_y=1))  # espaçador: grupo de navegação ancora no topo
         root.add_widget(sidebar)
         root.add_widget(content)
-        show("Painel")
+        show("dashboard")
         return root
 
 

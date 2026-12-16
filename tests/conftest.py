@@ -4,11 +4,13 @@ import pytest
 from core.repositories.database import Database
 from core.services import (
     CatalogService,
+    ContractService,
     CrmService,
     DashboardService,
     FinanceService,
     ImportExportService,
     LibraryService,
+    ProjectService,
     SalesService,
 )
 
@@ -23,6 +25,8 @@ class Env:
         self.dashboard = DashboardService(self.db, self.finance)
         self.library = LibraryService(self.db)
         self.import_export = ImportExportService(self.db)
+        self.contracts = ContractService(self.db)
+        self.projects = ProjectService(self.db)
         self.account = self.finance.list_accounts()[0]["id"]
 
 
