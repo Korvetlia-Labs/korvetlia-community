@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: MIT
-# Empacotamento Linux x86_64/ARM64: TAR portátil, DEB, RPM e AppImage (com smoke test).
 name: Packaging Linux
 
 on:
@@ -29,22 +28,21 @@ jobs:
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: "3.12"
           cache: pip
-      - name: Dependências do sistema
+      - name: Dependencias do sistema
         run: |
           sudo apt-get update
           sudo apt-get install -y libmtdev1 rpm file
-      - name: Versão do pacote
+      - name: Versao do pacote
         run: |
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)"; fi
           echo "VERSION=$V" >> "$GITHUB_ENV"
-          echo "versão: $V (${{ matrix.arch }})"
       - name: Instalar e compilar (PyInstaller onedir)
         env:
           KIVY_WINDOW: mock
@@ -59,7 +57,7 @@ jobs:
             app/main.py
           mkdir -p dist/appdir
           cp -r dist/korvetlia-community dist/appdir/
-      - name: Smoke test do binário montado
+      - name: Smoke test do binario montado
         run: |
           set -e
           rm -f /tmp/smoke.db*
@@ -68,7 +66,7 @@ jobs:
           ! grep -q "Traceback (most recent call last)" /tmp/smoke.log
           python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert v == '3', v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (linux ${{ matrix.arch }})"
-      - name: TAR portátil
+      - name: TAR portatil
         run: |
           tar -czf "korvetlia-community-${VERSION}-linux-${{ matrix.arch }}.tar.gz" -C dist/appdir korvetlia-community
       - name: DEB
@@ -81,41 +79,21 @@ jobs:
           ln -sf /opt/korvetlia-community/korvetlia-community "$ROOT/usr/bin/korvetlia-community"
           cp packaging/linux/korvetlia-community.desktop "$ROOT/usr/share/applications/"
           cp assets/brand/optimized/icon-256.png "$ROOT/usr/share/icons/hicolor/256x256/apps/korvetlia-community.png"
-          cat > "$ROOT/DEBIAN/control" <<EOF
-          Package: korvetlia-community
-          Version: ${VERSION}
-          Architecture: ${{ matrix.dpkg_arch }}
-          Maintainer: Korvetlia Community contributors
-          Description: Gestão empresarial livre (CRM, ERP, financeiro) — offline-first, MIT
-          EOF
+          printf 'Package: korvetlia-community\nVersion: %s\nArchitecture: %s\nMaintainer: Korvetlia Community contributors\nDescription: Gestao empresarial livre (offline-first, MIT)\n' "${VERSION}" "${{ matrix.dpkg_arch }}" > "$ROOT/DEBIAN/control"
           dpkg-deb --build --root-owner-group "$ROOT" "korvetlia-community-${VERSION}-linux-${{ matrix.arch }}.deb"
       - name: RPM
         run: |
           set -e
           TOP="$PWD/rpmbuild"
-          mkdir -p "$TOP/BUILDROOT" "$TOP/RPMS" "$TOP/SPECS" "$TOP/SOURCES"
-          BR="$TOP/BUILDROOT/korvetlia-community-${VERSION}-1.${{ matrix.rpm_arch }}"
+          rm -rf "$TOP"; mkdir -p "$TOP/BUILDROOT" "$TOP/RPMS" "$TOP/SPECS" "$TOP/SOURCES"
+          BR="$TOP/BUILDROOT"
           mkdir -p "$BR/opt/korvetlia-community" "$BR/usr/bin" "$BR/usr/share/applications" "$BR/usr/share/icons/hicolor/256x256/apps"
           cp -r dist/appdir/korvetlia-community/. "$BR/opt/korvetlia-community/"
           ln -sf /opt/korvetlia-community/korvetlia-community "$BR/usr/bin/korvetlia-community"
           cp packaging/linux/korvetlia-community.desktop "$BR/usr/share/applications/"
           cp assets/brand/optimized/icon-256.png "$BR/usr/share/icons/hicolor/256x256/apps/korvetlia-community.png"
-          cat > "$TOP/SPECS/korvetlia-community.spec" <<EOF
-          Name: korvetlia-community
-          Version: ${VERSION}
-          Release: 1%{?dist}
-          Summary: Gestão empresarial livre (offline-first, MIT)
-          License: MIT
-          BuildArch: ${{ matrix.rpm_arch }}
-          %description
-          CRM, ERP, financeiro, calculadoras, templates, kits e planilha. Offline-first, SQLite local.
-          %files
-          /opt/korvetlia-community
-          /usr/bin/korvetlia-community
-          /usr/share/applications/korvetlia-community.desktop
-          /usr/share/icons/hicolor/256x256/apps/korvetlia-community.png
-          EOF
-          rpmbuild --define "_topdir $TOP" -bb "$TOP/SPECS/korvetlia-community.spec"
+          printf 'Name: korvetlia-community\nVersion: %s\nRelease: 1%%{?dist}\nSummary: Gestao empresarial livre (offline-first, MIT)\nLicense: MIT\nBuildArch: %s\n%%description\nCRM, ERP, financeiro, calculadoras, templates, kits e planilha. Offline-first, SQLite local.\n%%files\n/opt/korvetlia-community\n/usr/bin/korvetlia-community\n/usr/share/applications/korvetlia-community.desktop\n/usr/share/icons/hicolor/256x256/apps/korvetlia-community.png\n' "${VERSION}" "${{ matrix.rpm_arch }}" > "$TOP/SPECS/korvetlia-community.spec"
+          rpmbuild --define "_topdir $TOP" --buildroot "$BR" -bb "$TOP/SPECS/korvetlia-community.spec"
           cp "$TOP"/RPMS/${{ matrix.rpm_arch }}/*.rpm "korvetlia-community-${VERSION}-linux-${{ matrix.arch }}.rpm"
       - name: AppImage
         run: |
@@ -126,15 +104,12 @@ jobs:
           cp packaging/linux/korvetlia-community.desktop "$APPDIR/"
           cp assets/brand/optimized/icon-512.png "$APPDIR/korvetlia-community.png"
           ln -sf korvetlia-community.png "$APPDIR/.DirIcon.png"
-          cat > "$APPDIR/AppRun" <<'EOF2'
-          #!/bin/sh
-          exec "$(dirname "$0")/usr/korvetlia-community/korvetlia-community" "$@"
-          EOF2
+          printf '#!/bin/sh\nexec "$(dirname "$0")/usr/korvetlia-community/korvetlia-community" "$@"\n' > "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
           curl -L -o appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.tool_arch }}.AppImage"
           chmod +x appimagetool
           ARCH=${{ matrix.arch }} ./appimagetool --appimage-extract-and-run "$APPDIR" "korvetlia-community-${VERSION}-linux-${{ matrix.arch }}.AppImage"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: linux-${{ matrix.arch }}-${{ github.ref_name }}
           path: |
