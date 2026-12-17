@@ -80,13 +80,14 @@ class PurchasesScreen(BaseScreen):
             if not prod:
                 raise ValueError("selecione um produto válido")
             supplier_id = self._party_by_label.get(self.supplier_spin.text)
+            cost = parse_money_cents(self.cost_inp.text) if self.cost_inp.text.strip() else prod["cost_cents"]
             pid = self.app.services.sales.create_purchase(
                 supplier_id,
                 [
                     {
                         "product_id": prod["id"],
                         "qty_milli": parse_qty_milli(self.qty_inp.text or "1"),
-                        "unit_cost_cents": parse_money_cents(self.cost_inp.text or str(prod["cost_cents"])),
+                        "unit_cost_cents": cost,
                     }
                 ],
             )

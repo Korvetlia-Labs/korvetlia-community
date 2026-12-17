@@ -148,6 +148,10 @@ class CrmService:
     ) -> str:
         if stage not in STAGES:
             raise ValueError(f"etapa inválida: {stage}")
+        if not title.strip():
+            raise ValueError("título da oportunidade é obrigatório")
+        if value_cents < 0:
+            raise ValueError("valor da oportunidade não pode ser negativo")
         if not 0 <= probability <= 100:
             raise ValueError("probabilidade deve estar entre 0 e 100")
         oid = new_id()
@@ -177,10 +181,12 @@ class CrmService:
             raise ValueError(f"etapa inválida: {stage}")
         status = "won" if stage == "won" else "lost" if stage == "lost" else "open"
         with self.conn:
-            self.conn.execute(
+            cur = self.conn.execute(
                 "UPDATE opportunities SET stage=?, status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 (stage, status, opp_id),
             )
+            if cur.rowcount == 0:
+                raise ValueError("oportunidade não encontrada")
             self.db.audit("opportunity", opp_id, "move", {"stage": stage})
 
     def list_opportunities(self, status: str | None = None, stage: str | None = None):

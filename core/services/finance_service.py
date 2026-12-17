@@ -49,6 +49,8 @@ class FinanceService:
 
     # -- contas e centros ------------------------------------------------------
     def create_account(self, name: str, kind: str = "bank", opening_balance_cents: int = 0) -> str:
+        if not name.strip():
+            raise ValueError("nome da conta é obrigatório")
         aid = new_id()
         with self.conn:
             self.conn.execute(

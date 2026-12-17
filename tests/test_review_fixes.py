@@ -286,3 +286,14 @@ def test_sbom_generator_outputs_cyclonedx(tmp_path):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["bomFormat"] == "CycloneDX" and data["specVersion"] == "1.5"
     assert any(c["name"].lower() == "kivy" for c in data["components"])
+
+
+def test_account_and_opportunity_validation(env):
+    with pytest.raises(ValueError):
+        env.finance.create_account("   ")
+    with pytest.raises(ValueError):
+        env.crm.create_opportunity("   ")
+    with pytest.raises(ValueError):
+        env.crm.create_opportunity("Oportunidade", value_cents=-1)
+    with pytest.raises(ValueError):
+        env.crm.move_opportunity("id-inexistente", "proposal")
