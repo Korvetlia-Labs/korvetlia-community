@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: MIT
+# Windows ARM64 (experimental): compila SDL2/GLEW ARM64 via vcpkg e o Kivy a partir do
+# código-fonte, empacota com PyInstaller e executa o bundle nativo no runner ARM64.
+# Evidência honesta: se alguma etapa falhar, nenhum artefato é anunciado.
+name: Windows ARM64 (experimental)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-11-arm
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1.13.0
+        with:
+          arch: arm64
+      - name: Dependências nativas ARM64 (SDL2, GLEW) via vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $vcpkg) { $vcpkg = "C:\vcpkg" }
+          if (-not (Test-Path "$vcpkg\vcpkg.exe")) { throw "vcpkg não encontrado em $vcpkg" }
+          & "$vcpkg\vcpkg.exe" install sdl2:arm64-windows sdl2-image:arm64-windows sdl2-ttf:arm64-windows sdl2-mixer:arm64-windows glew:arm64-windows --clean-after-build
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg falhou" }
+          "VCPKG=$vcpkg" | Out-File -FilePath $env:GITHUB_ENV -Append
+      - name: Compilar Kivy 2.3.2 para ARM64
+        shell: pwsh
+        run: |
+          $root = "$env:VCPKG\installed\arm64-windows"
+          "KIVY_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
+          $env:KIVY_SDL2_PATH = "$root\include\SDL2;$root\lib"
+          $env:INCLUDE = "$env:INCLUDE;$root\include"
+          $env:LIB = "$env:LIB;$root\lib"
+          $env:PATH = "$root\bin;$env:PATH"
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install "cython<4" docutils pygments "Kivy-Garden" requests filetype
+          New-Item -ItemType Directory -Force kivy-src | Out-Null
+          python -m pip download Kivy==2.3.2 --no-binary Kivy --no-deps -d kivy-src
+          tar -xf kivy-src/Kivy-2.3.2.tar.gz -C kivy-src
+          Set-Location kivy-src/Kivy-2.3.2
+          python -m pip install --no-build-isolation --no-deps .
+          if ($LASTEXITCODE -ne 0) { throw "build do Kivy ARM64 falhou" }
+      - name: Verificar Kivy nativo e o aplicativo
+        shell: pwsh
+        run: |
+          $root = "$env:KIVY_ROOT"
+          $env:PATH = "$root\bin;$env:PATH"
+          python -c "import kivy, platform; print('kivy', kivy.__version__, platform.machine())"
+          $env:KORVETLIA_DB = "$PWD\check.db"
+          python -m app.main --check
+      - name: PyInstaller ARM64 (onedir)
+        shell: pwsh
+        run: |
+          $root = "$env:KIVY_ROOT"
+          $env:PATH = "$root\bin;$env:PATH"
+          python -m pip install pyinstaller
+          pyinstaller --noconfirm --onedir --name korvetlia-community --paths . `
+            --add-data "schema;schema" --add-data "libraries;libraries" --add-data "assets;assets" `
+            app/main.py
+          if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
+          Copy-Item "$root\bin\*.dll" "dist\korvetlia-community\" -Force
+          & "dist\korvetlia-community\korvetlia-community.exe" -- --check | Tee-Object -FilePath smoke.log
+          if (-not (Select-String -Path smoke.log -Pattern "CHECK OK" -Quiet)) { throw "smoke do executável ARM64 falhou" }
+      - name: ZIP ARM64
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          Compress-Archive -Path dist/korvetlia-community -DestinationPath "korvetlia-community-$v-windows-arm64.zip"
+          Get-Item "korvetlia-community-$v-windows-arm64.zip" | Format-List Name, Length
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: windows-arm64-experimental
+          path: korvetlia-community-*-windows-arm64.zip
+          retention-days: 30
+          if-no-files-found: error
