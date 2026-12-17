@@ -30,12 +30,12 @@
   - Linux x86_64 e ARM64: AppImage, DEB, RPM, TAR.GZ (janela real no Xvfb)
   - Windows x64: ZIP portátil + instalador EXE (smoke do bundle)
   - macOS Apple Silicon e Intel: DMG, PKG, ZIP (smoke do bundle); Universal2 pendente de publicação
-- [ ] Android: cadeia de compilação em validação (APK de debug); APK/AAB assinados dependem do keystore do proprietário
-- [ ] iOS: depende de certificados/perfil Apple do proprietário (workflow pronto)
+- [x] Android: APK release e AAB assinados com keystore próprio, verificados e testados no emulador (APK de produção)
+- [ ] iOS: IPA instalável depende de certificados/perfil Apple do proprietário (workflow pronto; alternativas gratuitas documentadas)
 
 ## Extensões futuras (sem promessa de prazo)
 
-- [ ] Mobile Android (Armazenamento local via Kivy/Buildozer) e iOS/IPA com cadeia oficial completa
+- [ ] Mobile iOS/IPA com cadeia oficial completa (Android já publicado com APK/AAB assinados)
 - [ ] Connector Hub: integrações apenas com APIs oficiais, testes e documentação (nenhuma anunciada antes disso)
 - [ ] Outros locales somente se a comunidade solicitar e aprovar (produto inicialmente pt-BR)
-- [ ] Relatórios em PDF (exportações CSV/JSON/ODS/XLSX e importação OFX/XML já implementadas e testadas)
+- [x] Exportação universal em ODS/XLSX/CSV/PDF/Markdown/JSON e importação OFX/XML/planilhas (implementadas e testadas)

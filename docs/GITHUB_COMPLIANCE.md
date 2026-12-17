@@ -20,10 +20,11 @@ os limites de conformidade. Revisado sempre que automações forem adicionadas o
 | CI | `ci.yml` | push/PR/main, dispatch | lint, testes, planilha, auditoria, build-distribution condicional | Validação da qualidade do código |
 | Release | `release.yml` | push de tags `v*.*.*` | testes, build PyInstaller, wheel/sdist, planilhas, publicação de release | Publicação oficial de versões |
 | Packaging Linux | `packaging-linux.yml` | dispatch, tags | TAR/DEB/RPM/AppImage para x86_64 e ARM64 | Artefatos Linux por arquitetura |
-| Packaging Windows | `packaging-windows.yml` | dispatch, tags | ZIP + instalador Inno para x64/ARM64 | Artefatos Windows |
+| Packaging Windows | `packaging-windows.yml` | dispatch, tags | ZIP + instalador Inno para x64 | Artefatos Windows x64 |
+| Windows ARM64 (experimental) | `windows-arm64.yml` | dispatch | compila SDL2/GLEW/Kivy nativos ARM64 (vcpkg + MSVC) e empacota ZIP com smoke nativo | Artefato Windows ARM64 quando o build passa |
 | Packaging macOS | `packaging-macos.yml` | dispatch, tags | .app/DMG/PKG/ZIP + Universal2 | Artefatos macOS |
-| Android | `android.yml` | dispatch, tags | APK via Buildozer/p4a | Artefato Android |
-| iOS | `ios.yml` | dispatch, tags | Tentativa de build não-assinado via kivy-ios | Evidência de compilação |
+| Android | `android.yml` | dispatch, tags | APK debug + APK release e AAB assinados (keystore do proprietário em segredos) + emulador | Artefatos Android de produção |
+| iOS | `ios.yml` | dispatch | build não-assinado (evidência) ou IPA assinado com segredos Apple do proprietário | Evidência de compilação / distribuição com credenciais |
 
 ## Workflow do website
 
@@ -55,7 +56,8 @@ os limites de conformidade. Revisado sempre que automações forem adicionadas o
 
 - Nenhuma infraestrutura paga utilizada.
 - Runners padrão hospedados pelo GitHub.
-- Certificados Apple Developer e keystores Android **não configurados** (bloqueios documentados).
+- Keystore Android de release próprio configurado apenas nos **segredos do GitHub** (nunca versionado; artefatos não contêm a chave).
+- Certificados Apple Developer **não configurados** (bloqueio documentado); assinatura comercial desktop não é usada por decisão do proprietário.
 
 ## Limitações e riscos
 
