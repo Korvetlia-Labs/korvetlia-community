@@ -70,3 +70,29 @@ controlado).
 - Usar imagem/container com Python 3.11 (compatível com pip 22/23 e p4a maduro) e NDK r25b.
 - Ou aguardar p4a publicar receita compatível com Python 3.14 e pip≥24.
 - Validar o APK resultante em emulador/dispositivo real antes de anunciar suporte.
+
+## Cadeia clássica validada (2026-12-17)
+
+Configuração atual: `Ubuntu 22.04 + Python 3.11 + Buildozer 1.5 + Cython 0.29 + p4a v2024.01.21
++ NDK 25b + API 33`. Descobertas que destravaram o build:
+
+- `p4a.branch` é lido da seção **[app]** do `buildozer.spec` (na seção `[buildozer]` é ignorado
+  pelo Buildozer 1.5) — antes o p4a `master` de 2026 era usado por engano.
+- O python-for-android exige `main.py` na raiz do código empacotado; o projeto usa
+  `app/main.py`, então `main.py` na raiz apenas delega (`main.py` presente no repositório).
+- `libsdl2-dev` do host não deve ser instalado: headers do host contaminavam o compilador NDK.
+- Diretórios de desenvolvimento (`.venv`, `tests`, `docs`…) ficam fora do pacote Android.
+
+APK resultante é de **debug** (chave de debug). Para APK/AAB de produção, o proprietário deve
+configurar os segredos do repositório (Settings → Secrets and variables → Actions):
+
+| Segredo | Conteúdo |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | keystore `.jks`/`.keystore` de upload, em base64 |
+| `ANDROID_KEYSTORE_PASSWORD` | senha do keystore |
+| `ANDROID_KEY_ALIAS` | alias da chave |
+| `ANDROID_KEY_PASSWORD` | senha da chave |
+
+Com eles, o workflow gera o **AAB assinado** (`buildozer android release` +
+`android.release_artifact = aab`) para upload na Play Store. Sem eles, apenas o APK de debug é
+produzido como evidência técnica (nunca anunciado como release).

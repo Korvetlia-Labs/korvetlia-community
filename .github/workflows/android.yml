@@ -16,6 +16,9 @@ jobs:
   android:
     runs-on: ubuntu-22.04
     timeout-minutes: 120
+    env:
+      # `secrets` não pode ser usado em `if:`; resolve a presença do keystore aqui.
+      ANDROID_SIGNING: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -65,9 +68,36 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then V="${GITHUB_REF_NAME#v}"; else V="$(grep -m1 '^version' pyproject.toml | cut -d'"' -f2)"; fi
           cp bin/*.apk "korvetlia-community-${V}-android.apk"
           echo "VERSION=$V" >> "$GITHUB_ENV"
+      - name: APK/AAB de produção assinados (requer keystore do proprietário)
+        if: env.ANDROID_SIGNING == 'true'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEYALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYALIAS_PASSWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          python -c "import base64,os,sys; open('release.keystore','wb').write(base64.b64decode(sys.argv[1]))" "$KEYSTORE_B64"
+          export P4A_RELEASE_KEYSTORE="$PWD/release.keystore"
+          export P4A_RELEASE_KEYSTORE_PASSWD="$KEYSTORE_PASSWD"
+          export P4A_RELEASE_KEYALIAS="$KEYALIAS"
+          export P4A_RELEASE_KEYALIAS_PASSWD="$KEYALIAS_PASSWD"
+          sed -i '/^android.release_artifact/d' buildozer.spec
+          echo "android.release_artifact = aab" >> buildozer.spec
+          trap 'rm -f release.keystore' EXIT
+          yes | buildozer android release
+          ls -lh bin/
+          cp bin/*.aab "korvetlia-community-${VERSION}-android.aab"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: android-apk-${{ github.ref_name }}
           path: korvetlia-community-${{ env.VERSION }}-android.apk
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: env.ANDROID_SIGNING == 'true'
+        with:
+          name: android-aab-${{ github.ref_name }}
+          path: korvetlia-community-${{ env.VERSION }}-android.aab
           retention-days: 30
           if-no-files-found: error
