@@ -16,6 +16,7 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 
 from app.theme import CURRENT, DANGER, PRIMARY
@@ -112,6 +113,17 @@ def message_label(text: str = "", **kw) -> MessageLabel:
 
 def action_button(text: str = "", on_press=None, primary: bool = False, **kw) -> ResponsiveButton:
     return ResponsiveButton(text=text, on_press=on_press, primary=primary, **kw)
+
+
+def selector(**kw) -> Spinner:
+    """Spinner de altura fixa que elide textos longos em vez de estourar a largura."""
+    kw.setdefault("size_hint_y", None)
+    kw.setdefault("height", dp(40))
+    spin = Spinner(**kw)
+    spin.shorten = True
+    spin.shorten_from = "right"
+    spin.bind(width=lambda i, w: setattr(i, "text_size", (max(w - dp(16), dp(30)), None)))
+    return spin
 
 
 def text_input(hint: str = "", password: bool = False, **kw) -> TextInput:

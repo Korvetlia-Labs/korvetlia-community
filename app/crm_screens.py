@@ -7,11 +7,10 @@ from functools import partial
 
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.spinner import Spinner
 
 from app.screens import BaseScreen
 from app.theme import CURRENT
-from app.ui import ButtonRow, FieldRow, action_button, message_label, text_input, wrap_label
+from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.money import format_brl, parse_money_cents
 
 SEM_CLIENTE = "(sem cliente)"
@@ -32,7 +31,7 @@ def _party_labels(parties):
 
 
 def _party_spinner(app):
-    spin = Spinner(text=SEM_CLIENTE, size_hint_y=None, height=dp(40))
+    spin = selector(text=SEM_CLIENTE, size_hint_y=None, height=dp(40))
     spin._by_label = _party_labels(app.services.crm.list_parties())
     labels = [SEM_CLIENTE, *spin._by_label]
     spin.values = labels
@@ -57,7 +56,7 @@ class ActivitiesScreen(BaseScreen):
         super().__init__(app, "Atividades, tarefas e follow-ups", **kw)
         self.selected = None
         self.party_spin = _party_spinner(app)
-        self.kind_spin = Spinner(
+        self.kind_spin = selector(
             text="follow_up",
             values=["call", "email", "meeting", "task", "note", "follow_up"],
             size_hint_y=None,

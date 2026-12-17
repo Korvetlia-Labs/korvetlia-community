@@ -7,12 +7,11 @@ from functools import partial
 
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.spinner import Spinner
 
 from app.crm_screens import _party_labels
 from app.screens import BaseScreen
 from app.theme import CURRENT
-from app.ui import ButtonRow, FieldRow, action_button, message_label, text_input, wrap_label
+from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.money import format_brl, parse_qty_milli
 
 
@@ -20,12 +19,12 @@ class SalesScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Vendas, orçamentos e ordens de serviço", **kw)
         self.selected_sale = None
-        self.party_spin = Spinner(text="(carregando…)", size_hint_y=None, height=dp(40))
-        self.prod_spin = Spinner(text="(carregando…)", size_hint_y=None, height=dp(40))
-        self.kind_spin = Spinner(text="sale", values=["sale", "quote", "order", "service_order"], size_hint_y=None, height=dp(40))
+        self.party_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
+        self.prod_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
+        self.kind_spin = selector(text="sale", values=["sale", "quote", "order", "service_order"], size_hint_y=None, height=dp(40))
         self.qty_inp = text_input("Quantidade (ex.: 2 ou 1,5)")
         self.due_inp = text_input("Vencimento do recebível ao confirmar (AAAA-MM-DD, opcional)")
-        self.seller_spin = Spinner(text="(sem vendedor)", size_hint_y=None, height=dp(40))
+        self.seller_spin = selector(text="(sem vendedor)", size_hint_y=None, height=dp(40))
         self.commission_inp = text_input("Comissão do vendedor (%) — ex.: 3")
         for label, w in [
             ("Cliente:", self.party_spin),

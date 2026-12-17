@@ -7,12 +7,11 @@ from functools import partial
 
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.spinner import Spinner
 
 from app.crm_screens import _row
 from app.screens import BaseScreen
 from app.theme import CURRENT
-from app.ui import ButtonRow, action_button, message_label, wrap_label
+from app.ui import ButtonRow, action_button, message_label, selector, wrap_label
 from core.domain.money import format_brl
 
 SIGN = {
@@ -32,8 +31,8 @@ class StatementScreen(BaseScreen):
         self.selected = None
         self.accounts = app.services.finance.list_accounts()
         names = [a["name"] for a in self.accounts] or ["(nenhuma conta)"]
-        self.acc_spin = Spinner(text=names[0], values=names, size_hint_y=None, height=dp(40))
-        self.filter_spin = Spinner(
+        self.acc_spin = selector(text=names[0], values=names, size_hint_y=None, height=dp(40))
+        self.filter_spin = selector(
             text="Não conciliados", values=["Não conciliados", "Todos"], size_hint_y=None, height=dp(40)
         )
         self.add(_row("Conta:", self.acc_spin))

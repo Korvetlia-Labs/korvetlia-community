@@ -17,7 +17,6 @@ from kivy.graphics import Color, Line, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.popup import Popup
-from kivy.uix.spinner import Spinner
 from kivy.uix.widget import Widget
 
 from app.theme import CURRENT, PRIMARY
@@ -29,6 +28,7 @@ from app.ui import (
     action_button,
     message_label,
     section,
+    selector,
     text_input,
     wrap_label,
 )
@@ -251,7 +251,7 @@ class CalculatorScreen(BaseScreen):
 
     def __init__(self, app, **kw):
         super().__init__(app, "Calculadoras profissionais", **kw)
-        self.kind = Spinner(text=self.KINDS[0], values=list(self.KINDS), size_hint_y=None, height=dp(42))
+        self.kind = selector(text=self.KINDS[0], values=list(self.KINDS), size_hint_y=None, height=dp(42))
         self.add(self.kind)
         self.a = text_input("Valor A (preço ou custo)")
         self.b = text_input("Valor B (custo, % ou custo variável)")
@@ -292,7 +292,7 @@ class LibraryScreen(BaseScreen):
         self.search_inp = text_input("Pesquisar na biblioteca…")
         self.add(self.search_inp)
         cats = ["Todas"] + app.services.library.categories(kind)
-        self.cat = Spinner(text="Todas", values=cats, size_hint_y=None, height=dp(40))
+        self.cat = selector(text="Todas", values=cats, size_hint_y=None, height=dp(40))
         self.add(self.cat)
         self.add(action_button("Pesquisar", lambda *_: self.refresh(), primary=True))
         self.msg = message_label()
@@ -379,7 +379,7 @@ class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
         self.msg = message_label()
-        self.theme_spinner = Spinner(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=dp(42))
+        self.theme_spinner = selector(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=dp(42))
         theme_row = FieldRow("Tema:", self.theme_spinner)
         self.add(theme_row)
         self.add(action_button("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
@@ -554,7 +554,7 @@ def build_finance_screen(app):
 
     methods = app.services.finance.list_payment_methods()
     method_by_name = {m["name"]: m["id"] for m in methods}
-    method_spin = Spinner(
+    method_spin = selector(
         text=(next(iter(method_by_name)) if method_by_name else "(sem formas de pagamento)"),
         values=list(method_by_name) or ["(sem formas de pagamento)"],
         size_hint_y=None,
