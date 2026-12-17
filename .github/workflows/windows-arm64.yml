@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: MIT
-# Windows ARM64 (experimental): compila SDL2/GLEW ARM64 via vcpkg e o Kivy a partir do
-# código-fonte, empacota com PyInstaller e executa o bundle nativo no runner ARM64.
-# Evidência honesta: se alguma etapa falhar, nenhum artefato é anunciado.
-name: Windows ARM64 (experimental)
+# Windows ARM64 nativo: compila SDL2/GLEW ARM64 via vcpkg e o Kivy a partir do
+# código-fonte, empacota com PyInstaller e executa o bundle nativo no runner ARM64
+# (windows-11-arm). Evidência honesta: se alguma etapa falhar, nenhum artefato é anunciado.
+name: Windows ARM64
 
 on:
   workflow_dispatch:
+  push:
+    tags: ["v*.*.*"]
 
 permissions:
   contents: read
@@ -115,7 +117,7 @@ jobs:
           Get-Item "korvetlia-community-$v-windows-arm64.zip" | Format-List Name, Length
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: windows-arm64-experimental
+          name: windows-arm64-${{ github.ref_name }}
           path: korvetlia-community-*-windows-arm64.zip
           retention-days: 30
           if-no-files-found: error
