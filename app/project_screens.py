@@ -10,8 +10,8 @@ from kivy.uix.boxlayout import BoxLayout
 
 from app.crm_screens import _party_spinner, _reload_party_spinner, _row
 from app.screens import BaseScreen
-from app.theme import CURRENT, PRIMARY
-from app.ui import ButtonRow, action_button, text_input, wrap_label
+from app.theme import CURRENT
+from app.ui import ButtonRow, action_button, message_label, text_input, wrap_label
 from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
 
 
@@ -46,7 +46,7 @@ class ProjectsScreen(BaseScreen):
                 action_button("Concluir tarefa selecionada", lambda *_: self._complete_task()),
             )
         )
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.progress = wrap_label("", size=sp(13))
         self.add(self.progress)

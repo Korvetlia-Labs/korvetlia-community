@@ -18,7 +18,7 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 
-from app.theme import CURRENT, ON_PRIMARY, PRIMARY
+from app.theme import CURRENT, DANGER, ON_PRIMARY, PRIMARY
 
 # Limiares de largura (dp) usados pelo shell e pelos componentes.
 NARROW = dp(680)  # abaixo disso a barra lateral some (menu popup)
@@ -54,6 +54,16 @@ def wrap_label(text: str = "", bold: bool = False, size: int | float | None = No
     return lab
 
 
+class MessageLabel(Label):
+    """Mensagem de status: verde para sucesso, vermelha quando começa com erro."""
+
+    ERROR_PREFIXES = ("erro", "falhou", "inválid", "inval", "não foi", "nao foi")
+
+    def on_text(self, *_a):
+        low = (self.text or "").strip().lower()
+        self.color = DANGER if low.startswith(self.ERROR_PREFIXES) else PRIMARY
+
+
 class ResponsiveButton(Button):
     """Botão com texto quebrado, altura automática e estado primário/secundário."""
 
@@ -86,6 +96,18 @@ class ResponsiveButton(Button):
         if self.text_size != (width, None):
             self.text_size = (width, None)
         self.height = max(self.texture_size[1] + dp(12), dp(36))
+
+
+def message_label(text: str = "", **kw) -> MessageLabel:
+    """Label de mensagens com altura automática e cor semântica."""
+    kw.setdefault("size_hint_y", None)
+    kw.setdefault("halign", "left")
+    kw.setdefault("valign", "top")
+    kw.setdefault("font_size", sp(13))
+    lab = MessageLabel(text=text, **kw)
+    lab.bind(width=lambda i, w: setattr(i, "text_size", (max(w - dp(4), dp(40)), None)))
+    lab.bind(texture_size=lambda i, ts: setattr(i, "height", max(ts[1] + dp(2), dp(18))))
+    return lab
 
 
 def action_button(text: str = "", on_press=None, primary: bool = False, **kw) -> ResponsiveButton:

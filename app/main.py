@@ -61,22 +61,15 @@ from core.services import (  # noqa: E402
 )
 
 APP_NAME = "Korvetlia Community"
-NAV_IDS = (
-    "dashboard",
-    "crm",
-    "products",
-    "sales",
-    "finance",
-    "activities",
-    "contracts",
-    "projects",
-    "inventory",
-    "statement",
-    "calculators",
-    "templates",
-    "kits",
-    "settings",
+NAV_GROUPS = (
+    ("Visão geral", ("dashboard",)),
+    ("Relacionamento", ("crm", "activities", "contracts", "projects")),
+    ("Operação", ("products", "sales", "inventory")),
+    ("Financeiro", ("finance", "statement", "calculators")),
+    ("Biblioteca", ("templates", "kits")),
+    ("Sistema", ("settings",)),
 )
+NAV_IDS = tuple(screen_id for _group, ids in NAV_GROUPS for screen_id in ids)
 
 
 def default_db_path() -> Path:
@@ -94,13 +87,12 @@ def default_db_path() -> Path:
 
                 return Path(app_storage_path()) / "korvetlia.db"
             except Exception:
-                pass  # cai para o caminho padrão abaixo
+                pass  # cai para o caminho padrão por sistema
     except Exception:
         pass
-    from os import environ
+    from core.paths import default_db_path as system_db_path
 
-    base = Path(environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
-    return base / "korvetlia-community" / "korvetlia.db"
+    return system_db_path()
 
 
 def app_icon_path() -> Path | None:
@@ -244,16 +236,18 @@ class Shell(BoxLayout):
         brand = wrap_label("Korvetlia\nCommunity", bold=True, size=sp(16), color=CURRENT["text"])
         brand.halign = "center"
         content.add_widget(brand)
-        for screen_id in NAV_IDS:
-            btn = ResponsiveButton(
-                tr(f"nav.{screen_id}", self.app.locale_name),
-                on_press=lambda _b, n=screen_id: self.show(n),
-                compact=True,
-                size_hint_x=1,
-            )
-            btn.halign = "left"
-            self.nav_buttons[screen_id] = btn
-            content.add_widget(btn)
+        for group, ids in NAV_GROUPS:
+            content.add_widget(wrap_label(group.upper(), size=sp(10), color=CURRENT["muted"]))
+            for screen_id in ids:
+                btn = ResponsiveButton(
+                    tr(f"nav.{screen_id}", self.app.locale_name),
+                    on_press=lambda _b, n=screen_id: self.show(n),
+                    compact=True,
+                    size_hint_x=1,
+                )
+                btn.halign = "left"
+                self.nav_buttons[screen_id] = btn
+                content.add_widget(btn)
         content.add_widget(wrap_label(tr("app.tagline", self.app.locale_name), size=sp(11), color=CURRENT["muted"]))
         scroll.add_widget(content)
 
@@ -311,13 +305,15 @@ class Shell(BoxLayout):
         box.bind(minimum_height=box.setter("height"))
         popup = Popup(title="Navegação", size_hint=(0.92, 0.92))
         scroll = ScrollView()
-        for screen_id in NAV_IDS:
-            btn = ResponsiveButton(
-                tr(f"nav.{screen_id}", self.app.locale_name),
-                on_press=lambda _b, n=screen_id, p=popup: (self.show(n), p.dismiss()),
-                compact=True,
-            )
-            box.add_widget(btn)
+        for group, ids in NAV_GROUPS:
+            box.add_widget(wrap_label(group.upper(), size=sp(10), color=CURRENT["muted"]))
+            for screen_id in ids:
+                btn = ResponsiveButton(
+                    tr(f"nav.{screen_id}", self.app.locale_name),
+                    on_press=lambda _b, n=screen_id, p=popup: (self.show(n), p.dismiss()),
+                    compact=True,
+                )
+                box.add_widget(btn)
         scroll.add_widget(box)
         popup.content = scroll
         popup.open()

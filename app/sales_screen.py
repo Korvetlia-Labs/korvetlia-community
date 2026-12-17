@@ -11,8 +11,8 @@ from kivy.uix.spinner import Spinner
 
 from app.crm_screens import _party_labels
 from app.screens import BaseScreen
-from app.theme import CURRENT, PRIMARY
-from app.ui import ButtonRow, FieldRow, action_button, text_input, wrap_label
+from app.theme import CURRENT
+from app.ui import ButtonRow, FieldRow, action_button, message_label, text_input, wrap_label
 from core.domain.money import format_brl, parse_qty_milli
 
 
@@ -44,7 +44,7 @@ class SalesScreen(BaseScreen):
                 action_button("Confirmar venda selecionada", lambda *_: self._confirm()),
             )
         )
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))

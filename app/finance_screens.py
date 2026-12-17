@@ -11,8 +11,8 @@ from kivy.uix.spinner import Spinner
 
 from app.crm_screens import _row
 from app.screens import BaseScreen
-from app.theme import CURRENT, PRIMARY
-from app.ui import ButtonRow, action_button, wrap_label
+from app.theme import CURRENT
+from app.ui import ButtonRow, action_button, message_label, wrap_label
 from core.domain.money import format_brl
 
 SIGN = {
@@ -45,7 +45,7 @@ class StatementScreen(BaseScreen):
                 action_button("Desconciliar", lambda *_: self._reconcile(False)),
             )
         )
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))

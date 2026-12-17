@@ -23,9 +23,12 @@
 
 ## API local (opcional)
 
-Quando executada (`uvicorn api.app:app --host 127.0.0.1`), a API escuta **apenas em
-localhost**, sem autenticação remota e sem coleta de credenciais de terceiros.
-O aplicativo desktop não depende dela. Nunca exponha essa porta fora da sua máquina sem proteção adicional.
+Quando executada (`uvicorn api.app:app --host 127.0.0.1`), a API aceita **somente clientes
+locais** (127.0.0.1/::1) por padrão e não coleta credenciais de terceiros. Para exigir um
+token em cada requisição, defina `KORVETLIA_API_TOKEN` e envie o cabeçalho
+`X-Korvetlia-Token` (o endpoint `/health` permanece aberto). Acesso remoto só é permitido
+com `KORVETLIA_API_ALLOW_REMOTE=1`, e nunca deve ser exposto sem autenticação e TLS.
+O aplicativo desktop não depende dela.
 
 ## O que NÃO fazemos
 

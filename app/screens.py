@@ -27,6 +27,7 @@ from app.ui import (
     Card,
     FieldRow,
     action_button,
+    message_label,
     section,
     text_input,
     wrap_label,
@@ -39,7 +40,7 @@ from core.calculations import (
     price_from_margin,
     price_from_markup,
 )
-from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
+from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
 
 
 class BaseScreen(BoxLayout):
@@ -161,10 +162,12 @@ class FormListScreen(BaseScreen):
         form = Card()
         for key, label, hint in fields:
             inp = text_input(hint)
+            inp.bind(on_text_validate=lambda *_: self._save())
             self.inputs[key] = inp
             form.add_widget(FieldRow(label, inp))
         self.add(form)
         self.search_inp = text_input("Pesquisar…")
+        self.search_inp.bind(on_text_validate=lambda *_: self.refresh())
         self.add(self.search_inp)
         for w in extra_widgets:
             self.add(w)
@@ -176,7 +179,7 @@ class FormListScreen(BaseScreen):
         for text, fn in extra_actions:
             buttons.append(action_button(text, partial(lambda *_a, f=fn: f(self, self.editing_id))))
         self.add(ButtonRow(*buttons))
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
@@ -292,7 +295,7 @@ class LibraryScreen(BaseScreen):
         self.cat = Spinner(text="Todas", values=cats, size_hint_y=None, height=dp(40))
         self.add(self.cat)
         self.add(action_button("Pesquisar", lambda *_: self.refresh(), primary=True))
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.box.bind(minimum_height=self.box.setter("height"))
@@ -375,7 +378,7 @@ class LibraryScreen(BaseScreen):
 class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.theme_spinner = Spinner(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=dp(42))
         theme_row = FieldRow("Tema:", self.theme_spinner)
         self.add(theme_row)
@@ -461,7 +464,14 @@ def build_product_screen(app):
         price = parse_money_cents(v.get("price", "0"))
         cost = parse_money_cents(v.get("cost", "0"))
         if eid:
-            app_.services.catalog.update_product(eid, name=v["name"], sku=v["sku"], price_cents=price, cost_cents=cost)
+            app_.services.catalog.update_product(
+                eid, name=v["name"], sku=v["sku"], unit=v.get("unit") or "un", price_cents=price, cost_cents=cost
+            )
+            prod = app_.services.catalog.get_product(eid)
+            if prod and prod["kind"] == "product" and v.get("stock", "").strip():
+                desired = parse_qty_milli(v["stock"])
+                if desired != prod["stock_milli"]:
+                    app_.services.catalog.adjust_stock(eid, "adjust", desired, notes="Ajuste pela tela de produtos")
         else:
             app_.services.catalog.create_product(
                 v["sku"],
@@ -486,7 +496,13 @@ def build_product_screen(app):
             ("stock", "Estoque atual", "0"),
         ],
         loader=lambda a, s: [
-            {**r, "_id": r["id"], "price": format_brl(r["price_cents"]), "cost": format_brl(r["cost_cents"])}
+            {
+                **r,
+                "_id": r["id"],
+                "price": format_brl(r["price_cents"]),
+                "cost": format_brl(r["cost_cents"]),
+                "stock": format_qty(r["stock_milli"]),
+            }
             for r in a.services.catalog.list_products(search=s)
         ],
         saver=save,
@@ -554,7 +570,10 @@ def build_finance_screen(app):
             ("amount", "Valor (R$)", "0,00"),
             ("due_date", "Vencimento", "AAAA-MM-DD"),
         ],
-        loader=lambda a, s: [{**r, "_id": r["id"]} for r in a.services.finance.list_entries(search=s)],
+        loader=lambda a, s: [
+            {**r, "_id": r["id"], "amount": format_brl(r["amount_cents"] - r["paid_cents"])}
+            for r in a.services.finance.list_entries(search=s)
+        ],
         saver=save,
         formatter=lambda r: (
             f"{r['number']} — {r['direction']} — {r['description']}"

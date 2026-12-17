@@ -104,7 +104,9 @@ class LateChargesIn(BaseModel):
 
 
 def create_app(db_path: str | None = None) -> FastAPI:
-    path = db_path or os.environ.get("KORVETLIA_DB") or str(Path.home() / ".local" / "share" / "korvetlia-community" / "korvetlia.db")
+    from core.paths import default_db_path
+
+    path = db_path or str(default_db_path())
     if path != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = Database(path)

@@ -58,8 +58,10 @@ pip install .
 python -m app.main               # ou: korvetlia-community
 ```
 
-O banco SQLite é criado automaticamente em `~/.local/share/korvetlia-community/`
-(ou no caminho de `KORVETLIA_DB`). Funciona **100% offline**.
+O banco SQLite é criado automaticamente em `~/.local/share/korvetlia-community/` (Linux),
+`%APPDATA%\korvetlia-community\` (Windows) ou `~/Library/Application Support/korvetlia-community/`
+(macOS) — ou no caminho de `KORVETLIA_DB`. A instalação via `pip` já inclui marca, bibliotecas
+de templates/kits e esquema; funciona **100% offline**.
 
 ### Para desenvolvedores
 
@@ -69,6 +71,7 @@ ruff check .                                  # lint
 pytest                                        # testes (domínio, financeiro, planilha*, API)
 python scripts/generate_spreadsheet.py        # regenera ODS/XLSX
 uvicorn api.app:app --host 127.0.0.1 --port 8765   # API local opcional (não obrigatória)
+# opcional: KORVETLIA_API_TOKEN=... exige o cabeçalho X-Korvetlia-Token em cada requisição
 ```
 
 \* O teste de recálculo da planilha usa o LibreOffice quando instalado; sem ele, apenas esse teste é pulado.

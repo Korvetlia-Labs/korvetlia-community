@@ -10,8 +10,8 @@ from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.spinner import Spinner
 
 from app.screens import BaseScreen
-from app.theme import CURRENT, PRIMARY
-from app.ui import ButtonRow, FieldRow, action_button, text_input, wrap_label
+from app.theme import CURRENT
+from app.ui import ButtonRow, FieldRow, action_button, message_label, text_input, wrap_label
 from core.domain.money import format_brl, parse_money_cents
 
 SEM_CLIENTE = "(sem cliente)"
@@ -76,7 +76,7 @@ class ActivitiesScreen(BaseScreen):
                 action_button("Atualizar", lambda *_: self._reload()),
             )
         )
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
@@ -147,7 +147,7 @@ class ContractsScreen(BaseScreen):
                 action_button("Cancelar selecionado", lambda *_: self._status("cancelled")),
             )
         )
-        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.msg = message_label()
         self.add(self.msg)
         self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
