@@ -77,22 +77,31 @@ LibreOffice, instalação limpa de wheel/sdist em venv separado, `pip-audit --st
 - Templates/kits: testes de tabelas, metadados MIT, referências cruzadas, abas da planilha,
   aritmética dos exemplos, busca por conteúdo sem acento e ausência de promessas inexistentes.
 
-## 4. Plataformas (evidências de build desta release)
+## 4. Plataformas (evidências desta release)
 
-Preencher conforme os runs da tag/workflows v0.5.0 (ver `docs/PLATFORM_SUPPORT_MATRIX.md`).
+Detalhamento por etapa (BUILD/INSTALL/STARTUP/GUI/FUNCTIONAL/SIGNING/DISTRIBUTION) em
+`docs/PLATFORM_SUPPORT_MATRIX.md`; o resumo verificado é:
 
-- Linux x86_64/ARM64: AppImage, DEB, RPM, TAR.GZ + executável; smoke com janela real no Xvfb
-  (inclui guarda `libtinfo`/`readline`).
-- Windows x64: ZIP + instalador EXE (Inno), smoke `--check` no bundle; sem Authenticode
+- **Android (produção)**: run `50177669663` em `main` — job `android` compilou APK debug, APK
+  release assinado e AAB assinado; `apksigner verify --print-certs` apresentou SHA-256
+  `dea08af1…27ed`, idêntico ao certificado do keystore do proprietário; `jarsigner -verify`
+  validou o AAB (avisos esperados de certificado próprio self-signed). O job `emulator` instalou
+  o **APK release**, abriu o app, testou rotação retrato/paisagem, confirmou processo vivo, banco
+  `/data/data/org.korvetlia.community/files/korvetlia.db` e ausência de `FATAL EXCEPTION`.
+- **Windows ARM64 (nativo)**: run `50180959632` no runner `windows-11-arm` — vcpkg compilou
+  SDL2/GLEW ARM64, Kivy 2.3.2 foi compilado com MSVC ARM64 e suas extensões `_window_sdl2`,
+  `_text_sdl2`, `_img_sdl2` carregaram; `--check` nativo retornou
+  `CHECK OK app=korvetlia-community schema=4 integrity=ok icon=True`; o ZIP (26 MB, 348 arquivos)
+  contém `_internal/kivy/...cp312-win_arm64.pyd` e DLLs SDL2/GLEW. GUI em desktop ARM64 físico
+  ainda não foi validada manualmente.
+- **Linux x86_64/ARM64**: AppImage, DEB, RPM, TAR.GZ e onefile; smoke com janela real no Xvfb e
+  guarda `libtinfo`/`readline`; validação local de display real/UI/exportação/backup.
+- **Windows x64**: ZIP + instalador EXE Inno, smoke `--check` no bundle; sem Authenticode
   (avisos do SmartScreen documentados).
-- Windows ARM64: build nativo no runner `windows-11-arm` (SDL2/GLEW via vcpkg + Kivy do
-  código-fonte + PyInstaller), smoke `--check` nativo; resultado registrado apenas se verde.
-- macOS Intel/Apple Silicon/Universal2: DMG/PKG/ZIP ad-hoc; sem Developer ID/notarização
-  (orientação de abertura sem desativar proteções do sistema documentada).
-- Android: APK release e AAB assinados com keystore do proprietário, verificados por
-  `apksigner`/`jarsigner`; emulador instala o APK de produção, testa rotação e valida banco.
-- iOS: workflow gated; IPA assinado depende de credenciais Apple do proprietário; alternativas
-  gratuitas e limites legais em `docs/IOS_BUILD.md`.
+- **macOS Intel/Apple Silicon/Universal2**: DMG/PKG/ZIP ad-hoc; sem Developer ID/notarização;
+  orientação de abertura do Gatekeeper sem desativar proteções em `docs/INSTALL.md`.
+- **iOS**: workflow gated; IPA instalável depende de credenciais Apple do proprietário; nenhum
+  IPA fictício é gerado; alternativas gratuitas e limites legais em `docs/IOS_BUILD.md`.
 
 ## 5. Pendências externas (com procedimento)
 

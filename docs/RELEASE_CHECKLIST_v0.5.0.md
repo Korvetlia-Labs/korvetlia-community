@@ -35,10 +35,11 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
 - [ ] Linux x86_64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
 - [ ] Linux ARM64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
 - [ ] Windows x64: BUILD / INSTALL(smoke) / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
-- [ ] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / DISTRIBUTION
+- [x] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / ZIP verificado (run 50180959632); DISTRIBUTION na release
 - [ ] macOS ARM64 / Intel / Universal2: BUILD / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
-- [ ] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner) / INSTALL(emulador) /
-      STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) / DISTRIBUTION
+- [x] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner, SHA-256 confere com keystore) /
+      INSTALL(emulador) / STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) — run 50177669663;
+      DISTRIBUTION na release
 - [ ] iOS: declarado bloqueado por credenciais Apple (sem IPA fictício); alternativas gratuitas documentadas
 
 ## Release e site
