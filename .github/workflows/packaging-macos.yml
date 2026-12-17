@@ -137,12 +137,16 @@ jobs:
           file "work/universal/Korvetlia Community.app/Contents/MacOS/Korvetlia Community"
           hdiutil create -volname "Korvetlia Community" -srcfolder "work/universal/Korvetlia Community.app" -ov -format UDZO \
             "korvetlia-community-${VERSION}-macos-universal2.dmg"
+          mkdir -p pkgroot && cp -R "work/universal/Korvetlia Community.app" pkgroot/
+          pkgbuild --root pkgroot --identifier org.korvetlia.community --version "$VERSION" \
+            "korvetlia-community-${VERSION}-macos-universal2.pkg"
           (cd work/universal && zip -r "../../korvetlia-community-${VERSION}-macos-universal2.zip" "Korvetlia Community.app")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-universal2-${{ github.ref_name }}
           path: |
             korvetlia-community-${{ env.VERSION }}-macos-universal2.dmg
+            korvetlia-community-${{ env.VERSION }}-macos-universal2.pkg
             korvetlia-community-${{ env.VERSION }}-macos-universal2.zip
           retention-days: 30
           if-no-files-found: error
