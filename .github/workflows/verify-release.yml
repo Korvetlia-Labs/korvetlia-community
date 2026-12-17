@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: MIT
+# Verificação independente de uma release já publicada: baixa TODOS os assets,
+# confere SHA256SUMS e garante que nenhum arquivo ficou fora dos checksums.
+name: Verify release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag da release (ex.: v0.4.0)"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Baixar todos os assets da release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p assets
+          gh release download "${{ inputs.tag }}" -R "${{ github.repository }}" -D assets
+          ls -lh assets | head -40
+      - name: Conferir SHA256SUMS e cobertura dos assets
+        run: |
+          set -e
+          cd assets
+          sha256sum -c SHA256SUMS.txt
+          python3 - <<'PY'
+          import pathlib
+          sums = pathlib.Path("SHA256SUMS.txt")
+          listed = {line.split("  ", 1)[1].strip() for line in sums.read_text(encoding="utf-8").splitlines() if line.strip()}
+          files = {p.name for p in pathlib.Path(".").iterdir() if p.is_file() and p.name != sums.name}
+          faltando_no_sha = files - listed
+          ausentes_no_download = listed - files
+          assert not faltando_no_sha, f"assets sem checksum: {sorted(faltando_no_sha)}"
+          assert not ausentes_no_download, f"checksums sem asset: {sorted(ausentes_no_download)}"
+          print(f"OK: {len(files)} assets, todos conferidos contra SHA256SUMS.txt")
+          PY
