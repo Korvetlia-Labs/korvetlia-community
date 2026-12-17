@@ -345,3 +345,17 @@ def test_api_maps_foreign_key_errors_to_422(tmp_path):
     client = TestClient(create_app(str(tmp_path / "api.db")))
     r = client.post("/finance/entries", json={"direction": "receivable", "amount_cents": 100, "party_id": "nao-existe"})
     assert r.status_code == 422
+
+
+def test_database_and_backup_files_are_private(tmp_path):
+    import os
+    import stat
+
+    if os.name != "posix":
+        pytest.skip("permissões POSIX")
+    from core.repositories.database import Database
+
+    db = Database(tmp_path / "priv.db")
+    assert stat.S_IMODE((tmp_path / "priv.db").stat().st_mode) == 0o600
+    out = db.backup(tmp_path / "backup.sqlite3")
+    assert stat.S_IMODE(out.stat().st_mode) == 0o600

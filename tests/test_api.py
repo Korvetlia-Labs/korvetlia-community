@@ -93,3 +93,29 @@ def test_projects_tasks_inventory_library_and_late_charges(client):
 
     assert client.get("/finance/accounts").json()
     assert client.get("/finance/projection").status_code == 200
+
+
+def test_api_serializes_concurrent_writes(tmp_path):
+    """Requisições concorrentes na mesma conexão SQLite não intercalam transações."""
+    import asyncio
+
+    import httpx
+
+    from api.app import create_app
+
+    app = create_app(str(tmp_path / "api.db"))
+
+    async def go():
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            parties = [client.post("/parties", json={"name": f"Concorrente {i}"}) for i in range(10)]
+            entries = [
+                client.post("/finance/entries", json={"direction": "receivable", "amount_cents": 100 + i})
+                for i in range(10)
+            ]
+            return await asyncio.gather(*parties, *entries)
+
+    responses = asyncio.run(go())
+    assert all(r.status_code == 201 for r in responses), [r.text for r in responses if r.status_code != 201]
+    numbers = [r.json()["number"] for r in responses if "number" in r.json()]
+    assert len(numbers) == len(set(numbers)) == 10  # numeração sem duplicatas

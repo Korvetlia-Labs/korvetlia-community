@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import uuid
 from pathlib import Path
@@ -26,6 +27,11 @@ class Database:
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
+        if self.path != ":memory:" and os.name == "posix":  # dados locais privados por padrão
+            try:
+                os.chmod(self.path, 0o600)
+            except OSError:
+                pass
         self.migrate()
 
     # -- migrações ---------------------------------------------------------
@@ -119,6 +125,11 @@ class Database:
                 self.conn.backup(target)
         finally:
             target.close()
+        if os.name == "posix":
+            try:
+                os.chmod(dest, 0o600)
+            except OSError:
+                pass
         return dest
 
     def restore(self, source: str | Path) -> None:
