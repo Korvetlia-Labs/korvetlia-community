@@ -101,3 +101,54 @@ jobs:
           path: korvetlia-community-${{ env.VERSION }}-android.aab
           retention-days: 30
           if-no-files-found: error
+
+  emulator:
+    # Instala o APK de debug num emulador Android real e valida que o app abre.
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: android-apk-${{ github.ref_name }}
+          path: apk
+      - name: Habilitar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulador + instalação + smoke
+        uses: ReactiveCircus/android-emulator-runner@69c8581131285561115a2e413eb0037446bdc2d6 # v2.35.0
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            set -e
+            APK=$(ls apk/*.apk | head -1)
+            adb install -r "$APK"
+            adb shell monkey -p org.korvetlia.community -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb shell pidof org.korvetlia.community
+            adb shell run-as org.korvetlia.community ls -la files 2>/dev/null || true
+            adb exec-out screencap -p > android-tela.png
+            adb logcat -d > logcat.txt
+            if grep -qE "FATAL EXCEPTION|Traceback \(most recent call last\)" logcat.txt; then
+              grep -B5 -A40 -E "FATAL EXCEPTION|Traceback \(most recent call last\)" logcat.txt | tail -80
+              exit 1
+            fi
+            DB=$(adb shell run-as org.korvetlia.community find . -name korvetlia.db | tr -d '\r' | head -1)
+            test -n "$DB"
+            echo "banco criado em: $DB"
+            echo "ANDROID SMOKE OK"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: android-evidencias-${{ github.ref_name }}
+          path: |
+            android-tela.png
+            logcat.txt
+          retention-days: 14
+          if-no-files-found: warn
