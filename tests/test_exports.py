@@ -116,3 +116,21 @@ def test_export_preserves_brazilian_characters(env, tmp_path):
     ds = build_dataset("parties", env)
     path = export_dataset(ds, tmp_path, "csv")["csv"]
     assert "João da Conceição Ação" in path.read_text(encoding="utf-8-sig")
+
+
+@pytest.mark.parametrize("fmt", ["csv", "json", "ods", "xlsx"])
+def test_export_can_be_reimported(env, tmp_path, fmt):
+    """Exportar -> importar num banco novo preserva os registros (ida e volta)."""
+    from core.repositories.database import Database
+    from core.services import ImportExportService
+
+    env.crm.create_party("Cliente Ida e Volta", kind="customer", document="987654")
+    env.crm.create_party("Outro Cliente", kind="supplier", document="123")
+    ds = build_dataset("parties", env)
+    path = export_dataset(ds, tmp_path, fmt)[fmt]
+    db2 = Database(":memory:")
+    svc = ImportExportService(db2)
+    report = svc.apply_import("parties", path)
+    assert report["inserted"] == 2, report
+    names = {r["name"] for r in db2.conn.execute("SELECT name FROM parties")}
+    assert names == {"Cliente Ida e Volta", "Outro Cliente"}

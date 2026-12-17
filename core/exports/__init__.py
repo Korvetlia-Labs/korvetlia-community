@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .dataset import Dataset
-from .datasets import BUILDERS, LABELS, available_datasets, build_dataset
+from .datasets import LABELS, available_datasets, build_dataset
 from .writers import WRITERS, slugify
 
 __all__ = [

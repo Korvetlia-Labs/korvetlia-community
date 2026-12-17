@@ -153,6 +153,9 @@ class ImportExportService:
         suffix = path.suffix.lower()
         if suffix == ".json":
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
+            if isinstance(raw, dict) and "columns" in raw and "rows" in raw:
+                # envelope gerado por core.exports (exportação plana): volta a registros
+                raw = [dict(zip(raw["columns"], row)) for row in raw["rows"]]
             if not isinstance(raw, list):
                 raise ValueError("JSON deve ser uma lista de registros")
             return [self._normalize(r) for r in raw]
@@ -197,7 +200,9 @@ class ImportExportService:
 
         wb = load_workbook(path, read_only=True, data_only=True)
         if sheet not in wb.sheetnames:
-            raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+            if len(wb.sheetnames) != 1:
+                raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+            sheet = wb.sheetnames[0]  # exportação plana de uma tabela
         rows = list(wb[sheet].iter_rows(values_only=True))
         if not rows:
             return []
@@ -217,12 +222,15 @@ class ImportExportService:
 
         doc = load(str(path))
         table = None
-        for candidate in doc.spreadsheet.getElementsByType(Table):
+        tables = doc.spreadsheet.getElementsByType(Table)
+        for candidate in tables:
             if candidate.getAttribute("name") == sheet:
                 table = candidate
                 break
         if table is None:
-            raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+            if len(tables) != 1:
+                raise ValueError(f"aba {sheet!r} não encontrada na planilha")
+            table = tables[0]  # exportação plana de uma tabela
 
         def attr(el, ns, name):
             attrs = getattr(el, "attributes", {}) or {}
