@@ -18,9 +18,10 @@ android.ndk_api = 21
 android.ndk = 25b
 android.accept_sdk_license = True
 android.skip_update = False
+# Buildozer lê p4a.branch da seção [app] (não [buildozer])
+p4a.branch = v2024.01.21
 icon.filename = assets/brand/optimized/icon-512.png
 
 [buildozer]
-p4a.branch = v2024.01.21
 log_level = 2
 warn_on_root = 1

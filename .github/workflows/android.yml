@@ -43,7 +43,7 @@ jobs:
           SDK="$HOME/.buildozer/android/platform/android-sdk"
           SM="$SDK/tools/bin/sdkmanager"
           test -x "$SM"
-          yes | "$SM" --sdk_root="$SDK" "platforms;android-33" "build-tools;34.0.0" >/dev/null
+          yes | "$SM" --sdk_root="$SDK" "platforms;android-33" "build-tools;33.0.2" "build-tools;34.0.0" >/dev/null
           sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
       - name: Build APK
         run: |
