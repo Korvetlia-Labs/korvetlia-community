@@ -6,6 +6,7 @@ package.name = community
 package.domain = org.korvetlia
 source.dir = .
 source.include_exts = py,png,jpg,kv,json,sql,md,html,css
+source.exclude_dirs = .venv,tests,dist,build,docs,packaging,scripts,.github,spreadsheet
 version = 0.3.0
 requirements = python3, kivy, openpyxl, odfpy
 orientation = landscape
