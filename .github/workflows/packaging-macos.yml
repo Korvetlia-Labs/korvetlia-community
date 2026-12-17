@@ -20,7 +20,7 @@ jobs:
           # macos-15-intel é o runner x86_64 oficial (macos-13 foi aposentado);
           # Universal2 só é publicado com os dois builds reais mesclados.
           - arch: arm64
-            runner: macos-latest
+            runner: macos-15
           - arch: x86_64
             runner: macos-15-intel
     runs-on: ${{ matrix.runner }}
