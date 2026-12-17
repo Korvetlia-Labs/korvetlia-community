@@ -48,6 +48,18 @@ jobs:
           $env:INCLUDE = "$env:INCLUDE;$root\include"
           $env:LIB = "$env:LIB;$root\lib"
           $env:PATH = "$root\bin;$env:PATH"
+          # Python 3.8+ no Windows não usa PATH para DLLs de módulos .pyd: registra a pasta
+          # das DLLs (equivalente ao que kivy_deps.sdl2 faz) via sitecustomize do ambiente.
+          $site = python -c "import site; print(site.getsitepackages()[0])"
+          $dllDir = "$root\bin".Replace("\", "\\")
+          @"
+          import os
+          _p = r'$root\bin'
+          if os.path.isdir(_p):
+              os.environ['PATH'] = _p + os.pathsep + os.environ.get('PATH', '')
+              if hasattr(os, 'add_dll_directory'):
+                  os.add_dll_directory(_p)
+          "@ | Set-Content -Encoding ASCII "$site\sitecustomize.py"
           python -m pip install --upgrade pip
           python -m pip install "setuptools~=69.2.0" "wheel~=0.44.0" "packaging>=24,<26" "cython==3.0.11" docutils pygments "Kivy-Garden" requests filetype
           New-Item -ItemType Directory -Force kivy-src | Out-Null
@@ -64,19 +76,28 @@ jobs:
           $root = "$env:KIVY_ROOT"
           $env:PATH = "$root\bin;$env:PATH"
           python -c "import kivy, platform; print('kivy', kivy.__version__, platform.machine()); assert platform.machine().upper() in ('ARM64','AARCH64')"
+          python -c "import kivy.core.window._window_sdl2, kivy.core.text._text_sdl2, kivy.core.image._img_sdl2; print('extensoes SDL2 ARM64 carregadas')"
           $env:KORVETLIA_DB = "$PWD\check.db"
           python -m app.main --check
       - name: PyInstaller ARM64 (onedir)
         shell: pwsh
+        env:
+          KIVY_WINDOW: mock
+          KIVY_GL_BACKEND: mock
+          KIVY_AUDIO: dummy
         run: |
           $root = "$env:KIVY_ROOT"
           $env:PATH = "$root\bin;$env:PATH"
           python -m pip install pyinstaller
-          pyinstaller --noconfirm --onedir --name korvetlia-community --paths . `
+          pyinstaller --noconfirm --onedir --exclude-module readline --name korvetlia-community --paths . `
+            --add-binary "$root\bin\*.dll;." `
             --add-data "schema;schema" --add-data "libraries;libraries" --add-data "assets;assets" `
             app/main.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
           Copy-Item "$root\bin\*.dll" "dist\korvetlia-community\" -Force
+          if (Test-Path "dist\korvetlia-community\_internal") {
+            Copy-Item "$root\bin\*.dll" "dist\korvetlia-community\_internal\" -Force
+          }
           $env:KORVETLIA_DB = "$PWD\smoke.db"
           & "dist\korvetlia-community\korvetlia-community.exe" -- --check | Tee-Object -FilePath smoke.log
           if (-not (Select-String -Path smoke.log -Pattern "CHECK OK" -Quiet)) { throw "smoke do executável ARM64 falhou" }
