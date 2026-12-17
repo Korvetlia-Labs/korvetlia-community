@@ -132,7 +132,7 @@ def render_pdf(dataset: Dataset, subtitle: str = "") -> bytes:
 
     for index, page in enumerate(pages, start=1):
         page.append(
-            f"BT /F1 7 Tf 0.45 0.5 0.47 rg {MARGIN} 18 Td (Korvetlia Community  ·  pagina {index} de {len(pages)}) Tj ET"
+            f"BT /F1 7 Tf 0.45 0.5 0.47 rg {MARGIN} 18 Td (Korvetlia Community  ·  página {index} de {len(pages)}) Tj ET"
         )
     return _serialize(["\n".join(page) for page in pages])
 
