@@ -46,13 +46,15 @@ jobs:
           pyinstaller --noconfirm --onedir --name korvetlia-community --icon assets\brand\optimized\favicon.ico --paths . --add-data "schema;schema" --add-data "libraries;libraries" --add-data "assets;assets" app/main.py
           mkdir dist\appdir
           xcopy /E /I dist\korvetlia-community dist\appdir\korvetlia-community
-      - name: Smoke test (inicialização headless)
+      - name: Smoke test (janela real do runner Windows)
         shell: bash
         run: |
           set -e
-          rm -f /tmp/smoke.db*
-          timeout 60 env SDL_VIDEODRIVER=dummy KIVY_NO_ARGS=1 KIVY_WINDOW=mock KORVETLIA_DB=./smoke.db dist/appdir/korvetlia-community/korvetlia-community.exe > smoke.log 2>&1 || true
-          ! grep -q "Traceback (most recent call last)" smoke.log
+          rm -f smoke.db*
+          timeout 60 env KIVY_NO_ARGS=1 KORVETLIA_DB=./smoke.db dist/appdir/korvetlia-community/korvetlia-community.exe > smoke.log 2>&1 || true
+          if grep -qE "Traceback \(most recent call last\)|Unable to get a Window" smoke.log; then
+            echo "--- smoke.log (falha) ---"; cat smoke.log; exit 1
+          fi
           python -c "import sqlite3; c=sqlite3.connect('smoke.db'); assert c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0] == '3'; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (windows ${{ matrix.arch }})"
       - name: ZIP portátil
@@ -60,10 +62,9 @@ jobs:
         run: |
           cd dist/appdir
           7z a -tzip "../../korvetlia-community-${VERSION}-windows-${{ matrix.arch }}.zip" korvetlia-community
-      - name: Instalador EXE (Inno Setup) - x64 (opcional, falha nao bloqueia o ZIP)
+      - name: Instalador EXE (Inno Setup) - x64
         if: matrix.arch == 'x64'
         shell: cmd
-        continue-on-error: true
         run: |
           choco install innosetup -y --no-progress
           "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=%VERSION% packaging\windows\korvetlia.iss
@@ -76,4 +77,4 @@ jobs:
             korvetlia-community-${{ env.VERSION }}-windows-${{ matrix.arch }}.zip
             korvetlia-community-${{ env.VERSION }}-windows-${{ matrix.arch }}-setup.exe
           retention-days: 30
-          if-no-files-found: warn
+          if-no-files-found: error
