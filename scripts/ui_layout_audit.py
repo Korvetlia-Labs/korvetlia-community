@@ -42,7 +42,10 @@ def main() -> int:
     tolerance = 3
 
     def walk(widget, path=""):
-        if widget.opacity <= 0.01 or widget.width <= 0 or widget.height <= 0:
+        if widget.opacity <= 0.01:
+            return
+        if widget.width <= 0 or widget.height <= 0:
+            problems.append(f"{path}/{type(widget).__name__}: dimensão inválida {widget.size}")
             return
         here = f"{path}/{type(widget).__name__}"
         text = getattr(widget, "text", "")
