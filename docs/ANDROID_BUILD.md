@@ -50,9 +50,10 @@ job `android` com sucesso, APK de debug de 61 MB contendo Python 3.11, SDL2, SQL
 arquiteturas (`arm64-v8a`, `armeabi-v7a`, `x86_64`), `main.pyc`, `app/*.pyc`, marca, bibliotecas
 e esquema. O APK é de **debug** (chave de debug), usado como evidência técnica.
 
-O smoke em emulador no mesmo workflow falhou por um defeito do próprio script de teste
-(variáveis de shell não persistem entre linhas do runner do emulador) e foi corrigido em
-`scripts/android_smoke.sh`; a validação em emulador é reexecutada junto da próxima release.
+O smoke em emulador foi validado no run `50125301346`: o APK instala no emulador Android 33
+(x86_64), o aplicativo abre, permanece em execução, cria `korvetlia.db` e renderiza a interface
+(captura de tela e logcat anexados ao run como artifact). O script `scripts/android_smoke.sh`
+é executado pelo job `emulator` do workflow.
 
 A distribuição de produção (APK/AAB assinados) permanece dependente do keystore do proprietário
 (ver tabela de segredos acima) e de validação em dispositivo/emulador.
