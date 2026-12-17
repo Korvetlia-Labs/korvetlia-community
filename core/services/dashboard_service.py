@@ -34,9 +34,17 @@ class DashboardService:
             "received_this_month_cents": self._sum(
                 "SELECT SUM(amount_cents) FROM cash_movements WHERE kind='receipt' AND substr(occurred_date,1,7)=?",
                 (month,),
+            )
+            - self._sum(
+                "SELECT SUM(amount_cents) FROM cash_movements WHERE kind='reversal_receipt' AND substr(occurred_date,1,7)=?",
+                (month,),
             ),
             "paid_this_month_cents": self._sum(
                 "SELECT SUM(amount_cents) FROM cash_movements WHERE kind='payment' AND substr(occurred_date,1,7)=?",
+                (month,),
+            )
+            - self._sum(
+                "SELECT SUM(amount_cents) FROM cash_movements WHERE kind='reversal_payment' AND substr(occurred_date,1,7)=?",
                 (month,),
             ),
             "overdue_receivables_cents": self._sum(

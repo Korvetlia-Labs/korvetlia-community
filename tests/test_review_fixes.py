@@ -166,3 +166,100 @@ def test_console_entry_point_exists():
     from app.main import main
 
     assert callable(main)
+
+
+def test_money_parsing_is_pt_br_first():
+    from core.domain.money import parse_money_cents, parse_qty_milli
+
+    assert parse_money_cents("1.234") == 123400  # ponto = milhar em pt-BR
+    assert parse_money_cents("1.234,56") == 123456
+    assert parse_money_cents("1234.56") == 123456  # decimal explícito de 2 casas
+    assert parse_money_cents("0.500") == 50  # zero à esquerda: decimal
+    assert parse_qty_milli("1.500") == 1_500_000  # 1.500 unidades
+    assert parse_qty_milli("1,5") == 1500
+
+
+def test_update_product_validates_like_create(env):
+    pid = env.catalog.create_product("SKU-V", "Válido", price_cents=100)
+    with pytest.raises(ValueError):
+        env.catalog.update_product(pid, price_cents=-1)
+    with pytest.raises(ValueError):
+        env.catalog.update_product(pid, name="   ")
+    env.catalog.update_product(pid, price_cents=250, name=" Renomeado ")
+    p = env.catalog.get_product(pid)
+    assert p["price_cents"] == 250 and p["name"] == "Renomeado"
+
+
+def test_dashboard_net_of_reversals(env):
+    e = env.finance.create_entry("receivable", 10000)
+    mid = env.finance.settle(e, env.account, 10000)
+    assert env.dashboard.summary()["received_this_month_cents"] == 10000
+    env.finance.reverse_movement(mid)
+    assert env.dashboard.summary()["received_this_month_cents"] == 0
+
+
+def test_failed_migration_restores_previous_schema(tmp_path, monkeypatch):
+    import core.repositories.database as dbmod
+
+    mig = tmp_path / "migrations"
+    mig.mkdir()
+    (mig / "001_ok.sql").write_text(
+        "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);"
+        "INSERT INTO meta VALUES('schema_version','1');"
+        "CREATE TABLE t(x);",
+        encoding="utf-8",
+    )
+    (mig / "002_bad.sql").write_text("CREATE TABLE u(y); INSERT INTO inexistente VALUES(1);", encoding="utf-8")
+    monkeypatch.setattr(dbmod, "MIGRATIONS_DIR", mig)
+    with pytest.raises(Exception):
+        Database(tmp_path / "x.db")
+    import sqlite3
+
+    conn = sqlite3.connect(tmp_path / "x.db")
+    tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    conn.close()
+    assert "t" in tables and "u" not in tables  # migração falha foi desfeita por completo
+
+
+def test_ofx_import_is_idempotent(env, tmp_path):
+    ofx = tmp_path / "extrato.ofx"
+    ofx.write_text(
+        "<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>"
+        "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20260105<TRNAMT>100.00<MEMO>Venda</STMTTRN>"
+        "<STMTTRN><TRNTYPE>DEBIT<DTPOSTED>20260106<TRNAMT>-25.50<MEMO>Taxa</STMTTRN>"
+        "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+        encoding="utf-8",
+    )
+    first = env.import_export.apply_ofx(ofx, env.account)
+    second = env.import_export.apply_ofx(ofx, env.account)
+    assert first["inserted"] == 2
+    assert second["inserted"] == 0 and second["skipped_duplicates"] == 2
+    assert len(env.finance.cash_movements(env.account)) == 2
+
+
+def test_sale_rejects_invalid_discount_and_uses_catalog_price(env):
+    pid = env.catalog.create_product("SKU-D", "Desconto", price_cents=5000)
+    with pytest.raises(ValueError):
+        env.sales.create_sale("sale", None, [{"product_id": pid, "qty_milli": 1000}], discount_cents=-1)
+    with pytest.raises(ValueError):
+        env.sales.create_sale("sale", None, [{"product_id": pid, "qty_milli": 1000}], discount_cents=99999)
+    sid = env.sales.create_sale("sale", None, [{"product_id": pid, "qty_milli": 1000, "unit_price_cents": None}])
+    assert env.sales.get_sale(sid)["total_cents"] == 5000
+
+
+def test_restore_rejects_manifest_size_mismatch(env, tmp_path):
+    import json
+    import zipfile
+
+    good = env.import_export.export_backup_zip(tmp_path / "b.zip")
+    bad = tmp_path / "bad.zip"
+    with zipfile.ZipFile(good) as src, zipfile.ZipFile(bad, "w") as dst:
+        for name in src.namelist():
+            data = src.read(name)
+            if name == "manifest.json":
+                m = json.loads(data)
+                m["bytes"] = m["bytes"] + 1
+                data = json.dumps(m).encode()
+            dst.writestr(name, data)
+    with pytest.raises(ValueError):
+        env.import_export.restore_backup_zip(bad)

@@ -46,18 +46,21 @@ class SalesService:
         prepared = []
         for it in items:
             qty = int(it.get("qty_milli", 1000))
-            unit = int(it.get("unit_price_cents", 0))
+            raw_unit = it.get("unit_price_cents")
+            unit = int(raw_unit) if raw_unit is not None else 0
             disc = int(it.get("discount_cents", 0))
-            if qty <= 0 or unit < 0:
-                raise ValueError("item inválido (quantidade/preço)")
+            if qty <= 0 or unit < 0 or disc < 0:
+                raise ValueError("item inválido (quantidade/preço/desconto)")
             prod = self.catalog.get_product(it["product_id"]) if it.get("product_id") else None
             desc = it.get("description") or (prod["name"] if prod else "")
-            if prod and it.get("unit_price_cents") is None:
+            if prod and raw_unit is None:
                 unit = prod["price_cents"]
             lt = _line_total(qty, unit, disc)
             total_items += lt
             prepared.append((it.get("product_id"), desc, qty, unit, disc, lt))
-        total = max(total_items - discount_cents, 0)
+        if not 0 <= discount_cents <= total_items:
+            raise ValueError("desconto deve estar entre 0 e o total dos itens")
+        total = total_items - discount_cents
         with self.conn:
             number = self.db.next_number(PREFIX[kind], "sales")
             if commission_pct_x100 < 0:
@@ -138,7 +141,7 @@ class SalesService:
                 if pid:
                     prod = self.catalog.get_product(pid)
                     if prod and prod["kind"] == "product":
-                        self.catalog.adjust_stock(pid, "out", it["qty_milli"], prod["cost_cents"], "sale", sid)
+                        self.catalog.adjust_stock(pid, "out", it["qty_milli"], prod["cost_cents"], "sale", sid, commit=False)
             self.conn.execute("UPDATE sales SET status='confirmed' WHERE id=?", (sid,))
             if sale["kind"] == "sale" and sale["total_cents"] > 0 and self.finance is not None:
                 entry_id = self.finance._create_entry_tx(
@@ -175,7 +178,14 @@ class SalesService:
                     prod = self.catalog.get_product(pid)
                     if prod and prod["kind"] == "product":
                         self.catalog.adjust_stock(
-                            pid, "in", it["qty_milli"], prod["cost_cents"], "sale_cancel", sid, notes="Estorno por cancelamento"
+                            pid,
+                            "in",
+                            it["qty_milli"],
+                            prod["cost_cents"],
+                            "sale_cancel",
+                            sid,
+                            notes="Estorno por cancelamento",
+                            commit=False,
                         )
             if entry:
                 self.conn.execute(
@@ -208,7 +218,9 @@ class SalesService:
             total += lt
             prod = self.catalog.get_product(it["product_id"]) if it.get("product_id") else None
             prepared.append((it.get("product_id"), it.get("description") or (prod["name"] if prod else ""), qty, unit, lt))
-        total = max(total - discount_cents, 0)
+        if not 0 <= discount_cents <= total:
+            raise ValueError("desconto deve estar entre 0 e o total dos itens")
+        total = total - discount_cents
         with self.conn:
             number = self.db.next_number("COM", "purchases")
             self.conn.execute(
@@ -248,7 +260,7 @@ class SalesService:
                 if prod_id:
                     prod = self.catalog.get_product(prod_id)
                     if prod and prod["kind"] == "product":
-                        self.catalog.adjust_stock(prod_id, "in", it["qty_milli"], it["unit_cost_cents"], "purchase", pid)
+                        self.catalog.adjust_stock(prod_id, "in", it["qty_milli"], it["unit_cost_cents"], "purchase", pid, commit=False)
             self.conn.execute("UPDATE purchases SET status='confirmed' WHERE id=?", (pid,))
             if pur["total_cents"] > 0 and self.finance is not None:
                 entry_id = self.finance._create_entry_tx(

@@ -9,8 +9,10 @@ sem telemetria e sem coleta de credenciais de terceiros.
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import os
+import sqlite3
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -129,6 +131,17 @@ def create_app(db_path: str | None = None) -> FastAPI:
     app.state.services = services
 
     LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient", ""}
+    locks: dict = {}
+
+    def request_lock() -> asyncio.Lock:
+        # Uma conexão SQLite é compartilhada pelos endpoints síncronos (threadpool):
+        # serializa as requisições para não intercalar transações.
+        loop = asyncio.get_running_loop()
+        return locks.setdefault(loop, asyncio.Lock())
+
+    @app.exception_handler(sqlite3.IntegrityError)
+    async def integrity_error(_request: Request, exc: sqlite3.IntegrityError):
+        return JSONResponse({"detail": f"dados inválidos: {exc}"}, status_code=422)
 
     @app.middleware("http")
     async def guard(request: Request, call_next):
@@ -141,7 +154,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
             provided = request.headers.get("x-korvetlia-token", "")
             if not hmac.compare_digest(provided, token):
                 return JSONResponse({"detail": "token ausente ou inválido"}, status_code=401)
-        return await call_next(request)
+        async with request_lock():
+            return await call_next(request)
 
     @app.get("/health")
     def health():

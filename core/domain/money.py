@@ -7,9 +7,28 @@ inteiros; quantidades em milésimos inteiros. Nunca float binário p/ dinheiro.
 
 from __future__ import annotations
 
+import re
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 CENT = Decimal("0.01")
+
+# "1.234" / "1.234.567" em pt-BR são milhares (sem vírgula decimal).
+_THOUSANDS_ONLY = re.compile(r"^[1-9]\d{0,2}(\.\d{3})+$")
+
+
+def _normalize_number(text: str) -> str:
+    """Resolve separador decimal de forma previsível para o público pt-BR.
+
+    - com vírgula: ponto é milhar e vírgula é decimal ("1.234,56" -> "1234.56");
+    - sem vírgula e com grupos de 3 dígitos: ponto é milhar ("1.234" -> "1234");
+    - caso contrário, ponto é decimal ("1234.56" continua "1234.56").
+    """
+    s = text.strip().replace(" ", "").replace("\u00a0", "")
+    if "," in s:
+        return s.replace(".", "").replace(",", ".")
+    if _THOUSANDS_ONLY.match(s):
+        return s.replace(".", "")
+    return s
 
 
 def to_decimal(value) -> Decimal:
@@ -31,9 +50,7 @@ def parse_money_cents(text) -> int:
     if isinstance(text, int):
         return text * 100
     s = str(text).strip().replace("R$", "").strip()
-    if "," in s:
-        s = s.replace(".", "").replace(",", ".")
-    return int((to_decimal(s).quantize(CENT, rounding=ROUND_HALF_UP)) * 100)
+    return int((to_decimal(_normalize_number(s)).quantize(CENT, rounding=ROUND_HALF_UP)) * 100)
 
 
 def format_brl(cents: int) -> str:
@@ -51,9 +68,7 @@ def parse_qty_milli(text) -> int:
     if isinstance(text, int):
         return text * 1000
     s = str(text).strip()
-    if "," in s:
-        s = s.replace(".", "").replace(",", ".")
-    return int((to_decimal(s) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    return int((to_decimal(_normalize_number(s)) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
 
 def format_qty(milli: int) -> str:

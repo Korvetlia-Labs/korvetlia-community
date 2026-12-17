@@ -154,11 +154,16 @@ class FieldRow(BoxLayout):
             font_size=sp(13),
             color=CURRENT["text"],
         )
-        self.lab.bind(size=lambda inst, s: setattr(inst, "text_size", (max(s[0] - dp(2), dp(20)), s[1])))
+        self.lab.bind(size=lambda inst, s: setattr(inst, "text_size", (max(s[0] - dp(2), dp(20)), None)))
+
+        def _sync_height(*_a):
+            self.height = max(widget.height, self.lab.texture_size[1] + dp(6), dp(38))
+
+        self.lab.bind(texture_size=_sync_height)
+        widget.bind(height=_sync_height)
         self.add_widget(self.lab)
         self.add_widget(widget)
-        widget.bind(height=lambda *_: setattr(self, "height", max(widget.height, dp(38))))
-        self.height = max(widget.height, dp(38))
+        _sync_height()
 
 
 class ButtonRow(BoxLayout):

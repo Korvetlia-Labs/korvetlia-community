@@ -89,6 +89,14 @@ class CatalogService:
         kw = {k: v for k, v in kw.items() if k in allowed}
         if not kw:
             return
+        for key in ("price_cents", "cost_cents", "min_stock_milli"):
+            if key in kw and int(kw[key]) < 0:
+                raise ValueError(f"{key} não pode ser negativo")
+        for key in ("name", "sku"):
+            if key in kw:
+                kw[key] = str(kw[key]).strip()
+                if not kw[key]:
+                    raise ValueError(f"{key} é obrigatório")
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
             self.conn.execute(f"UPDATE products SET {sets} WHERE id=?", (*kw.values(), pid))
@@ -102,8 +110,13 @@ class CatalogService:
         ref_type: str = "",
         ref_id: str = "",
         notes: str = "",
+        commit: bool = True,
     ) -> str:
-        """kind: in|out|adjust. 'adjust' define o saldo exato (qty_milli = novo saldo)."""
+        """kind: in|out|adjust. 'adjust' define o saldo exato (qty_milli = novo saldo).
+
+        commit=False para compor uma transação do chamador (venda/compra/inventário):
+        o commit interno não pode confirmar parte de uma operação maior.
+        """
         prod = self.get_product(product_id)
         if not prod:
             raise ValueError("produto não encontrado")
@@ -112,7 +125,8 @@ class CatalogService:
         if kind not in ("in", "out", "adjust"):
             raise ValueError("kind deve ser in, out ou adjust")
         mid = new_id()
-        with self.conn:
+
+        def _apply():
             if kind == "adjust":
                 delta = qty_milli - prod["stock_milli"]
                 new_stock = qty_milli
@@ -134,6 +148,12 @@ class CatalogService:
             )
             self.conn.execute("UPDATE products SET stock_milli=? WHERE id=?", (new_stock, product_id))
             self.db.audit("product", product_id, "stock_" + kind, {"qty_milli": delta})
+
+        if commit:
+            with self.conn:
+                _apply()
+        else:
+            _apply()
         return mid
 
     def movements(self, product_id: str):
@@ -171,7 +191,7 @@ class CatalogService:
                 prod = self.get_product(pid)
                 expected = prod["stock_milli"]
                 if counted != expected:
-                    self.adjust_stock(pid, "adjust", int(counted), notes=reason)
+                    self.adjust_stock(pid, "adjust", int(counted), notes=reason, commit=False)
                 diffs.append(
                     {
                         "sku": prod["sku"],

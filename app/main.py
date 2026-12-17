@@ -145,12 +145,25 @@ class KorvetliaApp(App):
         self.db.set_setting("locale", self.locale_name)
 
     def apply_theme(self, name: str):
+        """Troca o tema substituindo o shell dentro da raiz estável do Kivy.
+
+        Reatribuir App.root não remove a árvore antiga da janela (o Kivy só
+        adiciona a raiz em _run_prepare): por isso a raiz é um contêiner fixo
+        cujo filho é trocado aqui.
+        """
         self.theme_name = name
         self.db.set_setting("theme", name)
         set_current_theme(name)
         if Window is not None:  # em execução headless (CI/mock) não existe janela
             Window.clearcolor = CURRENT["bg"]
-        self.root = self.build()
+        container = self.root
+        if container is None:
+            return
+        container.clear_widgets()
+        shell = Shell(self)
+        container.add_widget(shell)
+        container.shell = shell
+        shell.show(self.current_screen_id)
 
     def on_start(self):
         self._init_services()

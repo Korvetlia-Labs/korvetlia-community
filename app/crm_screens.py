@@ -17,14 +17,19 @@ SEM_CLIENTE = "(sem cliente)"
 
 
 def _party_labels(parties):
-    """Rótulos únicos por parte (nomes repetidos ganham sufixo do documento/id)."""
+    """Rótulos únicos por parte (nomes repetidos ganham sufixo do documento/id).
+
+    Garante unicidade mesmo quando o sufixo colide com o nome de outra parte.
+    """
     labels = {}
     seen = set()
     for p in parties:
-        label = p["name"]
-        if label in seen:
-            suffix = p.get("document") or p["id"][:8]
-            label = f"{label} ({suffix})"
+        base = label = p["name"]
+        suffix = p.get("document") or p["id"][:8]
+        n = 0
+        while label in seen:
+            n += 1
+            label = f"{base} ({suffix})" if n == 1 else f"{base} ({suffix}-{n})"
         seen.add(label)
         labels[label] = p["id"]
     return labels

@@ -104,12 +104,22 @@ class ImportExportService:
     def restore_backup_zip(self, source: str | Path) -> dict:
         """Restaura de ZIP validando manifesto+hash; nunca extrai caminhos livres."""
         source = Path(source)
+        if source.stat().st_size > MAX_BACKUP_BYTES:
+            raise ValueError("arquivo de backup excede o limite de tamanho")
         with zipfile.ZipFile(source) as z:
             names = z.namelist()
             if "manifest.json" not in names or "korvetlia-backup.sqlite3" not in names:
                 raise ValueError("ZIP de backup inválido (manifesto ou banco ausente)")
-            manifest = json.loads(z.read("manifest.json"))
-            data = z.read("korvetlia-backup.sqlite3")
+            info = z.getinfo("korvetlia-backup.sqlite3")
+            if info.file_size > MAX_BACKUP_BYTES:
+                raise ValueError("banco do backup excede o limite de tamanho")
+            manifest_raw = z.read("manifest.json")
+            if len(manifest_raw) > 1024 * 1024:
+                raise ValueError("manifesto do backup maior que o esperado")
+            manifest = json.loads(manifest_raw)
+            if int(manifest.get("bytes") or 0) != info.file_size:
+                raise ValueError("manifesto não confere com o tamanho do banco no ZIP")
+            data = z.read(info)
         if hashlib.sha256(data).hexdigest() != manifest.get("sha256"):
             raise ValueError("SHA-256 do backup não confere com o manifesto")
         if len(data) > MAX_BACKUP_BYTES or int(manifest.get("bytes") or 0) != len(data):
@@ -452,17 +462,30 @@ class ImportExportService:
         if not acc:
             raise ValueError("conta financeira não encontrada")
         rows = self.parse_ofx(path)
-        inserted = 0
+        existing = {
+            (r[0], r[1], r[2], r[3])
+            for r in self.conn.execute(
+                "SELECT occurred_date, amount_cents, COALESCE(description,''), kind FROM cash_movements WHERE account_id=?",
+                (account_id,),
+            )
+        }
+        inserted = skipped = 0
         with self.conn:
             for r in rows:
                 if r["amount_cents"] == 0:
                     continue
                 kind = "receipt" if r["amount_cents"] > 0 else "payment"
+                desc = r["description"][:200]
+                key = (r["date"], abs(r["amount_cents"]), desc, kind)
+                if key in existing:  # extrato reimportado não duplica movimentos
+                    skipped += 1
+                    continue
+                existing.add(key)
                 self.conn.execute(
                     "INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description) "
                     "VALUES(?,NULL,?,?,?,?,?)",
-                    (new_id(), account_id, kind, abs(r["amount_cents"]), r["date"], r["description"][:200]),
+                    (new_id(), account_id, kind, abs(r["amount_cents"]), r["date"], desc),
                 )
                 inserted += 1
-            self.db.audit("cash_movements", "ofx-import", "import", {"inserted": inserted})
-        return {"inserted": inserted}
+            self.db.audit("cash_movements", "ofx-import", "import", {"inserted": inserted, "skipped": skipped})
+        return {"inserted": inserted, "skipped_duplicates": skipped}

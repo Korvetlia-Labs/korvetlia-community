@@ -43,14 +43,31 @@ class Database:
             for mig in files:
                 num = int(mig.name.split("_", 1)[0])
                 if num > applied:
-                    self.conn.executescript(mig.read_text(encoding="utf-8"))
+                    self._apply_migration(mig.read_text(encoding="utf-8"))
         else:  # pacote instalado sem a pasta schema/: usa SQL embutido (mesma fonte)
             from core.embedded_data import MIGRATIONS
 
             for num in sorted(MIGRATIONS):
                 if num > applied:
-                    self.conn.executescript(MIGRATIONS[num])
+                    self._apply_migration(MIGRATIONS[num])
         self.conn.commit()
+
+    def _apply_migration(self, script: str) -> None:
+        """Aplica uma migração com snapshot: falha parcial nunca deixa o banco quebrado.
+
+        `executescript` faz commit das instruções anteriores mesmo se uma falhar;
+        o snapshot em memória é restaurado nesse caso, preservando o esquema antigo.
+        """
+        snapshot = sqlite3.connect(":memory:")
+        try:
+            self.conn.backup(snapshot)
+            try:
+                self.conn.executescript(script)
+            except Exception:
+                snapshot.backup(self.conn)
+                raise
+        finally:
+            snapshot.close()
 
     def schema_version(self) -> int:
         row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()

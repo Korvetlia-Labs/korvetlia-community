@@ -534,8 +534,9 @@ def build_finance_screen(app):
             screen.msg.text = "Nenhuma conta financeira cadastrada."
             return
         try:
+            account_id = screen.account_by_name.get(screen.account_spin.text) or accs[0]["id"]
             method_id = getattr(screen, "method_by_name", {}).get(getattr(getattr(screen, "method_spin", None), "text", ""))
-            screen.app.services.finance.settle(eid, accs[0]["id"], amt, payment_method_id=method_id)
+            screen.app.services.finance.settle(eid, account_id, amt, payment_method_id=method_id)
             screen.msg.text = "Baixa registrada."
             screen.refresh()
         except Exception as exc:
@@ -552,6 +553,13 @@ def build_finance_screen(app):
         except Exception as exc:
             screen.msg.text = f"Erro: {exc}"
 
+    accounts = app.services.finance.list_accounts()
+    account_by_name = {a["name"]: a["id"] for a in accounts}
+    account_spin = selector(
+        text=(accounts[0]["name"] if accounts else "(sem contas)"),
+        values=[a["name"] for a in accounts] or ["(sem contas)"],
+    )
+    account_row = FieldRow("Conta p/ baixa:", account_spin)
     methods = app.services.finance.list_payment_methods()
     method_by_name = {m["name"]: m["id"] for m in methods}
     method_spin = selector(
@@ -580,8 +588,10 @@ def build_finance_screen(app):
             f" — {format_brl(r['amount_cents'])} (pago {format_brl(r['paid_cents'])}) — {r['status']}"
         ),
         extra_actions=[("Baixar valor do campo Valor", settle), ("Cancelar lançamento", cancel)],
-        extra_widgets=[method_row],
+        extra_widgets=[account_row, method_row],
     )
+    screen.account_spin = account_spin
+    screen.account_by_name = account_by_name
     screen.method_spin = method_spin
     screen.method_by_name = method_by_name
     return screen
