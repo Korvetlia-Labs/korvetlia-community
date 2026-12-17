@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: MIT
 """Telas Kivy do Korvetlia Community — toda regra fica nos serviços (core/).
 
-Nenhuma tela contém cálculo financeiro: apenas coleta entradas/saída e
-chama serviços testados. Botão sem ação não é criado.
+Nenhuma tela contém cálculo financeiro: apenas coleta entradas/saída e chama
+serviços testados. Botão sem ação não é criado.
+
+Responsividade: cada tela tem uma única área de rolagem vertical; formulários,
+listas e mensagens crescem com o conteúdo e se adaptam da janela mínima ao
+modo tela cheia. Nada de altura fixa que corte texto.
 """
 
 from __future__ import annotations
@@ -10,16 +14,23 @@ from __future__ import annotations
 from functools import partial
 
 from kivy.graphics import Color, Line, Rectangle
+from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
-from kivy.uix.label import Label
 from kivy.uix.popup import Popup
-from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
-from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
-from app.theme import CURRENT_TEXT, PRIMARY
+from app.theme import CURRENT, PRIMARY
+from app.ui import (
+    BodyScroll,
+    ButtonRow,
+    Card,
+    FieldRow,
+    action_button,
+    section,
+    text_input,
+    wrap_label,
+)
 from core.calculations import (
     break_even_units,
     financing_payment,
@@ -31,53 +42,33 @@ from core.calculations import (
 from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
 
 
-def _btn(text, on_press, primary=False):
-    b = Button(text=text, size_hint_y=None, height=40)
-    b.background_normal = ""
-    b.background_down = ""
-    b.background_color = PRIMARY if primary else (0.85, 0.88, 0.86, 1)
-    b.color = (1, 1, 1, 1) if primary else (0.08, 0.10, 0.09, 1)
-    b.bind(on_press=on_press)
-    return b
-
-
-def _input(hint="", password=False):
-    return TextInput(hint_text=hint, multiline=False, size_hint_y=None, height=38, password=password)
-
-
-def _label(text="", bold=False, size=15, color=None):
-    lab = Label(
-        text=text,
-        size_hint_y=None,
-        height=42 if len(text) < 80 else 64,
-        valign="middle",
-        font_size=size,
-        bold=bold,
-    )
-    lab.text_size = (800, None)
-    lab.color = color if color else CURRENT_TEXT[0]
-    return lab
-
-
-def _field_label(text, size_hint_x=0.28):
-    lab = Label(text=text, size_hint_x=size_hint_x)
-    lab.color = CURRENT_TEXT[0]
-    lab.text_size = (lab.width, None)
-    return lab
-
-
 class BaseScreen(BoxLayout):
+    """Tela com cabeçalho e uma única área de rolagem responsiva."""
+
     def __init__(self, app, title, **kw):
-        super().__init__(orientation="vertical", padding=12, spacing=8, **kw)
+        super().__init__(orientation="vertical", padding=dp(12), spacing=dp(8), **kw)
         self.app = app
-        self.add_widget(_label(title, bold=True, size=20, color=PRIMARY[:3] + (1,)))
+        self.screen_title = title
+        self.add_widget(wrap_label(title, bold=True, size=sp(19), color=PRIMARY))
+        self.scroll = BodyScroll()
+        self.body = self.scroll.body
+        self.add_widget(self.scroll)
+
+    def add(self, widget):
+        self.body.add_widget(widget)
+        return widget
+
+    def on_show(self):
+        """Chamado pelo shell sempre que a tela é exibida (subclasses sobrescrevem)."""
 
 
 class CashflowChart(Widget):
     """Barras mensais de líquido de caixa (recebido − pago), dados reais do dashboard."""
 
     def __init__(self, **kw):
-        super().__init__(size_hint_y=None, height=150, **kw)
+        kw.setdefault("size_hint_y", None)
+        kw.setdefault("height", dp(150))
+        super().__init__(**kw)
         self.data: list[dict] = []
         self.bind(pos=self._draw, size=self._draw)
 
@@ -95,28 +86,31 @@ class CashflowChart(Widget):
         bar_w = max(slot * 0.55, 4)
         mid = self.y + self.height / 2
         with self.canvas:
-            Color(0.55, 0.62, 0.58, 1)
+            Color(*CURRENT["line"])
             Line(points=[self.x, mid, self.x + self.width, mid], width=1)
             for i, d in enumerate(self.data):
                 v = d["net_cents"]
                 h = (self.height / 2 - 14) * abs(v) / peak
                 bx = self.x + slot * i + (slot - bar_w) / 2
-                Color(0x00 / 255, 0x8F / 255, 0x65 / 255, 1) if v >= 0 else Color(0.75, 0.22, 0.17, 1)
+                if v >= 0:
+                    Color(0x00 / 255, 0x8F / 255, 0x65 / 255, 1)
+                else:
+                    Color(0.75, 0.22, 0.17, 1)
                 Rectangle(pos=(bx, mid if v >= 0 else mid - h), size=(bar_w, max(h, 1)))
 
 
 class DashboardScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Painel geral", **kw)
-        self.info = Label(text="", valign="top", halign="left", size_hint_y=None, height=280)
-        self.info.color = CURRENT_TEXT[0]
-        self.info.bind(size=lambda inst, s: setattr(inst, "text_size", (max(s[0] - 8, 50), s[1])))
-        self.add_widget(self.info)
-        self.add_widget(_label("Fluxo líquido mensal (recebido − pago):", size=13, color=CURRENT_TEXT[0]))
+        self.info = wrap_label("", size=sp(14))
+        self.add(self.info)
+        self.add(wrap_label("Fluxo líquido mensal (recebido − pago):", size=sp(13), color=CURRENT["muted"]))
         self.chart = CashflowChart()
-        self.add_widget(self.chart)
-        self.add_widget(_btn("Atualizar indicadores", lambda *_: self.refresh(), primary=True))
-        self.add_widget(Label(size_hint_y=1))  # absorve o espaço restante abaixo do botão
+        self.add(self.chart)
+        self.add(action_button("Atualizar indicadores", lambda *_: self.refresh(), primary=True))
+        self.refresh()
+
+    def on_show(self):
         self.refresh()
 
     def refresh(self):
@@ -164,37 +158,32 @@ class FormListScreen(BaseScreen):
         self.extra_actions = extra_actions
         self.editing_id = None
         self.inputs = {}
-        form = BoxLayout(orientation="vertical", spacing=4, size_hint_y=None)
+        form = Card()
         for key, label, hint in fields:
-            row = BoxLayout(spacing=6, size_hint_y=None, height=40)
-            lab = _field_label(label, 0.28)
-            inp = _input(hint)
-            row.add_widget(lab)
-            row.add_widget(inp)
+            inp = text_input(hint)
             self.inputs[key] = inp
-            form.add_widget(row)
-        form.height = 42 * len(fields)
-        self.add_widget(form)
-        self.search_inp = _input("Pesquisar…")
-        self.add_widget(self.search_inp)
+            form.add_widget(FieldRow(label, inp))
+        self.add(form)
+        self.search_inp = text_input("Pesquisar…")
+        self.add(self.search_inp)
         for w in extra_widgets:
-            self.add_widget(w)
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Salvar / Novo", lambda *_: self._save(), primary=True))
-        btns.add_widget(_btn("Pesquisar", lambda *_: self.refresh()))
-        btns.add_widget(_btn("Limpar", lambda *_: self._clear()))
+            self.add(w)
+        buttons = [action_button("Salvar / Novo", lambda *_: self._save(), primary=True)]
+        buttons.append(action_button("Pesquisar", lambda *_: self.refresh()))
+        buttons.append(action_button("Limpar", lambda *_: self._clear()))
         if deleter:
-            btns.add_widget(_btn("Arquivar/Excluir selecionado", lambda *_: self._delete_selected()))
+            buttons.append(action_button("Arquivar/Excluir selecionado", lambda *_: self._delete_selected()))
         for text, fn in extra_actions:
-            btns.add_widget(_btn(text, partial(lambda *_a, f=fn: f(self, self.editing_id))))
-        self.add_widget(btns)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.add_widget(self.msg)
-        self.list_box = BoxLayout(orientation="vertical", spacing=2, size_hint_y=None)
+            buttons.append(action_button(text, partial(lambda *_a, f=fn: f(self, self.editing_id))))
+        self.add(ButtonRow(*buttons))
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.add(self.msg)
+        self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
-        scroll = ScrollView(size_hint_y=1)
-        scroll.add_widget(self.list_box)
-        self.add_widget(scroll)
+        self.add(self.list_box)
+        self.refresh()
+
+    def on_show(self):
         self.refresh()
 
     def _values(self):
@@ -241,40 +230,34 @@ class FormListScreen(BaseScreen):
         except Exception as exc:
             self.msg.text = f"Erro ao carregar: {exc}"
             return
+        if not rows:
+            self.list_box.add_widget(wrap_label("Nenhum registro encontrado.", size=sp(13), color=CURRENT["muted"]))
         for row in rows:
-            b = _btn(self.formatter(row)[:180], partial(lambda *_a, r=row: self._select(r)))
-            b.bind(width=lambda inst, w: setattr(inst, "text_size", (max(w - 12, 60), None)))
-            self.list_box.add_widget(b)
+            self.list_box.add_widget(action_button(self.formatter(row), partial(lambda *_a, r=row: self._select(r))))
 
 
 class CalculatorScreen(BaseScreen):
+    KINDS = (
+        "Margem sobre preço",
+        "Markup sobre custo",
+        "Preço por markup",
+        "Preço por margem",
+        "Ponto de equilíbrio",
+        "Parcela de financiamento (Price)",
+    )
+
     def __init__(self, app, **kw):
         super().__init__(app, "Calculadoras profissionais", **kw)
-        self.kind = Spinner(
-            text="Margem sobre preço",
-            values=[
-                "Margem sobre preço",
-                "Markup sobre custo",
-                "Preço por markup",
-                "Preço por margem",
-                "Ponto de equilíbrio",
-                "Parcela de financiamento (Price)",
-            ],
-            size_hint_y=None,
-            height=42,
-        )
-        self.add_widget(self.kind)
-        self.a = _input("Valor A (preço ou custo)")
-        self.b = _input("Valor B (custo, % ou custo variável)")
-        self.c = _input("Valor C (custos fixos / nº parcelas)")
+        self.kind = Spinner(text=self.KINDS[0], values=list(self.KINDS), size_hint_y=None, height=dp(42))
+        self.add(self.kind)
+        self.a = text_input("Valor A (preço ou custo)")
+        self.b = text_input("Valor B (custo, % ou custo variável)")
+        self.c = text_input("Valor C (custos fixos / nº parcelas)")
         for lab, w in [("A:", self.a), ("B:", self.b), ("C:", self.c)]:
-            row = BoxLayout(spacing=6, size_hint_y=None, height=40)
-            row.add_widget(_field_label(lab, 0.12))
-            row.add_widget(w)
-            self.add_widget(row)
-        self.out = _label("Informe os valores e toque em Calcular. Margem ≠ markup.", size=16)
-        self.add_widget(self.out)
-        self.add_widget(_btn("Calcular", lambda *_: self._calc(), primary=True))
+            self.add(FieldRow(lab, w, label_share=0.15))
+        self.out = wrap_label("Informe os valores e toque em Calcular. Margem ≠ markup.", size=sp(16))
+        self.add(self.out)
+        self.add(action_button("Calcular", lambda *_: self._calc(), primary=True))
 
     def _calc(self):
         try:
@@ -303,21 +286,20 @@ class LibraryScreen(BaseScreen):
     def __init__(self, app, kind, title, **kw):
         super().__init__(app, title, **kw)
         self.kind = kind
-        self.search_inp = _input("Pesquisar na biblioteca…")
-        self.add_widget(self.search_inp)
+        self.search_inp = text_input("Pesquisar na biblioteca…")
+        self.add(self.search_inp)
         cats = ["Todas"] + app.services.library.categories(kind)
-        self.cat = Spinner(text="Todas", values=cats, size_hint_y=None, height=40)
-        self.add_widget(self.cat)
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Pesquisar", lambda *_: self.refresh(), primary=True))
-        self.add_widget(btns)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.add_widget(self.msg)
-        self.box = BoxLayout(orientation="vertical", spacing=4, size_hint_y=None)
+        self.cat = Spinner(text="Todas", values=cats, size_hint_y=None, height=dp(40))
+        self.add(self.cat)
+        self.add(action_button("Pesquisar", lambda *_: self.refresh(), primary=True))
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.add(self.msg)
+        self.box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.box.bind(minimum_height=self.box.setter("height"))
-        scroll = ScrollView()
-        scroll.add_widget(self.box)
-        self.add_widget(scroll)
+        self.add(self.box)
+        self.refresh()
+
+    def on_show(self):
         self.refresh()
 
     def refresh(self):
@@ -325,18 +307,25 @@ class LibraryScreen(BaseScreen):
         cat = None if self.cat.text == "Todas" else self.cat.text
         items = self.app.services.library.list_items(self.kind, category=cat, search=self.search_inp.text.strip())
         if not items:
-            self.box.add_widget(_label("Nenhum item encontrado para os filtros."))
+            self.box.add_widget(wrap_label("Nenhum item encontrado para os filtros.", size=sp(13), color=CURRENT["muted"]))
             return
         for it in items:
             star = "★ " if it.get("favorite") else ""
-            self.box.add_widget(
-                _btn(
-                    f"{star}{it['id']} — {it['name']} [{it.get('category', '')}]",
-                    partial(lambda *_a, i=it: self._open(i)),
-                )
-            )
-            self.box.add_widget(_btn("Favoritar / desfavoritar", partial(lambda *_a, i=it: self._fav(i))))
-            self.box.add_widget(_btn("Exportar .md", partial(lambda *_a, i=it: self._export(i))))
+            row = BoxLayout(orientation="horizontal", spacing=dp(6), size_hint_y=None)
+            main_btn = action_button(f"{star}{it['name']}  [{it.get('category', '')}]", partial(lambda *_a, i=it: self._open(i)))
+            fav_btn = action_button("★", partial(lambda *_a, i=it: self._fav(i)), compact=True, size_hint_x=None, width=dp(44))
+            exp_btn = action_button("⤓", partial(lambda *_a, i=it: self._export(i)), compact=True, size_hint_x=None, width=dp(44))
+            row.add_widget(main_btn)
+            row.add_widget(fav_btn)
+            row.add_widget(exp_btn)
+
+            def _sync_row(*_a, r=row, b=(main_btn, fav_btn, exp_btn)):
+                r.height = max(x.height for x in b)
+
+            for b in (main_btn, fav_btn, exp_btn):
+                b.bind(height=_sync_row)
+            _sync_row()
+            self.box.add_widget(row)
 
     def _export(self, it):
         try:
@@ -350,47 +339,61 @@ class LibraryScreen(BaseScreen):
             self.msg.text = f"Erro ao exportar: {exc}"
 
     def _fav(self, it):
-        self.app.services.library.toggle_favorite(self.kind, it["id"])
-        self.refresh()
+        try:
+            on = self.app.services.library.toggle_favorite(self.kind, it["id"])
+            self.msg.text = "Favorito marcado." if on else "Favorito removido."
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
 
     def _open(self, it):
         try:
             content = self.app.services.library.get_content(self.kind, it["id"])
         except Exception as exc:
             content = f"Erro: {exc}"
-        lab = Label(text=content, valign="top", halign="left")
-        lab.color = CURRENT_TEXT[0]
-        lab.bind(width=lambda inst, w: setattr(inst, "text_size", (max(w - 8, 50), None)))
-        scroll = ScrollView()
-        scroll.add_widget(lab)
-        pop = Popup(title=it["name"], content=scroll, size_hint=(0.92, 0.9))
-        pop.open()
+        box = BoxLayout(orientation="vertical", spacing=dp(6))
+        scroll = BodyScroll()
+        scroll.body.add_widget(wrap_label(content, size=sp(13)))
+        box.add_widget(scroll)
+        popup = Popup(
+            title=it["name"],
+            content=box,
+            size_hint=(0.94, 0.92),
+            background_color=CURRENT["surface"],
+            title_color=CURRENT["text"],
+            separator_color=PRIMARY,
+        )
+        actions = [
+            action_button("Favoritar / desfavoritar", lambda *_: (self._fav(it), popup.dismiss())),
+            action_button("Exportar .md", lambda *_: (self._export(it), popup.dismiss())),
+            action_button("Fechar", lambda *_: popup.dismiss(), primary=True),
+        ]
+        box.add_widget(ButtonRow(*actions))
+        popup.open()
 
 
 class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.theme_spinner = Spinner(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=42)
-        row = BoxLayout(size_hint_y=None, height=44, spacing=6)
-        row.add_widget(_field_label("Tema:", 0.3))
-        row.add_widget(self.theme_spinner)
-        row.add_widget(_btn("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
-        self.add_widget(row)
-        self.add_widget(_label(f"Banco de dados local: {app.db_path}"))
-        self.add_widget(_label("Exportação / backup (pasta):"))
-        self.path_inp = _input(str(app.default_export_dir))
-        self.add_widget(self.path_inp)
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Exportar clientes CSV", lambda *_: self._export("parties")))
-        btns.add_widget(_btn("Exportar produtos CSV", lambda *_: self._export("products")))
-        btns.add_widget(_btn("Backup ZIP completo", lambda *_: self._backup(), primary=True))
-        self.add_widget(btns)
-        self.add_widget(_label("Integridade do banco:"))
-        btns2 = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns2.add_widget(_btn("Verificar integridade", lambda *_: self._check()))
-        self.add_widget(btns2)
-        self.add_widget(self.msg)
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.theme_spinner = Spinner(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=dp(42))
+        theme_row = FieldRow("Tema:", self.theme_spinner)
+        self.add(theme_row)
+        self.add(action_button("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
+        self.add(wrap_label(f"Banco de dados local: {app.db_path}", size=sp(13)))
+        self.add(section("Exportação / backup"))
+        self.path_inp = text_input(str(app.default_export_dir))
+        self.add(FieldRow("Pasta:", self.path_inp))
+        self.add(
+            ButtonRow(
+                action_button("Exportar clientes CSV", lambda *_: self._export("parties")),
+                action_button("Exportar produtos CSV", lambda *_: self._export("products")),
+                action_button("Backup ZIP completo", lambda *_: self._backup(), primary=True),
+            )
+        )
+        self.add(section("Integridade do banco"))
+        self.add(action_button("Verificar integridade", lambda *_: self._check()))
+        self.add(self.msg)
 
     def _dir(self):
         from pathlib import Path
@@ -539,11 +542,9 @@ def build_finance_screen(app):
         text=(next(iter(method_by_name)) if method_by_name else "(sem formas de pagamento)"),
         values=list(method_by_name) or ["(sem formas de pagamento)"],
         size_hint_y=None,
-        height=40,
+        height=dp(40),
     )
-    method_row = BoxLayout(spacing=6, size_hint_y=None, height=42)
-    method_row.add_widget(_field_label("Forma p/ baixa:", 0.28))
-    method_row.add_widget(method_spin)
+    method_row = FieldRow("Forma p/ baixa:", method_spin)
     screen = FormListScreen(
         app,
         "Financeiro — contas a receber/pagar e caixa",

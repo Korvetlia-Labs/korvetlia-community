@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: MIT
+"""Componentes de interface responsivos do Korvetlia Community.
+
+Regras:
+- nada de alturas fixas que cortem texto: labels e botões calculam a altura
+  a partir do texto quebrado na largura real;
+- telas crescem/encolhem com a janela (size_hint), com mínimo utilizável;
+- em larguras estreitas, linhas de botões viram colunas;
+- todas as medidas em dp/sp (respeitam a densidade do dispositivo).
+"""
+
+from __future__ import annotations
+
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+
+from app.theme import CURRENT, ON_PRIMARY, PRIMARY
+
+# Limiares de largura (dp) usados pelo shell e pelos componentes.
+NARROW = dp(680)  # abaixo disso a barra lateral some (menu popup)
+MEDIUM = dp(900)
+WIDE = dp(1200)
+
+PAD = dp(12)
+GAP = dp(8)
+
+
+def wrap_label(text: str = "", bold: bool = False, size: int | float | None = None, color=None, **kw) -> Label:
+    """Label com quebra de linha e altura automática (nunca corta o texto)."""
+
+    lab = Label(
+        text=text,
+        bold=bold,
+        font_size=size if size is not None else sp(14),
+        color=color if color is not None else CURRENT["text"],
+        halign="left",
+        valign="top",
+        size_hint_y=None,
+        **kw,
+    )
+
+    def _sync(*_a):
+        width = max(lab.width - dp(4), dp(40))
+        if lab.text_size != (width, None):
+            lab.text_size = (width, None)
+        lab.height = max(lab.texture_size[1] + dp(2), dp(18))
+
+    lab.bind(width=_sync, texture_size=_sync)
+    _sync()
+    return lab
+
+
+class ResponsiveButton(Button):
+    """Botão com texto quebrado, altura automática e estado primário/secundário."""
+
+    def __init__(self, text: str = "", on_press=None, primary: bool = False, compact: bool = False, danger: bool = False, **kw):
+        kw.setdefault("size_hint_y", None)
+        kw.setdefault("halign", "center")
+        kw.setdefault("valign", "middle")
+        kw.setdefault("font_size", sp(13) if compact else sp(14))
+        kw.setdefault("padding", (dp(8), dp(4)))
+        super().__init__(text=text, **kw)
+        self.primary = primary
+        self.background_normal = ""
+        self.background_down = ""
+        if danger:
+            self.background_color = (0.78, 0.22, 0.17, 1)
+            self.color = ON_PRIMARY
+        elif primary:
+            self.background_color = PRIMARY
+            self.color = ON_PRIMARY
+        else:
+            self.background_color = CURRENT["surface_alt"]
+            self.color = CURRENT["text"]
+        self.bind(width=self._sync, texture_size=self._sync)
+        if on_press is not None:
+            self.bind(on_press=on_press)
+        self._sync()
+
+    def _sync(self, *_a):
+        width = max(self.width - dp(16), dp(40))
+        if self.text_size != (width, None):
+            self.text_size = (width, None)
+        self.height = max(self.texture_size[1] + dp(12), dp(36))
+
+
+def action_button(text: str = "", on_press=None, primary: bool = False, **kw) -> ResponsiveButton:
+    return ResponsiveButton(text=text, on_press=on_press, primary=primary, **kw)
+
+
+def text_input(hint: str = "", password: bool = False, **kw) -> TextInput:
+    kw.setdefault("size_hint_y", None)
+    kw.setdefault("height", dp(38))
+    kw.setdefault("multiline", False)
+    kw.setdefault("font_size", sp(14))
+    inp = TextInput(hint_text=hint, password=password, **kw)
+    inp.background_normal = ""
+    inp.background_active = ""
+    inp.background_color = CURRENT["surface"]
+    inp.foreground_color = CURRENT["text"]
+    inp.cursor_color = PRIMARY
+    inp.selection_color = PRIMARY[:3] + (0.35,)
+    return inp
+
+
+class FieldRow(BoxLayout):
+    """Rótulo + campo na mesma linha; o rótulo quebra em larguras estreitas."""
+
+    def __init__(self, label: str, widget, label_share: float = 0.30, **kw):
+        super().__init__(orientation="horizontal", size_hint_y=None, spacing=dp(6), **kw)
+        self.lab = Label(
+            text=label,
+            size_hint_x=label_share,
+            halign="left",
+            valign="middle",
+            font_size=sp(13),
+            color=CURRENT["text"],
+        )
+        self.lab.bind(size=lambda inst, s: setattr(inst, "text_size", (max(s[0] - dp(2), dp(20)), s[1])))
+        self.add_widget(self.lab)
+        self.add_widget(widget)
+        widget.bind(height=lambda *_: setattr(self, "height", max(widget.height, dp(38))))
+        self.height = max(widget.height, dp(38))
+
+
+class ButtonRow(BoxLayout):
+    """Fila de botões que vira coluna quando a largura é insuficiente."""
+
+    def __init__(self, *buttons: Button, **kw):
+        super().__init__(size_hint_y=None, spacing=dp(6), **kw)
+        self._buttons = list(buttons)
+        for b in buttons:
+            b.size_hint_x = 1
+            self.add_widget(b)
+            b.bind(height=self._sync_height)
+        self.bind(width=self._apply)
+        self._apply()
+
+    def _apply(self, *_a):
+        narrow = self.width < dp(560)
+        self.orientation = "vertical" if narrow else "horizontal"
+        self._sync_height()
+
+    def _sync_height(self, *_a):
+        if not self._buttons:
+            self.height = 0
+            return
+        if self.orientation == "horizontal":
+            self.height = max(b.height for b in self._buttons)
+        else:
+            self.height = sum(b.height for b in self._buttons) + self.spacing * (len(self._buttons) - 1)
+
+
+class Card(BoxLayout):
+    """Bloco visual com superfície do tema, usado para agrupar formulários."""
+
+    def __init__(self, **kw):
+        kw.setdefault("orientation", "vertical")
+        kw.setdefault("size_hint_y", None)
+        kw.setdefault("spacing", dp(6))
+        kw.setdefault("padding", dp(8))
+        super().__init__(**kw)
+        self.bind(minimum_height=self.setter("height"))
+
+
+def section(text: str) -> Label:
+    return wrap_label(text, bold=True, size=sp(15), color=PRIMARY)
+
+
+def spacer(height: int | float = 1) -> Label:
+    return Label(size_hint_y=None, height=dp(height))
+
+
+class BodyScroll(ScrollView):
+    """Área de rolagem vertical única da tela (evita ScrollView aninhado).
+
+    O conteúdo ocupa no mínimo a altura visível: telas curtas ficam alinhadas
+    ao topo em vez de "flutuar" no rodapé (comportamento padrão do ScrollView).
+    """
+
+    def __init__(self, **kw):
+        kw.setdefault("size_hint", (1, 1))
+        kw.setdefault("bar_width", dp(8))
+        super().__init__(**kw)
+        self.body = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
+        self.add_widget(self.body)
+        self.body.bind(minimum_height=self._sync_height)
+        self.bind(height=self._sync_height)
+
+    def _sync_height(self, *_a):
+        self.body.height = max(self.body.minimum_height, self.height)

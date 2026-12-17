@@ -9,10 +9,12 @@ sem telemetria e sem coleta de credenciais de terceiros.
 
 from __future__ import annotations
 
+import hmac
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from core.calculations import break_even_units, financing_payment, margin_pct, markup_pct
@@ -118,11 +120,26 @@ def create_app(db_path: str | None = None) -> FastAPI:
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
-        version="0.1.0",
+        version="0.2.0",
         description="API opcional apenas para localhost. O app desktop não depende dela.",
     )
     app.state.db = db
     app.state.services = services
+
+    LOOPBACK = {"127.0.0.1", "::1", "localhost", "testclient", ""}
+
+    @app.middleware("http")
+    async def guard(request: Request, call_next):
+        """Por padrão só aceita clientes locais; token opcional via KORVETLIA_API_TOKEN."""
+        client = request.client.host if request.client else ""
+        if client not in LOOPBACK and os.environ.get("KORVETLIA_API_ALLOW_REMOTE") != "1":
+            return JSONResponse({"detail": "acesso remoto desabilitado (use 127.0.0.1)"}, status_code=403)
+        token = os.environ.get("KORVETLIA_API_TOKEN", "")
+        if token and request.url.path != "/health":
+            provided = request.headers.get("x-korvetlia-token", "")
+            if not hmac.compare_digest(provided, token):
+                return JSONResponse({"detail": "token ausente ou inválido"}, status_code=401)
+        return await call_next(request)
 
     @app.get("/health")
     def health():

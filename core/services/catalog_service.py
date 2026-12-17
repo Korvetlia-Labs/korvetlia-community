@@ -25,8 +25,12 @@ class CatalogService:
             raise ValueError("kind deve ser product ou service")
         if price_cents < 0 or cost_cents < 0:
             raise ValueError("preço/custo não podem ser negativos")
+        if not sku.strip() or not name.strip():
+            raise ValueError("SKU e nome são obrigatórios")
+        stock = 0 if kind == "service" else int(kw.get("stock_milli", 0))
+        if stock < 0:
+            raise ValueError("estoque inicial não pode ser negativo")
         pid = new_id()
-        stock = 0 if kind == "service" else kw.get("stock_milli", 0)
         with self.conn:
             self.conn.execute(
                 """INSERT INTO products(id,sku,name,kind,category_id,unit,price_cents,cost_cents,

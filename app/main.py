@@ -1,28 +1,39 @@
 # SPDX-License-Identifier: MIT
-"""Korvetlia Community — aplicação Kivy (desktop). Ponto de entrada.
+"""Shell da aplicação Kivy: navegação responsiva, tema e telas.
 
-Uso:  python -m app.main        (banco local; ver docs/USER_GUIDE.md)
-      KORVETLIA_DB=/caminho/db.sqlite3 python -m app.main
+- Barra lateral rolável (todos os 14 destinos alcançáveis em qualquer altura).
+- Abaixo de ~680dp de largura a barra lateral vira menu popup (☰).
+- Janela nunca é menor que o mínimo utilizável; ao restaurar, o layout é
+  recalculado (minimizar não deixa a tela "quebrada").
 """
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
-from types import SimpleNamespace
 
 from kivy.app import App
+from kivy.config import Config
 from kivy.core.window import Window
+from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.image import Image
 from kivy.uix.label import Label
+from kivy.uix.popup import Popup
+from kivy.uix.scrollview import ScrollView
 
-from app.crm_screens import ActivitiesScreen, ContractsScreen
-from app.finance_screens import StatementScreen
-from app.project_screens import InventoryScreen, ProjectsScreen
-from app.sales_screen import SalesScreen
-from app.screens import (
+# Economiza CPU enquanto a janela está minimizada e evita renders com a janela
+# em tamanho degenerado. Precisa ser definido antes da janela existir.
+try:
+    Config.set("kivy", "pause_on_minimize", "1")
+except Exception:  # configuração já carregada/janela criada: sem efeito colateral
+    pass
+
+from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
+from app.finance_screens import StatementScreen  # noqa: E402
+from app.project_screens import InventoryScreen, ProjectsScreen  # noqa: E402
+from app.sales_screen import SalesScreen  # noqa: E402
+from app.screens import (  # noqa: E402
     CalculatorScreen,
     DashboardScreen,
     LibraryScreen,
@@ -31,11 +42,13 @@ from app.screens import (
     build_party_screen,
     build_product_screen,
 )
-from app.theme import CURRENT_TEXT, PRIMARY, THEMES, resolve, set_current_theme
-from core.i18n import normalize as normalize_locale
-from core.i18n import t as tr
-from core.repositories.database import Database
-from core.services import (
+from app.theme import CURRENT, PRIMARY, set_current_theme  # noqa: E402
+from app.ui import MEDIUM, NARROW, ResponsiveButton, wrap_label  # noqa: E402
+from core.i18n import normalize as normalize_locale  # noqa: E402
+from core.i18n import t as tr  # noqa: E402
+from core.paths import data_path  # noqa: E402
+from core.repositories.database import Database  # noqa: E402
+from core.services import (  # noqa: E402
     CatalogService,
     ContractService,
     CrmService,
@@ -47,8 +60,28 @@ from core.services import (
     SalesService,
 )
 
+APP_NAME = "Korvetlia Community"
+NAV_IDS = (
+    "dashboard",
+    "crm",
+    "products",
+    "sales",
+    "finance",
+    "activities",
+    "contracts",
+    "projects",
+    "inventory",
+    "statement",
+    "calculators",
+    "templates",
+    "kits",
+    "settings",
+)
+
 
 def default_db_path() -> Path:
+    import os
+
     env = os.environ.get("KORVETLIA_DB")
     if env:
         return Path(env)
@@ -64,19 +97,32 @@ def default_db_path() -> Path:
                 pass  # cai para o caminho padrão abaixo
     except Exception:
         pass
-    base = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
+    from os import environ
+
+    base = Path(environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share"))
     return base / "korvetlia-community" / "korvetlia.db"
 
 
-_APP_ICON = Path(__file__).resolve().parents[1] / "assets" / "brand" / "optimized" / "icon-512.png"
+def app_icon_path() -> Path | None:
+    return data_path("assets", "brand", "optimized", "icon-512.png")
+
+
+def sidebar_logo_path() -> Path | None:
+    return data_path("assets", "brand", "optimized", "logo-sem-tipografia.png")
 
 
 class KorvetliaApp(App):
-    title = "Korvetlia Community"
-    icon = str(_APP_ICON) if _APP_ICON.exists() else ""
+    title = APP_NAME
+    icon = str(app_icon_path()) if app_icon_path() else ""
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.current_screen_id = "dashboard"
+        self.nav_collapsed = False
+        self._initialized = False
 
     def _init_services(self):
-        if getattr(self, "_initialized", False):
+        if self._initialized:
             return
         self._initialized = True
         self.db_path = default_db_path()
@@ -85,6 +131,8 @@ class KorvetliaApp(App):
         self.default_export_dir = self.db_path.parent / "exports"
         finance = FinanceService(self.db)
         catalog = CatalogService(self.db)
+        from types import SimpleNamespace
+
         self.services = SimpleNamespace(
             crm=CrmService(self.db),
             catalog=catalog,
@@ -107,78 +155,189 @@ class KorvetliaApp(App):
     def apply_theme(self, name: str):
         self.theme_name = name
         self.db.set_setting("theme", name)
-        resolved = resolve(name)
+        set_current_theme(name)
         if Window is not None:  # em execução headless (CI/mock) não existe janela
-            Window.clearcolor = THEMES[resolved]["bg"]
+            Window.clearcolor = CURRENT["bg"]
         self.root = self.build()
 
     def on_start(self):
         self._init_services()
 
+    def on_restore(self, *_a):
+        # Após minimizar/restaurar, força um novo layout (alguns backends SDL2
+        # entregam o tamanho antigo e deixam a árvore com geometria defasada).
+        if self.root is not None:
+            self.root.do_layout()
+            shell = getattr(self.root, "shell", None)
+            if shell is not None:
+                shell.apply_layout()
+
+    def _make_screen(self, screen_id: str):
+        factories = {
+            "dashboard": lambda: DashboardScreen(self),
+            "crm": lambda: build_party_screen(self),
+            "products": lambda: build_product_screen(self),
+            "sales": lambda: SalesScreen(self),
+            "finance": lambda: build_finance_screen(self),
+            "activities": lambda: ActivitiesScreen(self),
+            "contracts": lambda: ContractsScreen(self),
+            "projects": lambda: ProjectsScreen(self),
+            "inventory": lambda: InventoryScreen(self),
+            "statement": lambda: StatementScreen(self),
+            "calculators": lambda: CalculatorScreen(self),
+            "templates": lambda: LibraryScreen(self, "templates", "Biblioteca de Templates"),
+            "kits": lambda: LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
+            "settings": lambda: SettingsScreen(self),
+        }
+        return factories[screen_id]()
+
     def build(self):
         self._init_services()
-        resolved = set_current_theme(self.theme_name)
-        if Window is not None:  # em execução headless (CI/mock) não existe janela
-            Window.clearcolor = THEMES[resolved]["bg"]
+        set_current_theme(self.theme_name)
+        if Window is not None:  # headless (CI/mock) não tem janela
+            Window.clearcolor = CURRENT["bg"]
+            try:  # nunca deixa a janela encolher a ponto de esconder controles
+                Window.minimum_width = dp(640)
+                Window.minimum_height = dp(480)
+            except Exception:
+                pass
+            Window.bind(on_restore=self.on_restore)
         root = BoxLayout(orientation="horizontal", spacing=0)
-        sidebar = BoxLayout(orientation="vertical", spacing=4, padding=10, size_hint_x=0.22)
-        # Marca: usa o logo otimizado se existir; caso contrário, assinatura textual
-        # (nunca substitui os arquivos originais de marca).
-        logo_path = Path(__file__).resolve().parents[1] / "assets" / "brand" / "optimized" / "logo-sem-tipografia.png"
-        if logo_path.exists():
-            sidebar.add_widget(Image(source=str(logo_path), size_hint_y=None, height=90))
-        else:
-            sidebar.add_widget(Label(text="K", font_size=54, bold=True, color=PRIMARY[:3] + (1,), size_hint_y=None, height=80))
-        sidebar.add_widget(Label(text="Korvetlia\nCommunity", bold=True, color=CURRENT_TEXT[0], size_hint_y=None, height=56))
-        content = BoxLayout(orientation="vertical")
-        screens = {
-            "dashboard": DashboardScreen(self),
-            "crm": build_party_screen(self),
-            "products": build_product_screen(self),
-            "sales": SalesScreen(self),
-            "finance": build_finance_screen(self),
-            "activities": ActivitiesScreen(self),
-            "contracts": ContractsScreen(self),
-            "projects": ProjectsScreen(self),
-            "inventory": InventoryScreen(self),
-            "statement": StatementScreen(self),
-            "calculators": CalculatorScreen(self),
-            "templates": LibraryScreen(self, "templates", "Biblioteca de Templates"),
-            "kits": LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
-            "settings": SettingsScreen(self),
-        }
-
-        def show(screen_id):
-            content.clear_widgets()
-            content.add_widget(screens[screen_id])
-            if screen_id == "dashboard":
-                screens[screen_id].refresh()
-            if screen_id == "sales":
-                screens[screen_id]._reload_lists()
-            if screen_id == "inventory":
-                screens[screen_id]._reload()
-            if screen_id == "statement":
-                screens[screen_id]._reload()
-
-        for screen_id in screens:
-            b = Button(text=tr(f"nav.{screen_id}", self.locale_name), size_hint_y=None, height=42)
-            b.background_normal = ""
-            b.background_down = ""
-            b.background_color = PRIMARY if screen_id == "dashboard" else (0.88, 0.90, 0.88, 1)
-            b.color = (1, 1, 1, 1) if screen_id == "dashboard" else (0.08, 0.10, 0.09, 1)
-            b.bind(on_press=lambda _btn, n=screen_id: show(n))
-            sidebar.add_widget(b)
-        sidebar.add_widget(Label(text=tr("app.tagline", self.locale_name), color=CURRENT_TEXT[0], size_hint_y=None, height=34))
-        sidebar.add_widget(Label(size_hint_y=1))  # espaçador: grupo de navegação ancora no topo
-        root.add_widget(sidebar)
-        root.add_widget(content)
-        show("dashboard")
+        shell = Shell(self)
+        root.add_widget(shell)
+        root.shell = shell
+        shell.show(self.current_screen_id)
         return root
 
 
-def main():
-    KorvetliaApp().run()
+class Shell(BoxLayout):
+    """Layout principal responsivo (barra lateral + área de conteúdo)."""
 
+    def __init__(self, app: KorvetliaApp, **kw):
+        super().__init__(orientation="horizontal", spacing=0, **kw)
+        self.app = app
+        self.screens: dict[str, object] = {}
+        self.nav_buttons: dict[str, Button] = {}
 
-if __name__ == "__main__":
-    main()
+        self.sidebar = self._build_sidebar()
+        self.add_widget(self.sidebar)
+
+        right = BoxLayout(orientation="vertical", spacing=0)
+        self.topbar = self._build_topbar()
+        right.add_widget(self.topbar)
+        self.screen_area = BoxLayout(orientation="vertical")
+        right.add_widget(self.screen_area)
+        self.add_widget(right)
+
+        self.bind(size=self._on_size)
+        self._on_size()
+
+    # -- barra lateral -------------------------------------------------------
+    def _build_sidebar(self) -> ScrollView:
+        scroll = ScrollView(size_hint_x=None, width=dp(232), bar_width=dp(6))
+        content = BoxLayout(orientation="vertical", spacing=dp(4), padding=(dp(10), dp(10)), size_hint_y=None)
+        logo = sidebar_logo_path()
+        if logo is not None:
+            content.add_widget(Image(source=str(logo), size_hint_y=None, height=dp(64)))
+        else:
+            content.add_widget(Label(text="K", font_size=sp(44), bold=True, color=PRIMARY, size_hint_y=None, height=dp(56)))
+        brand = wrap_label("Korvetlia\nCommunity", bold=True, size=sp(16), color=CURRENT["text"])
+        brand.halign = "center"
+        content.add_widget(brand)
+        for screen_id in NAV_IDS:
+            btn = ResponsiveButton(
+                tr(f"nav.{screen_id}", self.app.locale_name),
+                on_press=lambda _b, n=screen_id: self.show(n),
+                compact=True,
+                size_hint_x=1,
+            )
+            btn.halign = "left"
+            self.nav_buttons[screen_id] = btn
+            content.add_widget(btn)
+        content.add_widget(wrap_label(tr("app.tagline", self.app.locale_name), size=sp(11), color=CURRENT["muted"]))
+        scroll.add_widget(content)
+
+        def _sync_height(*_a):
+            content.height = max(content.minimum_height, scroll.height)
+
+        content.bind(minimum_height=_sync_height)
+        scroll.bind(height=_sync_height)
+        self.sidebar_content = content
+        return scroll
+
+    # -- barra superior ------------------------------------------------------
+    def _build_topbar(self) -> BoxLayout:
+        bar = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8), padding=(dp(8), dp(4)))
+        self.menu_btn = ResponsiveButton("☰", on_press=lambda *_: self.toggle_nav(), compact=True, size_hint_x=None, width=dp(44))
+        bar.add_widget(self.menu_btn)
+        self.title_lab = wrap_label("", bold=True, size=sp(13), color=CURRENT["muted"])
+        bar.add_widget(self.title_lab)
+        theme_btn = ResponsiveButton(
+            "◐ Tema", on_press=lambda *_: self._toggle_theme(), compact=True, size_hint_x=None, width=dp(84)
+        )
+        bar.add_widget(theme_btn)
+        return bar
+
+    def _toggle_theme(self):
+        self.app.apply_theme("dark" if self.app.theme_name != "dark" else "light")
+
+    # -- responsividade ------------------------------------------------------
+    def _on_size(self, *_a):
+        self.apply_layout()
+
+    def apply_layout(self):
+        width = max(self.width, 0)
+        narrow = width < NARROW
+        self.app._narrow = narrow
+        if narrow or self.app.nav_collapsed:
+            self.sidebar.width = 0
+            self.sidebar.opacity = 0
+            self.sidebar.disabled = True
+        else:
+            self.sidebar.width = dp(210) if width < MEDIUM else dp(232)
+            self.sidebar.opacity = 1
+            self.sidebar.disabled = False
+        self.menu_btn.text = "☰"
+
+    def toggle_nav(self):
+        if getattr(self.app, "_narrow", False):
+            self._open_nav_popup()
+        else:
+            self.app.nav_collapsed = not self.app.nav_collapsed
+            self.apply_layout()
+
+    def _open_nav_popup(self):
+        box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
+        box.bind(minimum_height=box.setter("height"))
+        popup = Popup(title="Navegação", size_hint=(0.92, 0.92))
+        scroll = ScrollView()
+        for screen_id in NAV_IDS:
+            btn = ResponsiveButton(
+                tr(f"nav.{screen_id}", self.app.locale_name),
+                on_press=lambda _b, n=screen_id, p=popup: (self.show(n), p.dismiss()),
+                compact=True,
+            )
+            box.add_widget(btn)
+        scroll.add_widget(box)
+        popup.content = scroll
+        popup.open()
+
+    # -- telas ---------------------------------------------------------------
+    def show(self, screen_id: str):
+        if screen_id not in NAV_IDS:
+            return
+        self.app.current_screen_id = screen_id
+        screen = self.screens.get(screen_id)
+        if screen is None:
+            screen = self.app._make_screen(screen_id)
+            self.screens[screen_id] = screen
+        self.screen_area.clear_widgets()
+        self.screen_area.add_widget(screen)
+        self.title_lab.text = tr(f"nav.{screen_id}", self.app.locale_name)
+        for sid, btn in self.nav_buttons.items():
+            active = sid == screen_id
+            btn.background_color = PRIMARY if active else CURRENT["surface_alt"]
+            btn.color = (1, 1, 1, 1) if active else CURRENT["text"]
+        on_show = getattr(screen, "on_show", None)
+        if callable(on_show):
+            on_show()

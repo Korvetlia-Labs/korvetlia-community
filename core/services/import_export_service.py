@@ -28,6 +28,11 @@ ENTITIES = {
     ),
     "categories": (["kind", "name"], None),
 }
+# Limites defensivos: arquivos importados são conteúdo NÃO confiável.
+MAX_IMPORT_BYTES = 50 * 1024 * 1024  # 50 MB de arquivo
+MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024  # 200 MB após descompactar (zip bomb)
+MAX_IMPORT_ROWS = 100_000
+
 ALIASES = {
     "nome": "name",
     "email": "email",
@@ -118,7 +123,20 @@ class ImportExportService:
     # aba da planilha por entidade importável
     SHEET_FOR_ENTITY = {"parties": "Cadastros", "products": "Produtos_Servicos"}
 
+    @staticmethod
+    def _guard_file(path: Path) -> None:
+        if not path.is_file():
+            raise ValueError(f"arquivo não encontrado: {path}")
+        if path.stat().st_size > MAX_IMPORT_BYTES:
+            raise ValueError(f"arquivo maior que o limite de {MAX_IMPORT_BYTES // (1024 * 1024)} MB")
+        if path.suffix.lower() in (".xlsx", ".ods"):
+            with zipfile.ZipFile(path) as z:
+                total = sum(i.file_size for i in z.infolist())
+            if total > MAX_UNCOMPRESSED_BYTES:
+                raise ValueError("planilha descompactada excede o limite de segurança")
+
     def _parse(self, path: Path, entity: str | None = None) -> list[dict]:
+        self._guard_file(path)
         suffix = path.suffix.lower()
         if suffix == ".json":
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -323,6 +341,8 @@ class ImportExportService:
             raise ValueError(f"entidade não importável: {entity}")
         cols, dup_key = ENTITIES[entity]
         rows = self._parse(Path(path), entity)
+        if len(rows) > MAX_IMPORT_ROWS:
+            raise ValueError(f"planilha/arquivo com mais de {MAX_IMPORT_ROWS} linhas")
         required = ["name"] if entity != "products" else ["sku", "name"]
         errors, duplicates, valid = [], [], 0
         existing = set()

@@ -9,8 +9,9 @@ import sqlite3
 import uuid
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
-MIGRATIONS_DIR = ROOT / "schema" / "migrations"
+from core.paths import data_path
+
+MIGRATIONS_DIR = data_path("schema", "migrations")
 SCHEMA_VERSION = 3
 
 
@@ -37,7 +38,7 @@ class Database:
             applied = int(row[0]) if row else 0
         if applied >= SCHEMA_VERSION:
             return
-        files = sorted(MIGRATIONS_DIR.glob("*.sql"))
+        files = sorted(MIGRATIONS_DIR.glob("*.sql")) if MIGRATIONS_DIR else []
         if files:
             for mig in files:
                 num = int(mig.name.split("_", 1)[0])

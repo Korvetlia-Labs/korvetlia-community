@@ -5,12 +5,13 @@ from __future__ import annotations
 
 from functools import partial
 
+from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.scrollview import ScrollView
 
 from app.crm_screens import _party_spinner, _reload_party_spinner, _row
-from app.screens import BaseScreen, _btn, _input, _label
-from app.theme import PRIMARY
+from app.screens import BaseScreen
+from app.theme import CURRENT, PRIMARY
+from app.ui import ButtonRow, action_button, text_input, wrap_label
 from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
 
 
@@ -20,60 +21,71 @@ class ProjectsScreen(BaseScreen):
         self.selected_project = None
         self.selected_task = None
         self.party_spin = _party_spinner(app)
-        self.name_inp = _input("Nome do projeto")
-        self.budget_inp = _input("Orçamento (R$)")
-        self.start_inp = _input("Início AAAA-MM-DD")
-        self.end_inp = _input("Fim AAAA-MM-DD")
-        self.add_widget(_row("Cliente:", self.party_spin))
-        self.add_widget(_row("Projeto:", self.name_inp))
-        self.add_widget(_row("Orçamento:", self.budget_inp))
-        self.add_widget(_row("Início:", self.start_inp))
-        self.add_widget(_row("Fim:", self.end_inp))
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Criar projeto", lambda *_: self._create_project(), primary=True))
-        btns.add_widget(_btn("Atualizar", lambda *_: self._reload()))
-        self.add_widget(btns)
-        self.task_title = _input("Título da tarefa do projeto selecionado")
-        self.task_due = _input("Vencimento da tarefa AAAA-MM-DD")
-        self.add_widget(_row("Tarefa:", self.task_title))
-        self.add_widget(_row("Vence:", self.task_due))
-        btns2 = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns2.add_widget(_btn("Adicionar tarefa", lambda *_: self._add_task(), primary=True))
-        btns2.add_widget(_btn("Concluir tarefa selecionada", lambda *_: self._complete_task()))
-        self.add_widget(btns2)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.add_widget(self.msg)
-        self.progress = _label("", size=13)
-        self.add_widget(self.progress)
-        self.list_box = BoxLayout(orientation="vertical", spacing=2, size_hint_y=None)
+        self.name_inp = text_input("Nome do projeto")
+        self.budget_inp = text_input("Orçamento (R$)")
+        self.start_inp = text_input("Início AAAA-MM-DD")
+        self.end_inp = text_input("Fim AAAA-MM-DD")
+        self.add(_row("Cliente:", self.party_spin))
+        self.add(_row("Projeto:", self.name_inp))
+        self.add(_row("Orçamento:", self.budget_inp))
+        self.add(_row("Início:", self.start_inp))
+        self.add(_row("Fim:", self.end_inp))
+        self.add(
+            ButtonRow(
+                action_button("Criar projeto", lambda *_: self._create_project(), primary=True),
+                action_button("Atualizar", lambda *_: self._reload()),
+            )
+        )
+        self.task_title = text_input("Título da tarefa do projeto selecionado")
+        self.task_due = text_input("Vencimento da tarefa AAAA-MM-DD")
+        self.add(_row("Tarefa:", self.task_title))
+        self.add(_row("Vence:", self.task_due))
+        self.add(
+            ButtonRow(
+                action_button("Adicionar tarefa", lambda *_: self._add_task(), primary=True),
+                action_button("Concluir tarefa selecionada", lambda *_: self._complete_task()),
+            )
+        )
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.add(self.msg)
+        self.progress = wrap_label("", size=sp(13))
+        self.add(self.progress)
+        self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
-        scroll = ScrollView()
-        scroll.add_widget(self.list_box)
-        self.add_widget(scroll)
+        self.add(self.list_box)
+        self._reload()
+
+    def on_show(self):
         self._reload()
 
     def _reload(self):
         _reload_party_spinner(self.party_spin, self.app)
         self.list_box.clear_widgets()
-        for p in self.app.services.projects.list_projects():
+        projects = self.app.services.projects.list_projects()
+        if not projects:
+            self.list_box.add_widget(wrap_label("Nenhum projeto cadastrado.", size=sp(13), color=CURRENT["muted"]))
+        for p in projects:
             text = f"{p['number']} — {p['name']} ({p.get('party_name') or 'sem cliente'}) — {p['status']} — {format_brl(p['budget_cents'])}"
-            self.list_box.add_widget(_btn(text[:170], partial(lambda *_x, pid=p["id"], t=text: self._select_project(pid, t))))
+            self.list_box.add_widget(
+                action_button(text, partial(lambda *_x, pid=p["id"], t=text: self._select_project(pid, t)))
+            )
             if p["id"] == self.selected_project:
                 for task in self.app.services.projects.get_project(p["id"])["tasks"]:
                     done = "✓ " if task["done"] else "• "
                     due = f" — {task['due_date']}" if task.get("due_date") else ""
                     ttext = f"    {done}{task['title']}{due}"
-                    self.list_box.add_widget(_btn(ttext[:170], partial(lambda *_x, tid=task["id"]: self._select_task(tid))))
+                    self.list_box.add_widget(action_button(ttext, partial(lambda *_x, tid=task["id"]: self._select_task(tid))))
 
     def _select_project(self, pid, text):
         self.selected_project = pid
-        self.msg.text = f"Projeto: {text}"
+        self.msg.text = f"Projeto: {text}" if text else "Projeto selecionado."
         prog = self.app.services.projects.progress(pid)
         self.progress.text = f"Progresso: {prog['done']}/{prog['total']} tarefas ({prog['pct']}%)"
         self._reload()
 
     def _select_task(self, tid):
         self.selected_task = tid
+        self.msg.text = "Tarefa selecionada."
 
     def _create_project(self):
         try:
@@ -97,8 +109,8 @@ class ProjectsScreen(BaseScreen):
             return
         try:
             self.app.services.projects.add_task(self.selected_project, self.task_title.text.strip(), due_date=self.task_due.text.strip())
-            self._select_project(self.selected_project, "")
             self.msg.text = "Tarefa adicionada."
+            self._select_project(self.selected_project, "")
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
@@ -108,8 +120,8 @@ class ProjectsScreen(BaseScreen):
             return
         try:
             self.app.services.projects.complete_task(self.selected_task)
-            self._select_project(self.selected_project, "")
             self.msg.text = "Tarefa concluída."
+            self._select_project(self.selected_project, "")
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
@@ -119,31 +131,34 @@ class InventoryScreen(BaseScreen):
 
     def __init__(self, app, **kw):
         super().__init__(app, "Inventário guiado (contagem física)", **kw)
-        self.msg = _label("Conte fisicamente, preencha as contagens e aplique. Linhas vazias são ignoradas.", size=13)
-        self.add_widget(self.msg)
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Recarregar produtos", lambda *_: self._reload()))
-        btns.add_widget(_btn("Aplicar contagem", lambda *_: self._apply(), primary=True))
-        self.add_widget(btns)
-        self.box = BoxLayout(orientation="vertical", spacing=4, size_hint_y=None)
+        self.msg = wrap_label("Conte fisicamente, preencha as contagens e aplique. Linhas vazias são ignoradas.", size=sp(13))
+        self.add(self.msg)
+        self.add(
+            ButtonRow(
+                action_button("Recarregar produtos", lambda *_: self._reload()),
+                action_button("Aplicar contagem", lambda *_: self._apply(), primary=True),
+            )
+        )
+        self.box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.box.bind(minimum_height=self.box.setter("height"))
-        scroll = ScrollView()
-        scroll.add_widget(self.box)
-        self.add_widget(scroll)
+        self.add(self.box)
+        self._reload()
+
+    def on_show(self):
         self._reload()
 
     def _reload(self):
         self.box.clear_widgets()
         self.count_inputs = {}
         for prod in self.app.services.catalog.list_products(kind="product"):
-            row = BoxLayout(spacing=6, size_hint_y=None, height=42)
-            row.add_widget(_label(f"{prod['sku']} — {prod['name']} (sistema: {format_qty(prod['stock_milli'])})", size=13))
-            inp = _input("contagem")
-            row.add_widget(inp)
+            inp = text_input("contagem")
             self.count_inputs[prod["id"]] = inp
-            self.box.add_widget(row)
+            self.box.add_widget(
+                wrap_label(f"{prod['sku']} — {prod['name']} (sistema: {format_qty(prod['stock_milli'])})", size=sp(13))
+            )
+            self.box.add_widget(inp)
         if not self.count_inputs:
-            self.box.add_widget(_label("Nenhum produto com estoque cadastrado."))
+            self.box.add_widget(wrap_label("Nenhum produto com estoque cadastrado.", size=sp(13), color=CURRENT["muted"]))
 
     def _apply(self):
         counts = {}

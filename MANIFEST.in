@@ -1,0 +1,5 @@
+include LICENSE NOTICE README.md CHANGELOG.md SECURITY.md
+graft libraries
+graft schema
+graft assets/brand/optimized
+include assets/brand/MANIFEST.md

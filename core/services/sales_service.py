@@ -155,14 +155,35 @@ class SalesService:
         return entry_id
 
     def cancel_sale(self, sid: str) -> None:
+        """Cancela preservando histórico: devolve estoque e cancela o recebível sem baixas."""
         sale = self.get_sale(sid)
         if not sale:
             raise ValueError("venda não encontrada")
+        if sale["status"] == "cancelled":
+            return  # idempotente
         if sale["status"] == "paid":
             raise ValueError("venda paga não pode ser cancelada; estorne os recebimentos antes")
+        entry = self.conn.execute("SELECT * FROM financial_entries WHERE sale_id=?", (sid,)).fetchone()
+        if entry and entry["paid_cents"] > 0:
+            raise ValueError("venda com recebimentos não pode ser cancelada; estorne as baixas antes")
         with self.conn:
+            if sale["status"] == "confirmed":
+                for it in sale["items"]:
+                    pid = it.get("product_id")
+                    if not pid:
+                        continue
+                    prod = self.catalog.get_product(pid)
+                    if prod and prod["kind"] == "product":
+                        self.catalog.adjust_stock(
+                            pid, "in", it["qty_milli"], prod["cost_cents"], "sale_cancel", sid, notes="Estorno por cancelamento"
+                        )
+            if entry:
+                self.conn.execute(
+                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (" [cancelada: venda cancelada]", entry["id"]),
+                )
             self.conn.execute("UPDATE sales SET status='cancelled' WHERE id=?", (sid,))
-            self.db.audit("sale", sid, "cancel", {})
+            self.db.audit("sale", sid, "cancel", {"entry_cancelled": bool(entry)})
 
     # -- compras ------------------------------------------------------------------
     def create_purchase(

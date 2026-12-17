@@ -5,28 +5,35 @@ from __future__ import annotations
 
 from functools import partial
 
+from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 
-from app.screens import BaseScreen, _btn, _field_label, _input, _label
-from app.theme import PRIMARY
+from app.screens import BaseScreen
+from app.theme import CURRENT, PRIMARY
+from app.ui import ButtonRow, FieldRow, action_button, text_input, wrap_label
 from core.domain.money import format_brl, parse_money_cents
 
 SEM_CLIENTE = "(sem cliente)"
 
 
-def _row(label, widget):
-    row = BoxLayout(spacing=6, size_hint_y=None, height=42)
-    row.add_widget(_field_label(label, 0.25))
-    row.add_widget(widget)
-    return row
+def _party_labels(parties):
+    """Rótulos únicos por parte (nomes repetidos ganham sufixo do documento/id)."""
+    labels = {}
+    seen = set()
+    for p in parties:
+        label = p["name"]
+        if label in seen:
+            suffix = p.get("document") or p["id"][:8]
+            label = f"{label} ({suffix})"
+        seen.add(label)
+        labels[label] = p["id"]
+    return labels
 
 
 def _party_spinner(app):
-    spin = Spinner(text=SEM_CLIENTE, size_hint_y=None, height=40)
-    parties = app.services.crm.list_parties()
-    spin._by_label = {p["name"]: p["id"] for p in parties}
+    spin = Spinner(text=SEM_CLIENTE, size_hint_y=None, height=dp(40))
+    spin._by_label = _party_labels(app.services.crm.list_parties())
     labels = [SEM_CLIENTE, *spin._by_label]
     spin.values = labels
     spin.text = labels[1] if len(labels) > 1 else SEM_CLIENTE
@@ -34,12 +41,15 @@ def _party_spinner(app):
 
 
 def _reload_party_spinner(spin, app):
-    parties = app.services.crm.list_parties()
-    spin._by_label = {p["name"]: p["id"] for p in parties}
+    spin._by_label = _party_labels(app.services.crm.list_parties())
     labels = [SEM_CLIENTE, *spin._by_label]
     spin.values = labels
     if spin.text not in labels:
         spin.text = labels[1] if len(labels) > 1 else SEM_CLIENTE
+
+
+def _row(label, widget):
+    return FieldRow(label, widget, label_share=0.26)
 
 
 class ActivitiesScreen(BaseScreen):
@@ -51,36 +61,42 @@ class ActivitiesScreen(BaseScreen):
             text="follow_up",
             values=["call", "email", "meeting", "task", "note", "follow_up"],
             size_hint_y=None,
-            height=40,
+            height=dp(40),
         )
-        self.title_inp = _input("Título (ex.: ligar para retorno)")
-        self.due_inp = _input("Vencimento AAAA-MM-DD (opcional)")
-        self.add_widget(_row("Cliente:", self.party_spin))
-        self.add_widget(_row("Tipo:", self.kind_spin))
-        self.add_widget(_row("Título:", self.title_inp))
-        self.add_widget(_row("Vencimento:", self.due_inp))
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Registrar atividade", lambda *_: self._create(), primary=True))
-        btns.add_widget(_btn("Concluir selecionada", lambda *_: self._complete()))
-        btns.add_widget(_btn("Atualizar", lambda *_: self._reload()))
-        self.add_widget(btns)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.add_widget(self.msg)
-        self.list_box = BoxLayout(orientation="vertical", spacing=2, size_hint_y=None)
+        self.title_inp = text_input("Título (ex.: ligar para retorno)")
+        self.due_inp = text_input("Vencimento AAAA-MM-DD (opcional)")
+        self.add(_row("Cliente:", self.party_spin))
+        self.add(_row("Tipo:", self.kind_spin))
+        self.add(_row("Título:", self.title_inp))
+        self.add(_row("Vencimento:", self.due_inp))
+        self.add(
+            ButtonRow(
+                action_button("Registrar atividade", lambda *_: self._create(), primary=True),
+                action_button("Concluir selecionada", lambda *_: self._complete()),
+                action_button("Atualizar", lambda *_: self._reload()),
+            )
+        )
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.add(self.msg)
+        self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
-        scroll = ScrollView()
-        scroll.add_widget(self.list_box)
-        self.add_widget(scroll)
+        self.add(self.list_box)
+        self._reload()
+
+    def on_show(self):
         self._reload()
 
     def _reload(self):
         _reload_party_spinner(self.party_spin, self.app)
         self.list_box.clear_widgets()
-        for a in self.app.services.crm.list_activities():
+        activities = self.app.services.crm.list_activities()
+        if not activities:
+            self.list_box.add_widget(wrap_label("Nenhuma atividade registrada.", size=sp(13), color=CURRENT["muted"]))
+        for a in activities:
             mark = "✓ " if a["done"] else "• "
             due = f" — vence {a['due_date']}" if a.get("due_date") else ""
             text = f"{mark}[{a['kind']}] {a['title']} ({a.get('party_name') or 'sem cliente'}){due}"
-            self.list_box.add_widget(_btn(text[:170], partial(lambda *_x, aid=a["id"], t=text: self._select(aid, t))))
+            self.list_box.add_widget(action_button(text, partial(lambda *_x, aid=a["id"], t=text: self._select(aid, t))))
 
     def _select(self, aid, text):
         self.selected = aid
@@ -115,38 +131,44 @@ class ContractsScreen(BaseScreen):
         super().__init__(app, "Contratos", **kw)
         self.selected = None
         self.party_spin = _party_spinner(app)
-        self.title_inp = _input("Título/objeto do contrato")
-        self.value_inp = _input("Valor total (R$)")
-        self.start_inp = _input("Início AAAA-MM-DD")
-        self.end_inp = _input("Término AAAA-MM-DD")
-        self.add_widget(_row("Cliente:", self.party_spin))
-        self.add_widget(_row("Título:", self.title_inp))
-        self.add_widget(_row("Valor:", self.value_inp))
-        self.add_widget(_row("Início:", self.start_inp))
-        self.add_widget(_row("Fim:", self.end_inp))
-        btns = BoxLayout(spacing=6, size_hint_y=None, height=44)
-        btns.add_widget(_btn("Criar contrato", lambda *_: self._create(), primary=True))
-        btns.add_widget(_btn("Encerrar selecionado", lambda *_: self._status("ended")))
-        btns.add_widget(_btn("Cancelar selecionado", lambda *_: self._status("cancelled")))
-        self.add_widget(btns)
-        self.msg = _label("", size=13, color=PRIMARY[:3] + (1,))
-        self.add_widget(self.msg)
-        self.list_box = BoxLayout(orientation="vertical", spacing=2, size_hint_y=None)
+        self.title_inp = text_input("Título/objeto do contrato")
+        self.value_inp = text_input("Valor total (R$)")
+        self.start_inp = text_input("Início AAAA-MM-DD")
+        self.end_inp = text_input("Término AAAA-MM-DD")
+        self.add(_row("Cliente:", self.party_spin))
+        self.add(_row("Título:", self.title_inp))
+        self.add(_row("Valor:", self.value_inp))
+        self.add(_row("Início:", self.start_inp))
+        self.add(_row("Fim:", self.end_inp))
+        self.add(
+            ButtonRow(
+                action_button("Criar contrato", lambda *_: self._create(), primary=True),
+                action_button("Encerrar selecionado", lambda *_: self._status("ended")),
+                action_button("Cancelar selecionado", lambda *_: self._status("cancelled")),
+            )
+        )
+        self.msg = wrap_label("", size=sp(13), color=PRIMARY)
+        self.add(self.msg)
+        self.list_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.list_box.bind(minimum_height=self.list_box.setter("height"))
-        scroll = ScrollView()
-        scroll.add_widget(self.list_box)
-        self.add_widget(scroll)
+        self.add(self.list_box)
+        self._reload()
+
+    def on_show(self):
         self._reload()
 
     def _reload(self):
         _reload_party_spinner(self.party_spin, self.app)
         self.list_box.clear_widgets()
-        for c in self.app.services.contracts.list_contracts():
+        contracts = self.app.services.contracts.list_contracts()
+        if not contracts:
+            self.list_box.add_widget(wrap_label("Nenhum contrato cadastrado.", size=sp(13), color=CURRENT["muted"]))
+        for c in contracts:
             text = (
                 f"{c['number']} — {c['title']} ({c.get('party_name') or 'sem cliente'}) — "
                 f"{format_brl(c['amount_cents'])} — {c['status']}" + (f" — até {c['end_date']}" if c.get("end_date") else "")
             )
-            self.list_box.add_widget(_btn(text[:170], partial(lambda *_x, cid=c["id"], t=text: self._select(cid, t))))
+            self.list_box.add_widget(action_button(text, partial(lambda *_x, cid=c["id"], t=text: self._select(cid, t))))
 
     def _select(self, cid, text):
         self.selected = cid

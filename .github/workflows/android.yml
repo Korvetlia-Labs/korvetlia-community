@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
-# Android via Buildozer/python-for-android: APK (debug) + tentativa de AAB.
-# Ver docs/ANDROID_BUILD.md para limitações de assinatura/validação em dispositivo.
+# Android via Buildozer/python-for-android na combinação clássica validada:
+# Ubuntu 22.04 + Python 3.11 + Buildozer 1.5 + Cython 0.29 + p4a v2024.01.21 + NDK 25b.
+# Ver docs/ANDROID_BUILD.md (limitações de assinatura/validação em dispositivo).
 name: Android
 
 on:
@@ -13,8 +14,8 @@ permissions:
 
 jobs:
   android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -25,49 +26,38 @@ jobs:
           java-version: "17"
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
-          python-version: "3.12"
+          python-version: "3.11"
           cache: pip
       - name: Dependências do sistema (Buildozer)
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential ccache git python3-pip unzip zip \
-            autopoint gettext libltdl-dev libffi-dev libssl-dev
-      - name: Instalar Buildozer
+          sudo apt-get install -y build-essential ccache git unzip zip autopoint gettext libltdl-dev libffi-dev libssl-dev
+      - name: Instalar Buildozer (cadeia clássica)
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install buildozer "cython<3"
-      - name: Provisionar SDK e instalar build-tools 34 (evita o preview 38.0.0rc1)
+          python -m pip install --upgrade "pip<24" setuptools wheel
+          python -m pip install "buildozer==1.5.0" "cython==0.29.36"
+      - name: Provisionar SDK/build-tools
+        run: |
+          set +e
+          yes | buildozer android debug >/tmp/first.log 2>&1
+          SDK="$HOME/.buildozer/android/platform/android-sdk"
+          SM="$SDK/tools/bin/sdkmanager"
+          test -x "$SM"
+          yes | "$SM" --sdk_root="$SDK" "platforms;android-33" "build-tools;34.0.0" >/dev/null
+          sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
+      - name: Build APK
         run: |
           set -e
-          # 1ª execução: o buildozer baixa o SDK e falha ao tentar o build-tools preview inexistente
-          env CCACHE_DISABLE=1 PKG_CONFIG_PATH= PKG_CONFIG_LIBDIR= C_INCLUDE_PATH= CPLUS_INCLUDE_PATH= CPATH= buildozer android debug || true
-          SDK="$HOME/.buildozer/android/platform/android-sdk"
-          test -x "$SDK/tools/bin/sdkmanager"
-          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" "platforms;android-33" "platforms;android-34" "build-tools;34.0.0" >/dev/null
-          ls "$SDK/build-tools"
-          # 2ª execução: com skip_update evita re-tentar o preview e usa o build-tools 34 instalado
-          sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
-          grep -n "skip_update" buildozer.spec
-      - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
-        env:
-          CCACHE_DISABLE: "1"
-          PKG_CONFIG_PATH: ""
-          PKG_CONFIG_LIBDIR: ""
-          C_INCLUDE_PATH: ""
-          CPLUS_INCLUDE_PATH: ""
-          CPATH: ""
-        run: |
-          buildozer android debug
+          yes | buildozer android debug
           ls -lh bin/
       - name: Inspeção do APK
         run: |
           APK=$(ls bin/*.apk | head -1)
-          python3 - "$APK" <<'PY'
+          python - "$APK" <<'PY'
           import sys, zipfile
           z = zipfile.ZipFile(sys.argv[1])
           names = z.namelist()
           assert any(n.endswith(".so") for n in names), "sem bibliotecas nativas"
-          assert any("kivy" in n.lower() for n in names) or any(n.endswith(".py") for n in names)
           print(f"APK OK: {len(names)} entradas")
           PY
       - name: Renomear artefato

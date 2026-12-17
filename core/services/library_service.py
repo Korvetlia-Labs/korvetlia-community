@@ -6,10 +6,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from core.paths import data_path
 from core.repositories.database import Database
-
-ROOT = Path(__file__).resolve().parents[2]
-LIB_ROOT = ROOT / "libraries"
 
 
 class LibraryService:
@@ -29,8 +27,9 @@ class LibraryService:
         if kind not in self.KINDS:
             raise ValueError(f"tipo de biblioteca inválido: {kind}")
         if kind not in self._cache:
-            cat = LIB_ROOT / kind / "catalog.json"
-            if cat.exists():
+            lib_root = data_path("libraries")
+            cat = lib_root / kind / "catalog.json" if lib_root else None
+            if cat is not None and cat.exists():
                 self._cache[kind] = json.loads(cat.read_text(encoding="utf-8"))
             else:  # pacote instalado sem libraries/: usa catálogo embutido
                 self._cache[kind] = self._embedded()[0].get(kind, [])
@@ -65,8 +64,9 @@ class LibraryService:
         if not it:
             raise ValueError("item não encontrado na biblioteca")
         fname = it.get("file", f"{item_id}.md")
-        path = LIB_ROOT / kind / fname
-        if path.exists():
+        lib_root = data_path("libraries")
+        path = lib_root / kind / fname if lib_root else None
+        if path is not None and path.exists():
             return path.read_text(encoding="utf-8")
         _, contents = self._embedded()
         if item_id in contents.get(kind, {}):

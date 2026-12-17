@@ -36,3 +36,14 @@ target-version = "py311"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "W"]
+
+[tool.setuptools.data-files]
+# Recursos instalados com o wheel (resolvidos por core/paths.py):
+"share/korvetlia-community/assets/brand/optimized" = [
+  "assets/brand/optimized/*.png",
+  "assets/brand/optimized/*.ico",
+]
+"share/korvetlia-community/libraries/templates" = ["libraries/templates/*"]
+"share/korvetlia-community/libraries/kits" = ["libraries/kits/*"]
+"share/korvetlia-community/schema" = ["schema/*.json"]
+"share/korvetlia-community/schema/migrations" = ["schema/migrations/*.sql"]

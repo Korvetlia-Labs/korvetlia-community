@@ -31,6 +31,17 @@ SIGN = {
 PREFIX = {"receivable": "REC", "payable": "PAG"}
 
 
+def add_months(iso_date: str, months: int) -> str:
+    """Soma meses a uma data AAAA-MM-DD, limitando o dia ao último do mês."""
+    try:
+        y, m, d = (int(x) for x in iso_date.split("-"))
+    except Exception as exc:
+        raise ValueError(f"data inválida (use AAAA-MM-DD): {iso_date}") from exc
+    total = y * 12 + (m - 1) + months
+    yy, mm = divmod(total, 12)
+    return f"{yy:04d}-{mm + 1:02d}-{min(d, monthrange(yy, mm + 1)[1]):02d}"
+
+
 class FinanceService:
     def __init__(self, db: Database):
         self.db = db
@@ -149,7 +160,7 @@ class FinanceService:
                     self._create_entry_tx(
                         direction,
                         amt,
-                        due_date=first_due_date,
+                        due_date=add_months(first_due_date, i - 1) if first_due_date else "",
                         installment_index=i,
                         installment_total=n,
                         recurrence_group=group,
@@ -391,17 +402,12 @@ class FinanceService:
             raise ValueError("número de recorrências deve ser >= 1")
         if interval_months < 1:
             raise ValueError("intervalo deve ser >= 1 mês")
-        try:
-            y, m, d = (int(x) for x in first_due_date.split("-"))
-        except Exception as exc:
-            raise ValueError(f"data inicial inválida (use AAAA-MM-DD): {first_due_date}") from exc
+        add_months(first_due_date, 0)  # valida a data antes de qualquer gravação
         ids = []
         group = kw.pop("recurrence_group", "") or new_id()
         with self.conn:
             for i in range(n):
-                total_months = (y * 12 + (m - 1)) + i * interval_months
-                yy, mm = divmod(total_months, 12)
-                due = f"{yy:04d}-{mm + 1:02d}-{min(d, monthrange(yy, mm + 1)[1]):02d}"
+                due = add_months(first_due_date, i * interval_months)
                 ids.append(
                     self._create_entry_tx(
                         direction,

@@ -70,6 +70,12 @@ class CrmService:
         kw = {k: v for k, v in kw.items() if k in allowed}
         if not kw:
             return
+        if "kind" in kw and kw["kind"] not in PARTY_KINDS:
+            raise ValueError(f"tipo de parte inválido: {kw['kind']} (use {'|'.join(PARTY_KINDS)})")
+        if "name" in kw:
+            kw["name"] = str(kw["name"]).strip()
+            if not kw["name"]:
+                raise ValueError("nome é obrigatório")
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
             self.conn.execute(f"UPDATE parties SET {sets} WHERE id=?", (*kw.values(), party_id))

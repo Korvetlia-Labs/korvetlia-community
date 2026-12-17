@@ -16,13 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # ARM64 não é suportado pelo Kivy upstream no Windows (kivy_deps sem wheels
+          # ARM64); nenhum artefato ARM64 é anunciado. Ver docs/WINDOWS_PACKAGING.md.
           - arch: x64
             runner: windows-latest
-          - arch: arm64
-            runner: windows-11-arm
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
-    continue-on-error: ${{ matrix.arch == 'arm64' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
