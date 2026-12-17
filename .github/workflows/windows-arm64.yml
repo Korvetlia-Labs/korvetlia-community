@@ -106,7 +106,7 @@ jobs:
           $env:KORVETLIA_DB = "$PWD\smoke.db"
           & "dist\korvetlia-community\korvetlia-community.exe" -- --check | Tee-Object -FilePath smoke.log
           if (-not (Select-String -Path smoke.log -Pattern "CHECK OK" -Quiet)) { throw "smoke do executável ARM64 falhou" }
-          python -c "import sqlite3; c=sqlite3.connect('smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
+          python -c "import sqlite3; c=sqlite3.connect('smoke.db'); v=c.execute('SELECT value FROM meta WHERE key=?', ('schema_version',)).fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
       - name: ZIP ARM64
         shell: pwsh
         run: |
