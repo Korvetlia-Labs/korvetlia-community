@@ -64,3 +64,23 @@ coberta por teste que não importa Kivy).
 - Sem validação em dispositivos físicos (Android/iOS/ARM64) nesta etapa.
 - A senha do keystore Android e os certificados Apple pertencem ao proprietário; nunca são
   versionados.
+
+## Terceira rodada — auditoria integral v0.5.0
+
+Revisão completa de `app/`, `core/`, `api/`, `libraries/`, `spreadsheet/`, `scripts/` e
+workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`. Destaques:
+
+- Exportação CSV/XLSX neutraliza injeção de fórmulas (OWASP) e força texto no XLSX.
+- Importação XML bloqueia DOCTYPE/ENTITY também em UTF-16/32; JSON/planilhas/ZIP malformados
+  retornam `ValueError`; preview e aplicação coerentes para `kind`/`unit`.
+- Banco recusa esquema mais novo; restauração valida chaves estrangeiras e manifesto objeto;
+  banco, WAL/SHM, backups e temporários com `0600`; backup atômico.
+- Dinheiro/calculadoras rejeitam NaN/infinito/overflow/taxa negativa; API devolve 422.
+- Datas ISO validadas em todos os serviços; validações de existência e vínculo em updates,
+  baixas, transferências, compras/vendas e lançamentos financeiros.
+- Templates/kits corrigidos (tabela DRE, aspas, referências reais, busca por conteúdo sem acento,
+  filtro em “Meus”, pré-visualização renderizada); estoque mínimo com alerta no app.
+- Interface 100% pt-BR nos enums e `BodyScroll` alinhado ao topo.
+- Rótulos/estorno/cancelamentos cobertos por teste funcional de UI (86 verificações, 0 falhas)
+  e auditoria de layout de telas e popups (0 problemas).
+- `pip-audit --strict` sem vulnerabilidades no fecho de runtime; SBOM com licenças completas.
