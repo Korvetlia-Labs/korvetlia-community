@@ -273,3 +273,16 @@ def test_restore_rejects_manifest_size_mismatch(env, tmp_path):
             dst.writestr(name, data)
     with pytest.raises(ValueError):
         env.import_export.restore_backup_zip(bad)
+
+
+def test_sbom_generator_outputs_cyclonedx(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    out = tmp_path / "sbom.json"
+    root = Path(__file__).resolve().parents[1]
+    subprocess.run([sys.executable, str(root / "scripts" / "generate_sbom.py"), str(out)], check=True, cwd=root)
+    data = json.loads(out.read_text(encoding="utf-8"))
+    assert data["bomFormat"] == "CycloneDX" and data["specVersion"] == "1.5"
+    assert any(c["name"].lower() == "kivy" for c in data["components"])

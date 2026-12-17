@@ -59,6 +59,7 @@ jobs:
           cp dist/*.whl dist/*.tar.gz release-assets/
           cp dist/korvetlia-community-linux-x86_64 release-assets/
           cp spreadsheet/ods/*.ods spreadsheet/xlsx/*.xlsx release-assets/
+          python scripts/generate_sbom.py release-assets/sbom.cdx.json
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets
       - name: Publicar release no GitHub
@@ -68,14 +69,14 @@ jobs:
           cat > release-notes.md <<EOF
           ## Korvetlia Community ${GITHUB_REF_NAME}
 
-          Primeira release pública (MIT, offline-first). Artefatos: wheel/sdist, executável
-          autocontido Linux x86_64, planilhas ODS (principal) e XLSX, e SHA256SUMS.txt.
+          Release MIT, offline-first, em português do Brasil. Este workflow publica o núcleo
+          verificável: wheel/sdist, executável autocontido Linux x86_64, planilhas ODS
+          (principal) e XLSX, SBOM CycloneDX e SHA256SUMS.txt. Os pacotes por plataforma
+          (Linux x86_64/ARM64, Windows x64, macOS ARM64/Intel/Universal2) são anexados a
+          partir dos workflows de empacotamento aprovados.
 
           Instalação: veja o README (código-fonte) ou abra a planilha ODS no LibreOffice Calc.
-
-          Limitações conhecidas: builds para Windows/macOS/Android/iOS ainda não validados
-          (o suporte é via código-fonte/planilha nessas plataformas); logos oficiais da marca
-          são incorporados quando os arquivos forem disponibilizados pelo mantenedor.
+          Matriz de suporte e limitações: docs/PLATFORM_SUPPORT_MATRIX.md.
           EOF
           gh release create "${GITHUB_REF_NAME}" \
             --title "Korvetlia Community ${GITHUB_REF_NAME}" \
