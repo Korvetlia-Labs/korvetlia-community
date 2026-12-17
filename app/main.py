@@ -10,7 +10,14 @@
 from __future__ import annotations
 
 import sys
-from pathlib import Path
+
+# Modo smoke: roda antes de importar o Kivy (sem janela/OpenGL).
+if "--smoke" in sys.argv:
+    from app.smoke import run_smoke
+
+    raise SystemExit(run_smoke())
+
+from pathlib import Path  # noqa: E402
 
 from kivy.app import App
 from kivy.config import Config
@@ -376,27 +383,7 @@ def _configure_window():
         pass
 
 
-def smoke() -> int:
-    """Valida o bundle sem abrir janela (runners sem OpenGL, ex.: macOS headless).
-
-    Exercita o interpretador empacotado, os módulos, o esquema SQLite e a
-    resolução de recursos; não substitui o teste de interface em máquina real.
-    """
-    from core.paths import default_db_path
-    from core.repositories.database import Database
-
-    db = Database(default_db_path())
-    db_path = db.get_setting("app", "korvetlia-community")
-    version = db.schema_version()
-    integrity = db.integrity_check()
-    db.close()
-    print(f"SMOKE OK app={db_path} schema={version} integrity={integrity}")
-    return 0 if version == 3 and integrity == "ok" else 1
-
-
 def main():
-    if "--smoke" in sys.argv:
-        raise SystemExit(smoke())
     _configure_window()
     app = KorvetliaApp()
     v = app_version()
