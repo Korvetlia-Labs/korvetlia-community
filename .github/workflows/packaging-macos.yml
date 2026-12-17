@@ -70,8 +70,9 @@ jobs:
         run: |
           set -e
           rm -f /tmp/smoke.db*
-          # macOS não possui `timeout` (GNU coreutils): executa em background e encerra após 20s
-          env SDL_VIDEODRIVER=dummy KIVY_NO_ARGS=1 KIVY_CLIPBOARD=dummy KIVY_GL_BACKEND=mock \
+          # macOS não possui `timeout` (GNU coreutils): executa em background e encerra após 20s.
+          # Sem SDL dummy: o driver dummy do macOS não oferece OpenGL (janela real do runner).
+          env KIVY_NO_ARGS=1 KIVY_CLIPBOARD=dummy \
             KORVETLIA_DB=/tmp/smoke.db "dist/Korvetlia Community.app/Contents/MacOS/Korvetlia Community" > /tmp/smoke.log 2>&1 &
           APP_PID=$!
           sleep 20
