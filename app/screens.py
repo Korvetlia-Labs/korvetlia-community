@@ -50,7 +50,7 @@ class BaseScreen(BoxLayout):
         super().__init__(orientation="vertical", padding=dp(12), spacing=dp(8), **kw)
         self.app = app
         self.screen_title = title
-        self.add_widget(wrap_label(title, bold=True, size=sp(19), color=PRIMARY))
+        self.add_widget(wrap_label(title, bold=True, size=sp(19), color=CURRENT["primary_text"]))
         self.scroll = BodyScroll()
         self.body = self.scroll.body
         self.add_widget(self.scroll)

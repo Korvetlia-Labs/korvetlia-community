@@ -6,7 +6,8 @@
 - **Sem telemetria**: nenhum dado de uso, financeiro ou pessoal é coletado ou enviado.
   Não há analytics, rastreadores, publicidade nem comunicação externa obrigatória.
 - **Dados locais**: tudo fica no banco SQLite do usuário (`~/.local/share/korvetlia-community/`
-  por padrão, ou `KORVETLIA_DB`). Backups são arquivos gerados sob demanda pelo usuário.
+  no Linux, `%APPDATA%\korvetlia-community\` no Windows, `~/Library/Application Support/korvetlia-community/`
+  no macOS, ou `KORVETLIA_DB`). Backups são arquivos gerados sob demanda pelo usuário.
 - **Minimização (espírito da LGPD)**: o sistema não pede dados pessoais para permitir o uso.
   Campos de documento/contato existem apenas quando o usuário opta por preenchê-los.
 
@@ -16,7 +17,10 @@
 |---|---|
 | Injeção de fórmula em CSV exportado | Células começando com `= + - @` são neutralizadas com prefixo `'` |
 | Arquivo importado malicioso | Tratamento como não confiável: validação, duplicados, transação única; **nunca** executamos macros/scripts de arquivos |
-| Backup adulterado | Manifesto SHA-256 + `integrity_check` + versão do esquema antes de restaurar |
+| Backup adulterado | Manifesto SHA-256 + `integrity_check` + versão do esquema + limite de tamanho antes de restaurar |
+| XML externo malicioso (XXE) | Importação XML recusa qualquer `DOCTYPE`; nenhum parser resolve entidades externas |
+| Zip bomb / arquivo gigante | Limite de 50 MB por arquivo importado, 200 MB descompactados e 100 mil linhas |
+| Acesso remoto indevido à API | API aceita só loopback por padrão; token opcional `KORVETLIA_API_TOKEN` (cabeçalho `X-Korvetlia-Token`) |
 | Vazamento em logs | Não imprimimos dados financeiros/pessoais; auditoria interna guarda apenas metadados da operação |
 | Segredos no repositório | Nenhuma credencial versionada; CI usa Actions fixadas por SHA e menor privilégio |
 | Corrupção por sincronização | Documentado: não sincronizar o SQLite por Dropbox/Drive; usar backup ZIP |

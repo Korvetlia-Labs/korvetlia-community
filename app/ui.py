@@ -18,7 +18,7 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 
-from app.theme import CURRENT, DANGER, ON_PRIMARY, PRIMARY
+from app.theme import CURRENT, DANGER, PRIMARY
 
 # Limiares de largura (dp) usados pelo shell e pelos componentes.
 NARROW = dp(680)  # abaixo disso a barra lateral some (menu popup)
@@ -61,7 +61,7 @@ class MessageLabel(Label):
 
     def on_text(self, *_a):
         low = (self.text or "").strip().lower()
-        self.color = DANGER if low.startswith(self.ERROR_PREFIXES) else PRIMARY
+        self.color = DANGER if low.startswith(self.ERROR_PREFIXES) else CURRENT["primary_text"]
 
 
 class ResponsiveButton(Button):
@@ -79,10 +79,10 @@ class ResponsiveButton(Button):
         self.background_down = ""
         if danger:
             self.background_color = (0.78, 0.22, 0.17, 1)
-            self.color = ON_PRIMARY
+            self.color = CURRENT["on_primary"]
         elif primary:
-            self.background_color = PRIMARY
-            self.color = ON_PRIMARY
+            self.background_color = CURRENT["primary_fill"]
+            self.color = CURRENT["on_primary"]
         else:
             self.background_color = CURRENT["surface_alt"]
             self.color = CURRENT["text"]
@@ -190,7 +190,7 @@ class Card(BoxLayout):
 
 
 def section(text: str) -> Label:
-    return wrap_label(text, bold=True, size=sp(15), color=PRIMARY)
+    return wrap_label(text, bold=True, size=sp(15), color=CURRENT["primary_text"])
 
 
 def spacer(height: int | float = 1) -> Label:

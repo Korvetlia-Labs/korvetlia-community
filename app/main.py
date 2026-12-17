@@ -154,6 +154,13 @@ class KorvetliaApp(App):
 
     def on_start(self):
         self._init_services()
+        if Window is not None:  # desktop: limites de tamanho e relayout ao restaurar
+            try:
+                Window.minimum_height = dp(480)
+                Window.minimum_width = dp(640)
+            except Exception:
+                pass
+            Window.bind(on_restore=self.on_restore)
 
     def on_restore(self, *_a):
         # Após minimizar/restaurar, força um novo layout (alguns backends SDL2
@@ -188,12 +195,6 @@ class KorvetliaApp(App):
         set_current_theme(self.theme_name)
         if Window is not None:  # headless (CI/mock) não tem janela
             Window.clearcolor = CURRENT["bg"]
-            try:  # nunca deixa a janela encolher a ponto de esconder controles
-                Window.minimum_width = dp(640)
-                Window.minimum_height = dp(480)
-            except Exception:
-                pass
-            Window.bind(on_restore=self.on_restore)
         root = BoxLayout(orientation="horizontal", spacing=0)
         shell = Shell(self)
         root.add_widget(shell)
@@ -332,7 +333,7 @@ class Shell(BoxLayout):
         self.title_lab.text = tr(f"nav.{screen_id}", self.app.locale_name)
         for sid, btn in self.nav_buttons.items():
             active = sid == screen_id
-            btn.background_color = PRIMARY if active else CURRENT["surface_alt"]
+            btn.background_color = CURRENT["primary_fill"] if active else CURRENT["surface_alt"]
             btn.color = (1, 1, 1, 1) if active else CURRENT["text"]
         on_show = getattr(screen, "on_show", None)
         if callable(on_show):
