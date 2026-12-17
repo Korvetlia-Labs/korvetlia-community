@@ -38,6 +38,7 @@ except Exception:  # configuração já carregada/janela criada: sem efeito cola
     pass
 
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
+from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
 from app.finance_screens import StatementScreen  # noqa: E402
 from app.project_screens import InventoryScreen, ProjectsScreen  # noqa: E402
 from app.sales_screen import SalesScreen  # noqa: E402
@@ -71,9 +72,9 @@ from core.services import (  # noqa: E402
 APP_NAME = "Korvetlia Community"
 NAV_GROUPS = (
     ("Visão geral", ("dashboard",)),
-    ("Relacionamento", ("crm", "activities", "contracts", "projects")),
-    ("Operação", ("products", "sales", "inventory")),
-    ("Financeiro", ("finance", "statement", "calculators")),
+    ("Relacionamento", ("crm", "opportunities", "activities", "contracts", "projects")),
+    ("Operação", ("products", "sales", "purchases", "inventory")),
+    ("Financeiro", ("finance", "accounts", "statement", "calculators")),
     ("Biblioteca", ("templates", "kits")),
     ("Sistema", ("settings",)),
 )
@@ -196,9 +197,12 @@ class KorvetliaApp(App):
         factories = {
             "dashboard": lambda: DashboardScreen(self),
             "crm": lambda: build_party_screen(self),
+            "opportunities": lambda: OpportunitiesScreen(self),
             "products": lambda: build_product_screen(self),
             "sales": lambda: SalesScreen(self),
+            "purchases": lambda: PurchasesScreen(self),
             "finance": lambda: build_finance_screen(self),
+            "accounts": lambda: AccountsScreen(self),
             "activities": lambda: ActivitiesScreen(self),
             "contracts": lambda: ContractsScreen(self),
             "projects": lambda: ProjectsScreen(self),

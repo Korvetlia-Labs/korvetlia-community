@@ -237,6 +237,15 @@ class SalesService:
             self.db.audit("purchase", pid, "create", {"number": number})
         return pid
 
+    def list_purchases(self, status: str | None = None):
+        sql = "SELECT pu.*, p.name supplier_name FROM purchases pu LEFT JOIN parties p ON p.id=pu.supplier_party_id WHERE 1=1"
+        args = []
+        if status:
+            sql += " AND pu.status=?"
+            args.append(status)
+        sql += " ORDER BY pu.created_at DESC, pu.number"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
     def get_purchase(self, pid: str):
         r = self.conn.execute("SELECT * FROM purchases WHERE id=?", (pid,)).fetchone()
         if not r:

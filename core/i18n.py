@@ -15,6 +15,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav.contracts": "Contratos", "nav.projects": "Projetos", "nav.inventory": "Inventário",
         "nav.statement": "Extrato", "nav.calculators": "Calculadoras",
         "nav.templates": "Templates", "nav.kits": "Kits", "nav.settings": "Configurações",
+        "nav.opportunities": "Oportunidades", "nav.purchases": "Compras", "nav.accounts": "Contas",
         "app.tagline": "Offline-first · MIT", "settings.locale": "Idioma:",
     },
 }
