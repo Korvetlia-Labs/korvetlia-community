@@ -72,6 +72,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "build do Kivy ARM64 falhou" }
       - name: Verificar Kivy nativo e o aplicativo
         shell: pwsh
+        env:
+          # runner sem sessão gráfica: não cria janela SDL real; ainda importa os .pyd SDL2
+          KIVY_WINDOW: mock
+          KIVY_GL_BACKEND: mock
+          KIVY_AUDIO: dummy
         run: |
           $root = "$env:KIVY_ROOT"
           $env:PATH = "$root\bin;$env:PATH"
