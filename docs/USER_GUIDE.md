@@ -7,9 +7,22 @@
 3. Em **Produtos**, cadastre produtos (com estoque) e serviços (sem estoque).
 4. Em **Vendas**, crie o rascunho (venda, orçamento ou ordem de serviço) e **confirme**:
    o estoque baixa e a conta a receber é gerada automaticamente (somente para vendas).
-5. Em **Financeiro**, baixe recebimentos/pagamentos (totais ou parciais), transfira entre
-   contas e estorne quando necessário — o histórico nunca é apagado.
-6. Acompanhe tudo no **Painel**: saldos, vencidos, projeção de caixa e fluxo mensal.
+5. Em **Compras**, dê entrada de mercadoria de um fornecedor e confirme: o estoque sobe e a
+   conta a pagar é gerada automaticamente.
+6. Em **Financeiro**, baixe recebimentos/pagamentos (totais ou parciais) na conta escolhida e
+   estorne quando necessário; em **Contas**, crie contas e transfira entre elas (transferência
+   não é receita nem despesa) — o histórico nunca é apagado.
+7. Acompanhe tudo no **Painel**: saldos, vencidos, projeção de caixa e fluxo mensal.
+
+## Oportunidades, compras e contas
+
+- **Oportunidades**: crie a oportunidade (cliente, título, valor, etapa) e mova entre
+  `qualification → proposal → negotiation → won/lost`; o resumo mostra valor em aberto, ganhas,
+  perdidas e taxa de ganho.
+- **Compras**: escolha fornecedor e produto, quantidade e custo unitário; selecione a compra na
+  lista e confirme para dar entrada no estoque e gerar a conta a pagar.
+- **Contas**: crie contas (banco, caixa, cartão…), veja o saldo de cada uma e o total, e faça
+  transferências entre contas próprias com data e descrição.
 
 ## Atividades e contratos
 

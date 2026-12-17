@@ -41,3 +41,17 @@ python scripts/generate_spreadsheet.py   # ODS (principal) + XLSX
 pip install pillow
 python scripts/generate_brand_assets.py   # derivados a partir de assets/brand/original/
 ```
+
+
+## Auditoria de layout da interface
+
+Com um display disponível (máquina real ou servidor X):
+
+```bash
+python scripts/ui_layout_audit.py            # 17 telas × 6 tamanhos de janela
+python scripts/ui_layout_audit.py 1280x800 640x480
+```
+
+O script percorre todas as telas em cada tamanho e falha se algum texto for cortado,
+um filho estourar o pai ou um widget visível tiver dimensão inválida. Sem display, a
+suíte `pytest` cobre o restante; a auditoria visual é manual/proposital.
