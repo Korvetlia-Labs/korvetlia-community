@@ -34,7 +34,7 @@ coberta por teste que não importa Kivy).
 
 ## Verificações executadas
 
-- 90 testes automatizados (domínio, financeiro, vendas/estoque/CRM, contratos, projetos,
+- 114 testes automatizados (domínio, financeiro, vendas/estoque/CRM, contratos, projetos,
   importação/backup, API, planilha, biblioteca, revisão) — todos passando.
 - `ruff check .` limpo; `pip-audit --strict` sem vulnerabilidades nas dependências.
 - Auditoria de layout: 17 telas × 6 tamanhos (640×480 até 1280×800), 0 problemas de corte/estouro.
@@ -42,6 +42,21 @@ coberta por teste que não importa Kivy).
 - ODS: 29 abas, 12 validações, 6 gráficos, recálculo no LibreOffice sem nenhuma célula de erro.
 - Wheel e sdist instalados em ambiente limpo fora do repositório: marca, bibliotecas e esquema
   resolvidos; entrada `korvetlia-community` inicia e cria o banco.
+
+## Segunda rodada (pós-v0.3.0)
+
+- **AppImage**: diagnóstico por bisectagem de bibliotecas empacotadas → `libtinfo.so.6` (via
+  `readline`) quebrava o GLX com `No matching FB config found`. Correção no empacotamento
+  (`--exclude-module readline`), guarda no bundle Linux e validação do AppImage final com
+  janela real.
+- **Permissões**: banco SQLite e backups agora são criados com `0600` (dados locais privados).
+- **Templates**: catálogo oficial permanece somente leitura; cópias editáveis vão para
+  `user_templates` (esquema v4) com SQL parametrizado e inclusão automática em backups.
+- **Exportação universal**: escritores ODS/XLSX/CSV/PDF/Markdown/JSON; o gerador de PDF escapa
+  `(`, `)` e `\` (testado com `pdftotext`), e a importação mantém limites de tamanho e validação.
+- **Concorrência da API**: teste com 20 escritas simultâneas na mesma conexão (numeração única).
+- **Versionamento**: `.gitignore` ignorava `core/exports/` (padrão `exports/`); corrigido para
+  `/exports/` e o pacote foi versionado. `--check` usa `SCHEMA_VERSION` em vez de valor fixo.
 
 ## Riscos residuais (aceitos e documentados)
 

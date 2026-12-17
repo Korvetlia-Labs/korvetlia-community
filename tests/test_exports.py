@@ -134,3 +134,13 @@ def test_export_can_be_reimported(env, tmp_path, fmt):
     assert report["inserted"] == 2, report
     names = {r["name"] for r in db2.conn.execute("SELECT name FROM parties")}
     assert names == {"Cliente Ida e Volta", "Outro Cliente"}
+
+
+def test_pdf_escapes_special_characters(tmp_path):
+    """Parênteses/barra invertida não quebram a sintaxe do PDF."""
+    ds = Dataset("Título (com) parênteses", ["Texto"], [["Valor (1) \\ fim"]])
+    path = export_dataset(ds, tmp_path, "pdf")["pdf"]
+    if shutil.which("pdftotext"):
+        out = subprocess.run(["pdftotext", str(path), "-"], capture_output=True, text=True)
+        assert out.returncode == 0
+        assert "Valor (1) \\ fim" in out.stdout
