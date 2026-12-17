@@ -17,7 +17,6 @@ jobs:
     timeout-minutes: 120
     container:
       image: kivy/buildozer:latest
-      options: --user user
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
@@ -25,7 +24,7 @@ jobs:
       - name: Build APK (arm64-v8a, armeabi-v7a, x86_64)
         run: |
           set -e
-          buildozer android debug
+          yes | buildozer android debug
           ls -lh bin/
       - name: Inspeção do APK
         run: |
