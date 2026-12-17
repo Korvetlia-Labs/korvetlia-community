@@ -10,7 +10,7 @@ build/
 *.db
 data/
 backups/
-exports/
+/exports/
 *.log
 .DS_Store
 .idea/
