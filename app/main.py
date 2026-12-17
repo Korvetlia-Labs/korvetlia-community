@@ -206,6 +206,34 @@ class KorvetliaApp(App):
                 except Exception:
                     pass
             Window.bind(on_restore=self.on_restore)
+        Window.bind(on_key_down=self.on_key_down)
+
+    def on_key_down(self, window, key, scancode, codepoint, modifier):
+        """Atalhos de teclado e botão voltar do Android.
+
+        Esc/voltar: fecha popup -> volta ao painel -> sai (somente mobile).
+        Ctrl+Q: sai no desktop; F11: alterna tela cheia.
+        """
+        from kivy.uix.popup import Popup
+
+        if key == 27:  # Esc / botão voltar
+            popups = [w for w in window.children if isinstance(w, Popup)]
+            if popups:
+                popups[0].dismiss()
+                return True
+            if not is_desktop() and getattr(self.root, "shell", None) is not None:
+                if self.current_screen_id != "dashboard":
+                    self.root.shell.show("dashboard")
+                    return True
+                self.stop()
+                return True
+        if is_desktop() and key == 113 and "ctrl" in modifier:  # Ctrl+Q
+            self.stop()
+            return True
+        if is_desktop() and key == 292:  # F11
+            window.fullscreen = not window.fullscreen
+            return True
+        return False
 
     def on_restore(self, *_a):
         # Após minimizar/restaurar, força um novo layout (alguns backends SDL2
