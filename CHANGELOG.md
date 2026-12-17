@@ -3,6 +3,57 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.5.0] - 2026-12-17
+
+### Adicionado
+- **Android de produção**: workflow assina **APK release** e **AAB** com keystore próprio
+  (segredos do GitHub), verifica as assinaturas com `apksigner`/`jarsigner` e testa o APK de
+  produção no emulador; orientação livre (`fullSensor` + todas as orientações), teclado virtual
+  (`softinput_mode`) e sem mínimo de janela de desktop no mobile.
+- **Windows ARM64**: workflow experimental compila SDL2/GLEW ARM64 via vcpkg e Kivy 2.3.2 do
+  código-fonte, empacota com PyInstaller e executa o `--check` nativo no runner ARM64.
+- Navegação mobile: botão voltar do Android (fecha popup → volta ao Painel → sai) e atalhos de
+  teclado no desktop (Esc fecha popup, Ctrl+Q sai, F11 tela cheia).
+- Biblioteca: pré-visualização renderizada (títulos, listas, checklists e tabelas em cartões,
+  sem Markdown cru), busca por conteúdo **sem diferenciar acentos** no catálogo e em “Meus”,
+  filtro de categoria também nas cópias, editor com cores do tema e conteúdo obrigatório.
+- Produtos: campo **estoque mínimo** com validação; alerta de estoque baixo no Painel e lista na
+  tela Inventário (somente produtos com mínimo > 0).
+- Vendas/Compras/Extrato: botões para **cancelar venda**, **cancelar compra** (estorna estoque e
+  cancela o pagável sem baixas) e **estornar movimento** pela interface.
+- Rótulos em português para todos os códigos internos exibidos (tipos, estágios, status, tema,
+  entidade de importação); a entrada aceita o rótulo ou o código.
+
+### Corrigido
+- **Templates e kits**: corrigida a tabela do DRE simplificado, aspas quebradas e referências a
+  abas/funcionalidades reais (`Painel geral`, `Modelo_DRE`, `Modelo_Orcamento`, `Comissoes`,
+  Vendas/Comissão); textos de locações e estoque mínimo alinhados ao comportamento real.
+  Testes automáticos cobrem estrutura das tabelas, metadados MIT, referências cruzadas, abas da
+  planilha, aritmética dos exemplos e conteúdo pesquisável.
+- **Segurança de exportação**: CSV neutraliza injeção de fórmulas (OWASP) e XLSX grava strings
+  como texto (nunca fórmula); ODS permanece texto.
+- **Importação**: XML rejeita DOCTYPE/ENTITY também em UTF-16/32 e entidades isoladas; JSON
+  exige objetos; pré-visualização e aplicação ficam coerentes (defaults de `kind`/`unit`);
+  manifesto de backup precisa ser objeto JSON válido; OFX ignora valores inválidos e valida datas.
+- **Banco e backups**: recusa abrir banco de esquema mais novo; `restore` valida chaves
+  estrangeiras; banco, WAL/SHM, ZIP de backup e temporários de restauração com permissão `0600`;
+  backup gravado em arquivo temporário privado + troca atômica.
+- **Dinheiro e calculadoras**: rejeitam NaN/infinito/overflow e taxa negativa; API responde 422
+  em vez de 500 para essas entradas.
+- **Datas**: validação ISO (AAAA-MM-DD) em vencimentos, competência, baixas, transferências,
+  contratos, projetos, atividades e oportunidades; `add_months` recusa datas inválidas.
+- **Serviços**: validação de existência antes de atualizar/arquivar/concluir; contas e formas de
+  pagamento validadas em baixa/transferência; categoria/centro de custo validados; conversão de
+  produto em serviço exige estoque zero; lançamentos vinculados a venda/compra não podem ser
+  cancelados pela rota genérica.
+- **Interface**: `BodyScroll` agora alinha o conteúdo ao topo (TopBoxLayout) em telas curtas.
+
+### Notas
+- macOS/Windows continuam sem certificado comercial de assinatura (diretriz do proprietário);
+  hashes SHA-256, SBOM CycloneDX e instruções de abertura seguem documentados.
+- iOS depende de conta/certificado Apple do proprietário para IPA instalável; alternativas
+  gratuitas e limites estão em `docs/IOS_BUILD.md`.
+
 ## [0.4.0] - 2026-12-17
 
 ### Adicionado

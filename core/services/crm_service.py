@@ -108,6 +108,9 @@ class CrmService:
     def add_contact(self, party_id: str, name: str, **kw) -> str:
         if not self.get_party(party_id):
             raise ValueError("contato/empresa não encontrado")
+        clean = str(name).strip()
+        if not clean:
+            raise ValueError("nome do contato é obrigatório")
         cid = new_id()
         with self.conn:
             self.conn.execute(
@@ -115,7 +118,7 @@ class CrmService:
                 (
                     cid,
                     party_id,
-                    name,
+                    clean,
                     kw.get("role", ""),
                     kw.get("email", ""),
                     kw.get("phone", ""),

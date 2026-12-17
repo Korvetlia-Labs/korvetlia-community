@@ -336,3 +336,57 @@ def test_product_kind_conversion_requires_zero_stock(env):
     env.catalog.adjust_stock(pid, "adjust", 0)
     env.catalog.update_product(pid, kind="service")
     assert env.catalog.get_product(pid)["kind"] == "service"
+
+
+def test_sbom_declares_licenses_for_runtime_components():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("generate_sbom", "scripts/generate_sbom.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    sbom = mod.build_sbom()
+    by_name = {c["name"].lower(): c for c in sbom["components"]}
+    for name in ("odfpy", "docutils", "kivy", "openpyxl"):
+        if name in by_name:
+            assert by_name[name].get("licenses"), f"licença ausente no SBOM: {name}"
+
+
+def test_malformed_archive_inputs_raise_value_error(env, tmp_path):
+    bad_xlsx = tmp_path / "quebrado.xlsx"
+    bad_xlsx.write_text("isto não é um zip", encoding="utf-8")
+    with pytest.raises(ValueError):
+        env.import_export.preview_import("parties", bad_xlsx)
+    bad_zip = tmp_path / "quebrado.zip"
+    bad_zip.write_text("isto não é um zip", encoding="utf-8")
+    with pytest.raises(ValueError):
+        env.import_export.restore_backup_zip(bad_zip)
+
+
+def test_api_rejects_remote_clients_by_default(tmp_path, monkeypatch):
+    pytest.importorskip("fastapi")
+    import asyncio
+
+    try:
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
+
+    from api.app import create_app
+
+    monkeypatch.delenv("KORVETLIA_API_ALLOW_REMOTE", raising=False)
+    app = create_app(str(tmp_path / "api.db"))
+
+    async def go():
+        transport = httpx.ASGITransport(app=app, client=("203.0.113.10", 4444))
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return await client.get("/parties")
+
+    r = asyncio.run(go())
+    assert r.status_code == 403
+
+
+def test_contact_requires_name(env):
+    pid = env.crm.create_party("Empresa Contato", kind="company")
+    with pytest.raises(ValueError):
+        env.crm.add_contact(pid, "   ")
+    assert env.crm.list_contacts(pid) == []

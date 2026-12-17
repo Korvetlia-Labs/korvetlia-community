@@ -32,3 +32,20 @@ faz apenas o build não-assinado (evidência, não distribuível). Nenhum segred
 
 Sem esses itens, o status na matriz permanece **bloqueado por infraestrutura/credenciais**,
 com o workflow pronto para ser reexecutado quando os segredos existirem. Nenhum gasto foi feito.
+
+## Alternativas gratuitas e limites legais (investigação)
+
+- **Apple ID gratuito + Xcode (Personal Team)**: instala no próprio iPhone/iPad via Cabo/Mac com
+  Xcode, sem custo, mas o perfil expira em **7 dias** e exige recompilar/reinstalar; não permite
+  distribuir para terceiros nem publicar na App Store/TestFlight. O projeto Kivy/iOS pode ser
+  compilado localmente num Mac com Xcode e assinado com o Personal Team do proprietário.
+- **AltStore/SideStore**: usam o mesmo mecanismo de conta Apple (grátis ou paga) e re-assinam no
+  dispositivo; continuam exigindo Apple ID e, para instalação, computador/servidor local. Não
+  removem a exigência de assinatura Apple.
+- **IPA não-assinado** (saída do workflow sem segredos): serve apenas como evidência de compilação;
+  não instala em iPhone/iPad com iOS de fábrica. Só seria instalável em aparelho com jailbreak
+  (não recomendado/suportado) ou simulador (não é dispositivo).
+- **Conclusão**: não existe caminho gratuito e legal para um IPA instalável em qualquer dispositivo
+  iOS sem assinatura Apple. A distribuição convencional (TestFlight/App Store/Ad Hoc) exige conta
+  Apple Developer e certificado/perfil do proprietário; o workflow já está pronto para assinar
+  quando os segredos forem configurados.

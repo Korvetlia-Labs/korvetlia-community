@@ -23,6 +23,12 @@ from pathlib import Path
 PROJECT = "korvetlia-community"
 _NAME = re.compile(r"^[A-Za-z0-9_.\-]+")
 
+# Licenças verificadas manualmente quando os metadados do pacote não trazem o campo License.
+LICENSE_OVERRIDES = {
+    "odfpy": "Apache-2.0",
+    "docutils": "Public Domain / BSD-2-Clause",
+}
+
 
 def _norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
@@ -84,7 +90,16 @@ def _component(dist: metadata.Distribution) -> dict:
         "purl": f"pkg:pypi/{_norm(name)}@{dist.version}",
         "scope": "required",
     }
-    license_field = dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""
+    license_field = (
+        LICENSE_OVERRIDES.get(_norm(name))
+        or dist.metadata.get("License-Expression")
+        or dist.metadata.get("License")
+        or ""
+    )
+    if not license_field:
+        classifiers = [c for c in (dist.metadata.get_all("Classifier") or []) if c.startswith("License ::")]
+        cleaned = [" / ".join(c.split(" :: ")[1:]) for c in classifiers]
+        license_field = "; ".join(dict.fromkeys(cleaned))
     if license_field and len(license_field) < 120:
         component["licenses"] = [{"license": {"name": license_field.strip()}}]
     return component

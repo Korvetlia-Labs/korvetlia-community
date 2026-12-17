@@ -117,7 +117,11 @@ class ImportExportService:
         source = Path(source)
         if source.stat().st_size > MAX_BACKUP_BYTES:
             raise ValueError("arquivo de backup excede o limite de tamanho")
-        with zipfile.ZipFile(source) as z:
+        try:
+            z = zipfile.ZipFile(source)
+        except zipfile.BadZipFile as exc:
+            raise ValueError("arquivo de backup não é um ZIP válido") from exc
+        with z:
             names = z.namelist()
             if "manifest.json" not in names or "korvetlia-backup.sqlite3" not in names:
                 raise ValueError("ZIP de backup inválido (manifesto ou banco ausente)")
@@ -165,8 +169,11 @@ class ImportExportService:
         if path.stat().st_size > MAX_IMPORT_BYTES:
             raise ValueError(f"arquivo maior que o limite de {MAX_IMPORT_BYTES // (1024 * 1024)} MB")
         if path.suffix.lower() in (".xlsx", ".ods"):
-            with zipfile.ZipFile(path) as z:
-                total = sum(i.file_size for i in z.infolist())
+            try:
+                with zipfile.ZipFile(path) as z:
+                    total = sum(i.file_size for i in z.infolist())
+            except zipfile.BadZipFile as exc:
+                raise ValueError("planilha inválida (não é um ZIP/XLSX/ODS legível)") from exc
             if total > MAX_UNCOMPRESSED_BYTES:
                 raise ValueError("planilha descompactada excede o limite de segurança")
 
@@ -194,7 +201,11 @@ class ImportExportService:
             with path.open(newline="", encoding="utf-8-sig") as fh:
                 return [self._normalize(r) for r in csv.DictReader(fh)]
         if suffix in (".xlsx", ".ods"):
-            return [self._normalize(r) for r in self._sheet_rows(path, entity)]
+            try:
+                rows = self._sheet_rows(path, entity)
+            except zipfile.BadZipFile as exc:
+                raise ValueError("planilha inválida ou corrompida") from exc
+            return [self._normalize(r) for r in rows]
         if suffix == ".xml":
             return [self._normalize(r) for r in self._xml_rows(path)]
         raise ValueError(f"formato não suportado para importação direta: {suffix} (use CSV, JSON, ODS, XLSX ou XML)")

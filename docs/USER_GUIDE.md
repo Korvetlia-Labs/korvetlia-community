@@ -16,15 +16,18 @@
 
 1. Abra o aplicativo (ou a planilha ODS no LibreOffice Calc).
 2. Em **CRM**, cadastre seus clientes/fornecedores (nome, tipo, documento, contatos).
-3. Em **Produtos**, cadastre produtos (com estoque) e serviços (sem estoque).
+3. Em **Produtos**, cadastre produtos (com estoque e **estoque mínimo** opcional; mínimo > 0 gera
+   alerta no Painel e na lista de **Inventário**) e serviços (sem estoque).
 4. Em **Vendas**, crie o rascunho (venda, orçamento ou ordem de serviço) e **confirme**:
    o estoque baixa e a conta a receber é gerada automaticamente (somente para vendas).
 5. Em **Compras**, dê entrada de mercadoria de um fornecedor e confirme: o estoque sobe e a
    conta a pagar é gerada automaticamente.
-6. Em **Financeiro**, baixe recebimentos/pagamentos (totais ou parciais) na conta escolhida e
-   estorne quando necessário; em **Contas**, crie contas e transfira entre elas (transferência
-   não é receita nem despesa) — o histórico nunca é apagado.
-7. Acompanhe tudo no **Painel**: saldos, vencidos, projeção de caixa e fluxo mensal.
+6. Em **Financeiro**, baixe recebimentos/pagamentos (totais ou parciais) na conta escolhida;
+   em **Extrato**, selecione o movimento e use **Estornar movimento** quando necessário. Em
+   **Contas**, crie contas e transfira entre elas (transferência não é receita nem despesa) — o
+   histórico nunca é apagado.
+7. Acompanhe tudo no **Painel**: saldos, vencidos, projeção de caixa, fluxo mensal e contagem de
+   produtos em estoque baixo.
 
 ## Oportunidades, compras e contas
 
@@ -41,8 +44,11 @@
 - **Catálogo oficial** (Templates/Kits): pesquisável por nome, descrição e conteúdo, com filtro
   por categoria. Clique em um item para **pré-visualizar**; no diálogo você pode **usar**
   (cria uma cópia editável), **duplicar**, **favoritar** ou **exportar .md**.
-- **Meus templates**: cópias editáveis suas. Clique para **editar o nome e o conteúdo**,
-  **salvar**, **exportar**, **duplicar** ou **excluir**. As cópias entram nos backups normais.
+- **Meus templates / Meus kits**: cópias editáveis suas. Clique para **editar o nome e o
+  conteúdo**, **salvar**, **exportar**, **duplicar** ou **excluir**. As cópias entram nos backups
+  normais. A busca ignora acentos e o filtro de categoria vale para o catálogo e para as cópias.
+- A pré-visualização é renderizada (títulos, listas, checklists e tabelas em cartões), não mostra
+  Markdown cru; o arquivo salvo/exportado permanece Markdown válido.
 - Os arquivos oficiais ficam em `libraries/` e nunca são alterados pelo aplicativo.
 
 ## Exportar dados
@@ -51,6 +57,15 @@ Em **Exportar dados** escolha o conjunto (clientes, produtos, financeiro, vendas
 contratos, projetos, atividades, oportunidades, contas, movimentos, “meus templates”), o formato
 (ODS, XLSX, CSV, PDF, Markdown, JSON ou todos) e a pasta de destino. **Pré-visualizar** mostra os
 primeiros registros; **Exportar** grava os arquivos e informa os nomes gerados.
+
+## Cancelamentos
+
+- **Vendas**: selecione a venda na lista e use **Cancelar venda selecionada**. Vendas confirmadas
+  têm o estoque devolvido e o recebível cancelado; se houver recebimentos, estorne as baixas antes.
+- **Compras**: selecione a compra e use **Cancelar compra selecionada**. Compras confirmadas
+  estornam o estoque (é preciso tê-lo disponível) e cancelam o pagável sem baixas.
+- **Lançamentos financeiros**: baixas são desfeitas por estorno no Extrato; lançamentos ligados a
+  venda/compra só são cancelados pela própria venda/compra.
 
 ## Atividades e contratos
 
@@ -66,7 +81,8 @@ primeiros registros; **Exportar** grava os arquivos e informa os nomes gerados.
 - **Inventário guiado**: em Inventário, conte fisicamente, preencha as contagens e aplique —
   linhas vazias são ignoradas e os ajustes entram no histórico de estoque com o motivo.
 - **Extrato**: em Extrato, escolha a conta e veja os movimentos e o saldo; filtre os não
-  conciliados e concilie/desconcilie o movimento selecionado (não altera saldos).
+  conciliados, concilie/desconcilie ou **estorne** o movimento selecionado (o estorno cria o
+  movimento inverso e preserva o original; conciliar não altera saldos).
 - **Importar e restaurar (Configurações)**: informe a entidade e o caminho do arquivo, use
   **Pré-visualizar** (mostra linhas válidas, erros e duplicados) e **Aplicar importação**.
   A restauração de um backup ZIP substitui os dados atuais, mas antes grava automaticamente

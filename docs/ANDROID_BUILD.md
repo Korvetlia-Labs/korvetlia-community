@@ -1,7 +1,9 @@
 # Build Android (Buildozer / python-for-android)
 
 Configuração versionada em `buildozer.spec` (título, pacote `org.korvetlia.community`,
-orientação landscape, ícone oficial, arquiteturas `arm64-v8a, armeabi-v7a, x86_64`).
+orientações `landscape, portrait, landscape-reverse, portrait-reverse` + manifest
+`fullSensor`, ícone oficial, arquiteturas `arm64-v8a, armeabi-v7a, x86_64`, permissões: nenhuma
+permissão perigosa solicitada).
 Workflow: `.github/workflows/android.yml` (container oficial `kivy/buildozer` **ou** runner
 Ubuntu com dependências do Buildozer — ver histórico abaixo).
 
@@ -100,6 +102,34 @@ configurar os segredos do repositório (Settings → Secrets and variables → A
 | `ANDROID_KEY_ALIAS` | alias da chave |
 | `ANDROID_KEY_PASSWORD` | senha da chave |
 
-Com eles, o workflow gera o **AAB assinado** (`buildozer android release` +
-`android.release_artifact = aab`) para upload na Play Store. Sem eles, apenas o APK de debug é
-produzido como evidência técnica (nunca anunciado como release).
+Com eles, o workflow gera **dois artefatos de produção assinados** e verifica criptograficamente
+as assinaturas: **APK release** (`android.release_artifact = apk`, instalável por sideload) e
+**AAB** (`android.release_artifact = aab`, para upload na Google Play). Sem eles, apenas o APK de
+debug é produzido como evidência técnica (nunca anunciado como release).
+
+### Keystore de produção (procedimento seguro do proprietário)
+
+1. Gere o keystore localmente (nunca no chat/repositório):
+   `keytool -genkeypair -keystore korvetlia-release.jks -alias korvetlia -keyalg RSA -keysize 4096 -validity 10000`
+2. Guarde o `.jks` e as senhas em gerenciador de senhas + backup offline. Perder a chave impede
+   atualizações do app já instalado/Play Store.
+3. Configure os segredos no GitHub (Settings → Secrets and variables → Actions) sem imprimir valores:
+   `ANDROID_KEYSTORE_BASE64` (`base64 -w0 korvetlia-release.jks`), `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`.
+4. Rode o workflow `Android`: o keystore é gravado com permissão `0600`, usado apenas no runner e
+   removido no fim (`trap`). Os artefatos sobem como artifacts do run (não contêm o keystore).
+
+### Distribuição independente e Google Play
+
+- **Distribuição independente (grátis, sem conta Google Play)**: publique o APK release assinado
+  com SHA-256 em `SHA256SUMS.txt`; usuários instalam com “Instalar apps desconhecidos” habilitado.
+  O APK usa assinatura própria de release (não é certificado comercial).
+- **Google Play**: crie o app no Play Console (conta de desenvolvedor), faça upload do `.aab`
+  assinado, preencha ficha/classificação/política de privacidade (o app é offline, sem telemetria
+  e sem permissões perigosas) e envie para revisão. Nenhuma publicação é simulada pelo CI.
+- **Validação**: o job `emulator` instala o APK release (ou debug como fallback), abre o app,
+  testa rotação retrato/paisagem, confere processo vivo, ausência de `FATAL EXCEPTION` e criação do
+  `korvetlia.db`. A interface foi validada em emulador; dispositivo físico permanece recomendado.
+- **Limitações conhecidas**: o app grava exportações/backups na pasta privada do app
+  (`default_export_dir`); não há seletor SAF/compartilhamento nativo nesta versão — importe/exporte
+  por caminhos informados ou use o backup ZIP. Sem permissões de armazenamento externo.

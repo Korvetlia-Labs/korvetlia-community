@@ -7,10 +7,19 @@ que um projeto é MIT apenas por ser open source** — cada item foi verificado.
 | Dependência | Uso | Licença (verificada no pacote) |
 |---|---|---|
 | Kivy | Interface do aplicativo | MIT |
+| Kivy-Garden (transitiva do Kivy) | Dependência do Kivy | MIT |
+| docutils (transitiva do Kivy) | Dependência do Kivy | Public Domain / BSD-2-Clause |
+| Pygments (transitiva do Kivy) | Dependência do Kivy | BSD-2-Clause |
+| requests (transitiva do Kivy) | Dependência do Kivy | Apache-2.0 |
+| urllib3 (transitiva do requests) | Dependência do requests | MIT |
+| certifi (transitiva do requests) | Dependência do requests | MPL-2.0 |
+| charset-normalizer (transitiva do requests) | Dependência do requests | MIT |
+| idna (transitiva do requests) | Dependência do requests | BSD-3-Clause |
+| filetype (transitiva do Kivy) | Dependência do Kivy | MIT |
 | openpyxl | Geração/leitura da planilha XLSX | MIT |
-| odfpy | Geração da planilha ODS | Apache License 2.0 |
-| defusedxml (transitiva do odfpy) | Parsing XML seguro | PSF License |
 | et-xmlfile (transitiva do openpyxl) | Escrita XML | MIT |
+| odfpy | Geração da planilha ODS | Apache-2.0 |
+| defusedxml (transitiva do odfpy) | Parsing XML seguro | PSF-2.0 |
 | FastAPI + Starlette + Uvicorn (extra `api`, opcional) | API local opcional | MIT / BSD-3-Clause |
 | pytest (extra `dev`) | Testes | MIT |
 | Ruff (extra `dev`) | Lint/formatação | MIT |
