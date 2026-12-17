@@ -18,9 +18,15 @@ SCHEMA_VERSION = 1
 
 def library_rows() -> list[list]:
     """Todos os templates e kits reais (cai para exemplos se a pasta não existir)."""
+    try:  # wheel instalado guarda as bibliotecas em share/korvetlia-community
+        from core.paths import data_path
+
+        lib_root = data_path("libraries") or LIB_ROOT
+    except Exception:
+        lib_root = LIB_ROOT
     rows: list[list] = []
     for kind, label in (("templates", "Templates"), ("kits", "Kits")):
-        catalog = LIB_ROOT / kind / "catalog.json"
+        catalog = lib_root / kind / "catalog.json"
         if not catalog.exists():
             continue
         for item in sorted(json.loads(catalog.read_text(encoding="utf-8")), key=lambda x: x["name"]):
