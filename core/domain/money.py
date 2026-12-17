@@ -49,6 +49,17 @@ def to_decimal(value) -> Decimal:
     return d
 
 
+def parse_decimal(text) -> Decimal:
+    """Número decimal na convenção pt-BR (aceita '1.234,56', '0,5', '40%')."""
+    if text is None or (isinstance(text, str) and not text.strip()):
+        return Decimal("0")
+    s = str(text).strip().replace("R$", "").replace("%", "").strip()
+    try:
+        return to_decimal(_normalize_number(s))
+    except (InvalidOperation, ValueError) as exc:
+        raise ValueError(f"número inválido: {text!r}") from exc
+
+
 def parse_money_cents(text) -> int:
     """Aceita '1234.56', '1.234,56', '0,99', 1234 ou Decimal -> centavos."""
     if text is None or (isinstance(text, str) and not text.strip()):

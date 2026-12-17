@@ -35,14 +35,19 @@ from app.ui import (
     wrap_label,
 )
 from core.calculations import (
+    apply_discount,
+    apply_surcharge,
     break_even_units,
+    commission_amount,
+    compound_interest,
     financing_payment,
     margin_pct,
     markup_pct,
     price_from_margin,
     price_from_markup,
+    simple_interest,
 )
-from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
+from core.domain.money import format_brl, format_qty, parse_decimal, parse_money_cents, parse_qty_milli
 from core.i18n import choices, enum_label, normalize_choice
 
 
@@ -263,6 +268,11 @@ class CalculatorScreen(BaseScreen):
         "Markup sobre custo",
         "Preço por markup",
         "Preço por margem",
+        "Desconto",
+        "Acréscimo",
+        "Comissão",
+        "Juros simples",
+        "Juros compostos",
         "Ponto de equilíbrio",
         "Parcela de financiamento (Price)",
     )
@@ -282,9 +292,9 @@ class CalculatorScreen(BaseScreen):
 
     def _calc(self):
         try:
-            a = float(self.a.text.replace(",", ".") or 0)
-            b = float(self.b.text.replace(",", ".") or 0)
-            c = float(self.c.text.replace(",", ".") or 0)
+            a = parse_decimal(self.a.text)
+            b = parse_decimal(self.b.text)
+            c = parse_decimal(self.c.text)
             k = self.kind.text
             if k == "Margem sobre preço":
                 r = f"Margem: {margin_pct(a, b)}%  (markup equivalente: {markup_pct(a, b)}%)"
@@ -294,6 +304,16 @@ class CalculatorScreen(BaseScreen):
                 r = f"Preço de venda: R$ {price_from_markup(a, b)}"
             elif k == "Preço por margem":
                 r = f"Preço de venda: R$ {price_from_margin(a, b)}"
+            elif k == "Desconto":
+                r = f"Valor com desconto: R$ {apply_discount(a, b)}"
+            elif k == "Acréscimo":
+                r = f"Valor com acréscimo: R$ {apply_surcharge(a, b)}"
+            elif k == "Comissão":
+                r = f"Comissão: R$ {commission_amount(a, b)}"
+            elif k == "Juros simples":
+                r = f"Juros simples: R$ {simple_interest(a, b, int(c))}"
+            elif k == "Juros compostos":
+                r = f"Juros compostos: R$ {compound_interest(a, b, int(c))}"
             elif k == "Ponto de equilíbrio":
                 r = f"Ponto de equilíbrio: {break_even_units(c, a, b)} unidades/mês"
             else:

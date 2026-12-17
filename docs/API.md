@@ -47,7 +47,7 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 | POST | `/projects/{id}/tasks` | Adiciona tarefa ao projeto |
 | POST | `/stock/inventory` | Aplica contagem de inventário |
 | GET | `/library/{kind}` | Templates/kits (`kind` = `templates` ou `kits`) |
-| POST | `/calculators` | Calculadoras (`margin`, `markup`, `break_even`, `financing`) |
+| POST | `/calculators` | Calculadoras (`margin`, `markup`, `break_even`, `financing`, `discount`, `surcharge`, `commission`, `simple_interest`, `compound_interest`) |
 
 ## Exemplos
 

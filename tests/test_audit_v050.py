@@ -390,3 +390,53 @@ def test_contact_requires_name(env):
     with pytest.raises(ValueError):
         env.crm.add_contact(pid, "   ")
     assert env.crm.list_contacts(pid) == []
+
+
+def test_calculator_screen_parity_and_decimal_parsing():
+    from decimal import Decimal
+
+    from core.calculations import apply_surcharge, commission_amount
+    from core.domain.money import parse_decimal
+
+    assert apply_surcharge(200, 15) == Decimal("230.00")
+    assert commission_amount(10000, 3) == Decimal("300.00")
+    assert parse_decimal("1.234,56") == Decimal("1234.56")
+    assert parse_decimal("0,5") == Decimal("0.5")
+    assert parse_decimal("40%") == Decimal("40")
+    assert parse_decimal("") == Decimal("0")
+    with pytest.raises(ValueError):
+        parse_decimal("abc")
+    # todas as calculadoras da planilha estão expostas na tela do app
+    import ast
+    from pathlib import Path
+
+    tree = ast.parse(Path("app/screens.py").read_text(encoding="utf-8"))
+    kinds = None
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ClassDef) and node.name == "CalculatorScreen":
+            for stmt in node.body:
+                if isinstance(stmt, ast.Assign) and any(getattr(t, "id", "") == "KINDS" for t in stmt.targets):
+                    kinds = [e.value for e in stmt.value.elts]
+    assert kinds is not None
+    for expected in ("Desconto", "Acréscimo", "Comissão", "Juros simples", "Juros compostos"):
+        assert expected in kinds
+
+
+def test_api_new_calculator_kinds(tmp_path):
+    pytest.importorskip("fastapi")
+    from fastapi.testclient import TestClient
+
+    from api.app import create_app
+
+    client = TestClient(create_app(str(tmp_path / "api.db")))
+    cases = [
+        ({"kind": "discount", "a": 200, "b": 15}, "170.00"),
+        ({"kind": "surcharge", "a": 200, "b": 15}, "230.00"),
+        ({"kind": "commission", "a": 10000, "b": 3}, "300.00"),
+        ({"kind": "simple_interest", "a": 1000, "b": 2, "c": 12}, "240.00"),
+        ({"kind": "compound_interest", "a": 1000, "b": 2, "c": 12}, "268.24"),
+    ]
+    for payload, expected in cases:
+        r = client.post("/calculators", json=payload)
+        assert r.status_code == 200, (payload, r.text)
+        assert r.json()["result"] == expected, payload

@@ -19,7 +19,17 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from core.calculations import break_even_units, financing_payment, margin_pct, markup_pct
+from core.calculations import (
+    apply_discount,
+    apply_surcharge,
+    break_even_units,
+    commission_amount,
+    compound_interest,
+    financing_payment,
+    margin_pct,
+    markup_pct,
+    simple_interest,
+)
 from core.repositories.database import Database
 from core.services import (
     CatalogService,
@@ -224,8 +234,21 @@ def create_app(db_path: str | None = None) -> FastAPI:
                 result = break_even_units(body.c, body.a, body.b)
             elif body.kind == "financing":
                 result = financing_payment(body.a, body.b, int(body.c))
+            elif body.kind == "discount":
+                result = apply_discount(body.a, body.b)
+            elif body.kind == "surcharge":
+                result = apply_surcharge(body.a, body.b)
+            elif body.kind == "commission":
+                result = commission_amount(body.a, body.b)
+            elif body.kind == "simple_interest":
+                result = simple_interest(body.a, body.b, int(body.c))
+            elif body.kind == "compound_interest":
+                result = compound_interest(body.a, body.b, int(body.c))
             else:
-                raise HTTPException(422, "kind inválido: margin|markup|break_even|financing")
+                raise HTTPException(
+                    422,
+                    "kind inválido: margin|markup|break_even|financing|discount|surcharge|commission|simple_interest|compound_interest",
+                )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"kind": body.kind, "result": str(result)}

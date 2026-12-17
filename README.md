@@ -28,9 +28,9 @@
 | **ERP / comercial** | Produtos e serviços com SKU, custo e preço; orçamentos, pedidos, ordens de serviço e vendas; compras de fornecedores; histórico compartilhado |
 | **Estoque** | Entradas, saídas e ajustes auditáveis por produto; alerta de estoque mínimo; baixa automática ao confirmar venda, entrada ao confirmar compra |
 | **Financeiro** | Contas a pagar/receber, baixas parciais, parcelamentos, transferências entre contas (nunca receita/despesa), estornos que preservam o histórico, cancelamento com regra, fluxo de caixa por competência × caixa, projeção por vencimento e inadimplência |
-| **Calculadoras** | Margem **≠** markup, preço por margem/markup, descontos e acréscimos, comissões, juros simples/compostos, financiamento (Price), ponto de equilíbrio, lucro e projeção de caixa — sempre com `Decimal` |
+| **Calculadoras** | Margem **≠** markup, preço por margem/markup, desconto, acréscimo, comissão, juros simples/compostos, ponto de equilíbrio e financiamento (Price) — sempre com `Decimal`; lucro e projeção de caixa no Painel e na planilha |
 | **Painel e relatórios** | Saldos, aberto a receber/pagar, vencidos, recebido/pago no mês, fluxo mensal, vendas por cliente, despesas por categoria, melhores produtos — tudo de dados reais |
-| **Biblioteca de templates** | Modelos originais utilizáveis (fluxo de caixa, DRE, inventário, propostas, conciliação…) com pesquisa, filtros, favoritos e **cópias editáveis** (“Meus templates”: usar, duplicar, editar, excluir, exportar) |
+| **Biblioteca de templates** | Modelos originais utilizáveis (fluxo de caixa, DRE, inventário, propostas, conciliação…) com pesquisa por conteúdo (sem acento), filtros, favoritos, pré-visualização renderizada e **cópias editáveis** (“Meus templates”: usar, duplicar, editar, excluir, exportar) |
 | **Biblioteca de kits** | Kits operacionais originais por segmento (MEI, loja, oficina, agência, alimentação, locações, representante…) com rotina, checklist e referências cruzadas |
 | **Planilha independente** | ODS (principal, LibreOffice Calc) + XLSX, sem macros: Painel, Cadastros, CRM, Vendas, Compras, Estoque, Financeiro, Contas, Fluxo de Caixa e Calculadoras com fórmulas auditáveis |
 | **Dados** | SQLite local com migrações, backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
@@ -104,6 +104,7 @@ e [`SECURITY.md`](SECURITY.md).
 ## Documentação
 
 - [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
+- [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [Segurança e privacidade](docs/SECURITY_PRIVACY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribua

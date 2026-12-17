@@ -326,9 +326,22 @@ class FuncApp(KorvetliaApp):
     def step_calculators(self):
         print("\n[Calculadoras]")
         s = self.go("calculators")
-        s.a.text, s.b.text, s.c.text = "100", "60", "1000"
+        cases = {
+            "Margem sobre preço": ("100", "60", ""),
+            "Markup sobre custo": ("100", "60", ""),
+            "Preço por markup": ("60", "66,67", ""),
+            "Preço por margem": ("60", "40", ""),
+            "Desconto": ("200", "15", ""),
+            "Acréscimo": ("200", "15", ""),
+            "Comissão": ("10.000,00", "3", ""),
+            "Juros simples": ("1.000,00", "2", "12"),
+            "Juros compostos": ("1.000,00", "2", "12"),
+            "Ponto de equilíbrio": ("100", "60", "5.000"),
+            "Parcela de financiamento (Price)": ("12.000,00", "2", "12"),
+        }
         for kind in s.KINDS:
             s.kind.text = kind
+            s.a.text, s.b.text, s.c.text = cases[kind]
             s._calc()
             check(not s.out.text.startswith("Erro") and s.out.text, f"calcula: {kind}")
 
