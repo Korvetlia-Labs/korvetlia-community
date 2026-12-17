@@ -70,6 +70,20 @@ jobs:
           fi
           python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert v == '3', v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (linux ${{ matrix.arch }})"
+      - name: Executavel onefile (ARM64)
+        # x86_64 já vem do workflow Release (korvetlia-community-linux-x86_64);
+        # publica o equivalente ARM64 para os dois executáveis independentes.
+        if: matrix.arch == 'arm64'
+        env:
+          KIVY_WINDOW: mock
+          KIVY_GL_BACKEND: mock
+          KIVY_AUDIO: dummy
+          SDL_VIDEODRIVER: dummy
+        run: |
+          pyinstaller --noconfirm --onefile --name korvetlia-community-linux-arm64 --paths . \
+            --add-data "schema:schema" --add-data "libraries:libraries" --add-data "assets:assets" \
+            app/main.py
+          ls -lh dist/korvetlia-community-linux-arm64
       - name: TAR portatil
         run: |
           tar -czf "korvetlia-community-${VERSION}-linux-${{ matrix.arch }}.tar.gz" -C dist/appdir korvetlia-community
@@ -121,5 +135,6 @@ jobs:
             korvetlia-community-${{ env.VERSION }}-linux-${{ matrix.arch }}.deb
             korvetlia-community-${{ env.VERSION }}-linux-${{ matrix.arch }}.rpm
             korvetlia-community-${{ env.VERSION }}-linux-${{ matrix.arch }}.AppImage
+            dist/korvetlia-community-linux-arm64
           retention-days: 30
           if-no-files-found: error
