@@ -11,12 +11,14 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 ├────────────────────────────────────────────────────────────┤
 │ core/services/  casos de uso transacionais                  │
 │   Crm · Catalog (estoque) · Sales · Finance · Dashboard     │
-│   Library · Import/Export                                   │
+│   Library (catálogo + cópias do usuário) · Import/Export    │
 ├────────────────────────────────────────────────────────────┤
+│ core/exports/       Dataset + ODS · XLSX · CSV · PDF · MD · JSON
 │ core/calculations/  fórmulas puras com Decimal              │
 │ core/domain/        dinheiro (centavos) · quantidades (milli)│
 ├────────────────────────────────────────────────────────────┤
 │ core/repositories/  SQLite, migrações, backup, auditoria    │
+│ core/paths.py       descoberta de recursos (repo/wheel/bundle)
 └────────────────────────────────────────────────────────────┘
         ▲ esquema canônico único (schema/)  ▲ planilha ODS/XLSX (mesmas regras)
         ▲ api/ REST local opcional (127.0.0.1)
@@ -50,5 +52,7 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 | Domínio | `core/domain/` | Dinheiro, quantidades, validações puras |
 | Cálculos | `core/calculations/` | Fórmulas documentadas e testadas (mesmas da planilha) |
 | Persistência | `core/repositories/` | SQLite, migrações, backup, integridade, auditoria |
+| Exportação | `core/exports/` | Dataset único e escritores ODS/XLSX/CSV/PDF/Markdown/JSON |
+| Recursos | `core/paths.py` | Resolve assets/libraries/schema em código-fonte, wheel e PyInstaller |
 | Planilha | `spreadsheet/` | Geração ODS/XLSX fiel ao esquema canônico |
 | Testes | `tests/` | Domínio, financeiro, vendas/estoque, importação, planilha, API, segurança |
