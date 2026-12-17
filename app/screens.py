@@ -408,6 +408,19 @@ class SettingsScreen(BaseScreen):
                 action_button("Backup ZIP completo", lambda *_: self._backup(), primary=True),
             )
         )
+        self.add(section("Importar dados (CSV, JSON, ODS, XLSX, XML)"))
+        self.import_entity = selector(text="parties", values=["parties", "products", "categories"])
+        self.import_path = text_input("Caminho completo do arquivo…")
+        self.add(FieldRow("Entidade:", self.import_entity))
+        self.add(self.import_path)
+        self.add(
+            ButtonRow(
+                action_button("Pré-visualizar", lambda *_: self._preview_import()),
+                action_button("Aplicar importação", lambda *_: self._apply_import(), primary=True),
+            )
+        )
+        self.add(section("Restaurar backup"))
+        self.add(action_button("Restaurar ZIP do caminho acima", lambda *_: self._confirm_restore()))
         self.add(section("Integridade do banco"))
         self.add(action_button("Verificar integridade", lambda *_: self._check()))
         self.add(self.msg)
@@ -441,6 +454,71 @@ class SettingsScreen(BaseScreen):
 
     def _check(self):
         self.msg.text = f"integrity_check: {self.app.db.integrity_check()}"
+
+    def _preview_import(self):
+        try:
+            rep = self.app.services.import_export.preview_import(self.import_entity.text, self.import_path.text.strip())
+            self.msg.text = (
+                f"Prévia: {rep['total']} linha(s), {rep['valid']} válida(s), "
+                f"{len(rep['errors'])} erro(s), {len(rep['duplicates'])} duplicado(s)."
+            )
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _apply_import(self):
+        try:
+            rep = self.app.services.import_export.apply_import(
+                self.import_entity.text, self.import_path.text.strip(), skip_duplicates=True
+            )
+            self.msg.text = f"Importado: {rep['inserted']} registro(s); {rep['skipped_duplicates']} duplicado(s) ignorado(s)."
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _confirm_restore(self):
+        path = self.import_path.text.strip()
+        if not path:
+            self.msg.text = "Informe o caminho do ZIP de backup no campo acima."
+            return
+        box = BoxLayout(orientation="vertical", spacing=dp(8))
+        box.add_widget(
+            wrap_label(
+                "A restauração SUBSTITUI os dados atuais pelos do backup. "
+                "Uma cópia de segurança do estado atual é criada antes. Continuar?",
+            )
+        )
+        popup = Popup(
+            title="Restaurar backup",
+            content=box,
+            size_hint=(0.92, 0.5),
+            background_color=CURRENT["surface"],
+            title_color=CURRENT["text"],
+            separator_color=PRIMARY,
+        )
+        box.add_widget(
+            ButtonRow(
+                action_button("Cancelar", lambda *_: popup.dismiss()),
+                action_button(
+                    "Restaurar agora",
+                    lambda *_: (popup.dismiss(), self._restore(path)),
+                    primary=True,
+                    danger=True,
+                ),
+            )
+        )
+        popup.open()
+
+    def _restore(self, path):
+        try:
+            from datetime import datetime
+
+            safety = self._dir() / f"pre-restore-{datetime.now():%Y%m%d-%H%M%S}.zip"
+            self.app.services.import_export.export_backup_zip(safety)
+            manifest = self.app.services.import_export.restore_backup_zip(path)
+            self.msg.text = (
+                f"Backup restaurado (esquema {manifest.get('schema_version')}). Cópia do estado anterior: {safety}"
+            )
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
 
 
 def build_party_screen(app):

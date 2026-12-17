@@ -322,9 +322,23 @@ class FuncApp(KorvetliaApp):
         s._export("parties")
         check((TMP / "settings").exists(), "exporta CSV")
         s._backup()
-        check(any((TMP / "settings").glob("backup-*.zip")), "cria backup ZIP")
+        backups = sorted((TMP / "settings").glob("backup-*.zip"))
+        check(bool(backups), "cria backup ZIP")
         s._check()
         check("ok" in s.msg.text or "integrity" in s.msg.text, f"integridade: {s.msg.text}")
+        # importação de CSV pela tela
+        csv_path = TMP / "import.csv"
+        csv_path.write_text("name,kind\nCliente Importado,customer\n", encoding="utf-8")
+        s.import_entity.text = "parties"
+        s.import_path.text = str(csv_path)
+        s._preview_import()
+        check("1 válida" in s.msg.text, f"prévia da importação: {s.msg.text}")
+        s._apply_import()
+        check(any(p["name"] == "Cliente Importado" for p in self.services.crm.list_parties()), "importa CSV pela tela")
+        # restauração do backup criado ANTES da importação
+        s._restore(str(backups[-1]))
+        check("restaurado" in s.msg.text, f"restaura backup: {s.msg.text}")
+        check(not any(p["name"] == "Cliente Importado" for p in self.services.crm.list_parties()), "restauração desfaz a importação")
 
 
 if __name__ == "__main__":
