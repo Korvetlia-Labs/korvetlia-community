@@ -90,7 +90,7 @@ jobs:
           cp -R "$APP" pkgroot/
           pkgbuild --root pkgroot --identifier org.korvetlia.community --version "$VERSION" \
             "korvetlia-community-${VERSION}-macos-${{ matrix.arch }}.pkg"
-          (cd dist && zip -r "../korvetlia-community-${VERSION}-macos-${{ matrix.arch }}.zip" "Korvetlia Community.app")
+          (cd dist && zip -ry "../korvetlia-community-${VERSION}-macos-${{ matrix.arch }}.zip" "Korvetlia Community.app")
           ls -lh *.dmg *.pkg *.zip
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -133,9 +133,16 @@ jobs:
           unzip -q "$ARM_ZIP" -d work/arm
           unzip -q "$INTEL_ZIP" -d work/intel
           python3 packaging/macos/universal2_merge.py "work/arm/Korvetlia Community.app" "work/intel/Korvetlia Community.app" "work/universal/Korvetlia Community.app"
+          # O ZIP materializa symlinks do bundle como diretórios reais; a cópia de
+          # *.dist-info em Frameworks é duplicata da de Resources e invalida o codesign.
+          APP="work/universal/Korvetlia Community.app"
+          for d in "$APP/Contents/Frameworks"/*.dist-info; do
+            [ -d "$d" ] || continue
+            twin="$APP/Contents/Resources/$(basename "$d")"
+            [ -d "$twin" ] && rm -rf "$d"
+          done
           # Assina cada Mach-O de dentro para fora e depois o bundle (sem --deep:
           # o --deep tropeça em diretórios de metadados como *.dist-info).
-          APP="work/universal/Korvetlia Community.app"
           find "$APP/Contents" -type f -print0 | while IFS= read -r -d '' f; do
             if file -b "$f" | grep -q "Mach-O"; then
               codesign --force --sign - "$f"
@@ -149,7 +156,7 @@ jobs:
           mkdir -p pkgroot && cp -R "work/universal/Korvetlia Community.app" pkgroot/
           pkgbuild --root pkgroot --identifier org.korvetlia.community --version "$VERSION" \
             "korvetlia-community-${VERSION}-macos-universal2.pkg"
-          (cd work/universal && zip -r "../../korvetlia-community-${VERSION}-macos-universal2.zip" "Korvetlia Community.app")
+          (cd work/universal && zip -ry "../../korvetlia-community-${VERSION}-macos-universal2.zip" "Korvetlia Community.app")
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: macos-universal2-${{ github.ref_name }}
