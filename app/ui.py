@@ -210,10 +210,6 @@ def section(text: str) -> Label:
     return wrap_label(text, bold=True, size=sp(15), color=CURRENT["primary_text"])
 
 
-def spacer(height: int | float = 1) -> Label:
-    return Label(size_hint_y=None, height=dp(height))
-
-
 class BodyScroll(ScrollView):
     """Área de rolagem vertical única da tela (evita ScrollView aninhado).
 

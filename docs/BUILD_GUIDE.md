@@ -55,3 +55,14 @@ python scripts/ui_layout_audit.py 1280x800 640x480
 O script percorre todas as telas em cada tamanho e falha se algum texto for cortado,
 um filho estourar o pai ou um widget visível tiver dimensão inválida. Sem display, a
 suíte `pytest` cobre o restante; a auditoria visual é manual/proposital.
+
+### Teste funcional completo da interface
+
+```bash
+python scripts/ui_functional_check.py
+```
+
+Executa ações reais em todas as seções (CRM, produtos, vendas, financeiro, atividades,
+contratos, projetos, inventário, extrato, compras, oportunidades, contas, calculadoras,
+biblioteca e configurações) sobre um banco temporário, imprimindo `ok`/`FALHOU` por
+verificação. Também exige display e não altera dados do usuário.
