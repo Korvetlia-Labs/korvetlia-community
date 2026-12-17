@@ -1,0 +1,51 @@
+# Revisão de funcionalidade e segurança — 2026-12-17
+
+Escopo: `app/` (interface Kivy), `core/` (domínio, serviços, persistência), `api/` (FastAPI
+local), `spreadsheet/` e empacotamento. Método: leitura integral do código, auditoria
+independente por subagente, cenários executados em bancos `:memory:`, suíte automatizada
+(`pytest`), auditoria real de layout e teste funcional de interface em display, recálculo da
+planilha no LibreOffice e auditoria de dependências (`pip-audit --strict`).
+
+## Correções aplicadas nesta revisão
+
+| # | Severidade | Arquivo | Problema | Correção |
+|---|---|---|---|---|
+| 1 | Alta | `app/main.py` | Troca de tema reatribuía `App.root`; o Kivy não remove a árvore antiga nem adiciona a nova → UI não mudava e vazava árvore | Contêiner raiz estável; troca o filho (shell) e preserva a tela atual |
+| 2 | Média | `app/screens.py` | Baixa financeira usava sempre a 1ª conta, ignorando a escolha do usuário | Seletor de conta explícito na tela Financeiro |
+| 3 | Média | `core/services/catalog_service.py` | `update_product` aceitava preço/custo negativos e nome/SKU vazios | Mesmas validações da criação |
+| 4 | Média | `core/domain/money.py` | `"1.234"` era lido como 1,234 → contagem de inventário errada em pt-BR | Normalização pt-BR (milhar com ponto; decimal com vírgula); `"0.500"` permanece decimal |
+| 5 | Média | `api/app.py` | Conexão SQLite única compartilhada por threads do FastAPI intercalava transações | Requisições serializadas por lock por event loop |
+| 6 | Média | `catalog/sales_service` | `adjust_stock` abria transação aninhada e confirmava parte de venda/compra/inventário | `commit=False` para compor a transação do chamador |
+| 7 | Média | `dashboard_service.py` | Recebido/pago do mês ignoravam estornos (painel divergia do gráfico) | Soma líquida de `reversal_*` |
+| 8 | Média | `import_export_service.py` | Restauração descompactava antes de checar limites (zip bomb) | Checagem por `ZipInfo.file_size` + manifesto antes da leitura |
+| 9 | Média | `api/app.py` | `IntegrityError` virava HTTP 500 sem mensagem | Handler mapeia para 422 |
+| 10 | Baixa | `app/crm_screens.py` | Rótulos de partes podiam colidir após sufixo (parte oculta no seletor) | Unicidade garantida em laço |
+| 11 | Baixa | `import_export_service.py` | Reimportar OFX duplicava movimentos e inflava saldo | Deduplicação por conta/data/valor/descrição/tipo |
+| 12 | Baixa | `sales_service.py` | `unit_price_cents=None` causava `TypeError` e anulava o fallback de preço | Valor bruto tratado antes da conversão |
+| 13 | Baixa | `sales_service.py` | Desconto negativo aumentava o total | Validação `0 <= desconto <= total dos itens` |
+| 14 | Baixa | `repositories/database.py` | Migração parcial deixava o banco meio aplicado e inutilizável | Snapshot em memória + restauração em falha |
+| 15 | Baixa | `app/ui.py` | Rótulo de campo com 2+ linhas era cortado | Altura da linha considera o texto quebrado |
+
+Outras correções da mesma rodada: cancelamento de venda confirmada devolve estoque e cancela o
+recebível sem baixas; validação de `update_party`; `create_product`/`create_account`/
+`create_opportunity` validam entradas; limites de tamanho/linhas na importação; token opcional
+na API; contraste WCAG AA dos textos e botões; entry point `main()` restaurado (regressão
+coberta por teste que não importa Kivy).
+
+## Verificações executadas
+
+- 86 testes automatizados (domínio, financeiro, vendas/estoque/CRM, contratos, projetos,
+  importação/backup, API, planilha, biblioteca, revisão) — todos passando.
+- `ruff check .` limpo; `pip-audit --strict` sem vulnerabilidades nas dependências.
+- Auditoria de layout: 17 telas × 6 tamanhos (640×480 até 1280×800), 0 problemas de corte/estouro.
+- Teste funcional de interface: 15 seções com ações reais, 0 falhas.
+- ODS: 29 abas, 12 validações, 6 gráficos, recálculo no LibreOffice sem nenhuma célula de erro.
+- Wheel e sdist instalados em ambiente limpo fora do repositório: marca, bibliotecas e esquema
+  resolvidos; entrada `korvetlia-community` inicia e cria o banco.
+
+## Riscos residuais (aceitos e documentados)
+
+- Instaladores Windows/macOS não assinados por certificado comercial (SmartScreen/Gatekeeper).
+- Sem validação em dispositivos físicos (Android/iOS/ARM64) nesta etapa.
+- A senha do keystore Android e os certificados Apple pertencem ao proprietário; nunca são
+  versionados.
