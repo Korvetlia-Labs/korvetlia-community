@@ -19,10 +19,26 @@ git push origin vX.Y.Z
 # 4) o workflow Release (release.yml) testa, compila o executável Linux, gera
 #    wheel/sdist/planilhas, SHA256SUMS.txt e publica a release com as notas.
 # 5) workflows packaging-* (tag) publicam artefatos por plataforma como artifacts;
-#    para incluir num asset da release, baixe-os e anexe via:
-gh release upload vX.Y.Z <arquivos>
-# 6) atualizar o site (página de download) somente com assets existentes e verificar a URL.
+#    baixe cada artifact e anexe à release:
+mkdir -p release-vX.Y.Z && cd release-vX.Y.Z
+gh run download <run-id> -R Korvetlia-Labs/korvetlia-community -n linux-x86_64-vX.Y.Z
+# ... repita para cada artifact aprovado ...
+# 6) regenere o SHA256SUMS com NOMES SIMPLES (nunca caminhos absolutos) e valide:
+rm -f SHA256SUMS.txt
+sha256sum * > SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
+gh release upload vX.Y.Z ./* --clobber   # somente na release nova; nunca em releases antigas
+# 7) atualizar o site (página de download) somente com assets existentes e verificar a URL.
 ```
+
+## Regras de integridade
+
+- `SHA256SUMS.txt` sempre com nomes relativos (o download fica verificável com
+  `sha256sum -c SHA256SUMS.txt` no mesmo diretório).
+- Antes de anexar, valide o conteúdo: `file`/arquitetura dos binários, smoke do workflow,
+  instalação do wheel/sdist em venv limpo e recálculo do ODS no LibreOffice.
+- Releases anteriores são imutáveis: nunca `--clobber`, nunca apagar assets, nunca force push.
+- Plataformas bloqueadas por credenciais/upstream não bloqueiam as demais.
 
 ## Versionamento
 
