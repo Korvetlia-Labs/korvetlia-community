@@ -39,16 +39,23 @@ jobs:
         run: |
           $root = "$env:VCPKG\installed\arm64-windows"
           "KIVY_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Append
-          $env:KIVY_SDL2_PATH = "$root\include\SDL2;$root\lib"
+          # staging com nomes que não terminam em 'lib' (Kivy adiciona -Wl,-rpath nesse caso, inválido no MSVC)
+          $stage = "$PWD\kivy-sdl2"
+          New-Item -ItemType Directory -Force "$stage\include\SDL2", "$stage\libs" | Out-Null
+          Copy-Item "$root\include\SDL2\*" "$stage\include\SDL2" -Recurse -Force
+          Copy-Item "$root\lib\*.lib" "$stage\libs" -Force
+          $env:KIVY_SDL2_PATH = "$stage\include\SDL2;$stage\libs"
           $env:INCLUDE = "$env:INCLUDE;$root\include"
           $env:LIB = "$env:LIB;$root\lib"
           $env:PATH = "$root\bin;$env:PATH"
-          python -m pip install --upgrade pip setuptools wheel
-          python -m pip install "cython<4" docutils pygments "Kivy-Garden" requests filetype
+          python -m pip install --upgrade pip
+          python -m pip install "setuptools~=69.2.0" "wheel~=0.44.0" "packaging>=24,<26" "cython==3.0.11" docutils pygments "Kivy-Garden" requests filetype
           New-Item -ItemType Directory -Force kivy-src | Out-Null
-          python -m pip download Kivy==2.3.2 --no-binary Kivy --no-deps -d kivy-src
-          tar -xf kivy-src/Kivy-2.3.2.tar.gz -C kivy-src
-          Set-Location kivy-src/Kivy-2.3.2
+          $meta = Invoke-RestMethod -Uri "https://pypi.org/pypi/Kivy/2.3.2/json"
+          $url = ($meta.urls | Where-Object { $_.packagetype -eq "sdist" } | Select-Object -First 1).url
+          Invoke-WebRequest -Uri $url -OutFile "kivy-src\kivy-2.3.2.tar.gz"
+          tar -xf "kivy-src\kivy-2.3.2.tar.gz" -C kivy-src
+          Set-Location (Get-ChildItem kivy-src -Directory | Select-Object -First 1).FullName
           python -m pip install --no-build-isolation --no-deps .
           if ($LASTEXITCODE -ne 0) { throw "build do Kivy ARM64 falhou" }
       - name: Verificar Kivy nativo e o aplicativo
@@ -56,7 +63,7 @@ jobs:
         run: |
           $root = "$env:KIVY_ROOT"
           $env:PATH = "$root\bin;$env:PATH"
-          python -c "import kivy, platform; print('kivy', kivy.__version__, platform.machine())"
+          python -c "import kivy, platform; print('kivy', kivy.__version__, platform.machine()); assert platform.machine().upper() in ('ARM64','AARCH64')"
           $env:KORVETLIA_DB = "$PWD\check.db"
           python -m app.main --check
       - name: PyInstaller ARM64 (onedir)
@@ -70,8 +77,10 @@ jobs:
             app/main.py
           if ($LASTEXITCODE -ne 0) { throw "PyInstaller falhou" }
           Copy-Item "$root\bin\*.dll" "dist\korvetlia-community\" -Force
+          $env:KORVETLIA_DB = "$PWD\smoke.db"
           & "dist\korvetlia-community\korvetlia-community.exe" -- --check | Tee-Object -FilePath smoke.log
           if (-not (Select-String -Path smoke.log -Pattern "CHECK OK" -Quiet)) { throw "smoke do executável ARM64 falhou" }
+          python -c "import sqlite3; c=sqlite3.connect('smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
       - name: ZIP ARM64
         shell: pwsh
         run: |

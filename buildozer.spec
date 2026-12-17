@@ -9,7 +9,10 @@ source.include_exts = py,png,jpg,kv,json,sql,md,html,css
 source.exclude_dirs = .venv,tests,dist,build,docs,packaging,scripts,.github,spreadsheet
 version = 0.5.0
 requirements = python3, kivy, openpyxl, odfpy
-orientation = all
+# Todas as orientações (buildozer aceita landscape|portrait[|-reverse] separados por vírgula)
+orientation = landscape, portrait, landscape-reverse, portrait-reverse
+# fullSensor permite ainda rotação invertida em qualquer sensor
+android.manifest.orientation = fullSensor
 fullscreen = 0
 android.permissions =
 android.archs = arm64-v8a,armeabi-v7a,x86_64

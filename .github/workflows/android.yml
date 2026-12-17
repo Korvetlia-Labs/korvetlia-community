@@ -77,7 +77,7 @@ jobs:
           KEYALIAS_PASSWD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
-          python -c "import base64,sys; open('release.keystore','wb').write(base64.b64decode(sys.argv[1]))" "$KEYSTORE_B64"
+          python -c "import base64,os,pathlib; p=pathlib.Path('release.keystore'); p.write_bytes(base64.b64decode(os.environ['KEYSTORE_B64'])); os.chmod(p, 0o600)"
           export P4A_RELEASE_KEYSTORE="$PWD/release.keystore"
           export P4A_RELEASE_KEYSTORE_PASSWD="$KEYSTORE_PASSWD"
           export P4A_RELEASE_KEYALIAS="$KEYALIAS"
