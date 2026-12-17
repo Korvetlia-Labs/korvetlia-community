@@ -12,14 +12,15 @@ orientation = landscape
 fullscreen = 0
 android.permissions =
 android.archs = arm64-v8a,armeabi-v7a,x86_64
-android.api = 34
+android.api = 33
 android.minapi = 21
 android.ndk_api = 21
+android.ndk = 25b
 android.accept_sdk_license = True
 android.skip_update = False
 icon.filename = assets/brand/optimized/icon-512.png
 
 [buildozer]
-p4a.branch = v2026.05.09
+p4a.branch = v2024.01.21
 log_level = 2
 warn_on_root = 1
