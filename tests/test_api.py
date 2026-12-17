@@ -99,7 +99,10 @@ def test_api_serializes_concurrent_writes(tmp_path):
     """Requisições concorrentes na mesma conexão SQLite não intercalam transações."""
     import asyncio
 
-    import httpx
+    try:  # Starlette atual usa httpx2 quando presente
+        import httpx2 as httpx
+    except ImportError:
+        import httpx
 
     from api.app import create_app
 
