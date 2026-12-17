@@ -24,7 +24,7 @@ LibreOffice, instalação limpa de wheel/sdist em venv separado, `pip-audit --st
   cancelamento, estoque mínimo com alerta.
 - **Sem regressões**: 152 testes automatizados passam, `ruff` limpo, `pip-audit --strict` sem
   vulnerabilidades no fecho de runtime, auditoria de layout 0 problemas (18 telas × 5 tamanhos),
-  auditoria de popups 0 problemas (4 diálogos × 5 tamanhos), teste funcional 86 verificações
+  auditoria de popups 0 problemas (4 diálogos × 5 tamanhos), teste funcional 91 verificações
   com 0 falhas, planilha ODS com 29 abas / 12 validações / 6 gráficos recalculada no LibreOffice
   sem erros.
 
@@ -50,10 +50,12 @@ LibreOffice, instalação limpa de wheel/sdist em venv separado, `pip-audit --st
 | 16 | Baixa | Interface | Códigos internos em inglês exibidos ao usuário (tipos, status, etapas, tema, importação) | Rótulos pt-BR em `core/i18n.py`, aceitando rótulo ou código na entrada; testes de completude dos enums |
 | 17 | Baixa | Financeiro | `settle`/`transfer`/`reverse` não validavam formato de data; `add_months` divergia em datas inválidas | Validação ISO antes de qualquer mutação (transação preservada) |
 | 18 | Baixa | SBOM | `odfpy` e `docutils` sem licença declarada no CycloneDX | Overrides verificados no gerador; avisos de terceiros completos com todo o fecho de runtime |
+| 19 | Média | Calculadoras | App tinha 6 cálculos, planilha tinha 10 (faltavam desconto, acréscimo, comissão, juros simples/compostos); entrada com vírgula/milhar pt-BR falhava | 11 cálculos na tela e 9 kinds na API; `parse_decimal` pt-BR; testes de paridade e UI |
+| 20 | Baixa | Exportação | Dataset “Meus templates e kits” omitia o conteúdo das cópias | Coluna `content` incluída; teste garante que o conteúdo é exportado |
 
 ## 3. Evidências de testes (ambiente local, 2026-12-17)
 
-- `pytest -q`: **152 testes** passando (inclui biblioteca, markdown, i18n, auditoria v0.5.0,
+- `pytest -q`: **155 testes** passando (inclui biblioteca, markdown, i18n, auditoria v0.5.0,
   exportação/importação, backup, API, planilha com recálculo LibreOffice, migrações).
 - `ruff check .`: **All checks passed**.
 - `pip-audit --strict -r runtime-requirements.txt` (fecho de runtime do wheel em venv limpo):
@@ -62,7 +64,7 @@ LibreOffice, instalação limpa de wheel/sdist em venv separado, `pip-audit --st
   `korvetlia-community --check` retornam `CHECK OK ... schema=4 integrity=ok icon=True`,
   versão instalada 0.5.0, 21 templates + 12 kits resolvidos sem a pasta do repositório.
 - Teste funcional de interface (`scripts/ui_functional_check.py`, display X11 real):
-  **86 verificações, 0 falhas** — CRM, produtos/estoque mínimo, vendas/cancelamento, financeiro,
+  **91 verificações, 0 falhas** — CRM, produtos/estoque mínimo, vendas/cancelamento, financeiro,
   extrato/conciliação/estorno/OFX, compras/cancelamento, biblioteca com popups reais, exportação
   6 formatos, backup/restauração, importação.
 - Auditoria de layout (`scripts/ui_layout_audit.py`): **0 problemas** em 18 telas ×

@@ -58,6 +58,12 @@ contratos, projetos, atividades, oportunidades, contas, movimentos, “meus temp
 (ODS, XLSX, CSV, PDF, Markdown, JSON ou todos) e a pasta de destino. **Pré-visualizar** mostra os
 primeiros registros; **Exportar** grava os arquivos e informa os nomes gerados.
 
+## Calculadoras
+
+A tela **Calculadoras** oferece margem, markup, preço por markup/margem, desconto, acréscimo,
+comissão, juros simples, juros compostos, ponto de equilíbrio e parcela de financiamento (Price),
+aceitando valores no padrão pt-BR (`1.234,56`, `40%`). Margem é sobre o preço; markup é sobre o custo.
+
 ## Cancelamentos
 
 - **Vendas**: selecione a venda na lista e use **Cancelar venda selecionada**. Vendas confirmadas

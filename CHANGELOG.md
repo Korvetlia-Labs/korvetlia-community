@@ -23,6 +23,9 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
   cancela o pagável sem baixas) e **estornar movimento** pela interface.
 - Rótulos em português para todos os códigos internos exibidos (tipos, estágios, status, tema,
   entidade de importação); a entrada aceita o rótulo ou o código.
+- Calculadoras com paridade app/planilha/API: desconto, acréscimo, comissão, juros simples e
+  compostos somam-se às 6 existentes (11 no total), com entrada decimal pt-BR (`1.234,56`, `40%`).
+- Dataset “Meus templates e kits” na exportação universal agora inclui o conteúdo das cópias.
 
 ### Corrigido
 - **Templates e kits**: corrigida a tabela do DRE simplificado, aspas quebradas e referências a
