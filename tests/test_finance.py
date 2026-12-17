@@ -82,3 +82,46 @@ def test_overdue_detection(env):
     env.finance.create_entry("receivable", 1000, due_date="2026-01-01")
     env.finance.create_entry("receivable", 1000, due_date="2999-01-01")
     assert len(env.finance.overdue("2026-06-01")) == 1
+
+
+def test_random_operations_keep_finance_invariants(env):
+    """Sequência aleatória (seed fixa) de baixas/estornos: paid_cents e saldo consistentes."""
+    import random
+
+    rng = random.Random(42)
+    entries = []
+    for _ in range(60):
+        direction = rng.choice(["receivable", "payable"])
+        amount = rng.randint(100, 10_000)
+        eid = env.finance.create_entry(direction, amount)
+        entries.append((eid, amount))
+        remaining = env.finance.get_entry(eid)["amount_cents"] - env.finance.get_entry(eid)["paid_cents"]
+        if rng.random() < 0.8 and remaining > 0:
+            env.finance.settle(eid, env.account, rng.randint(1, remaining))
+        if rng.random() < 0.3:
+            e = env.finance.get_entry(eid)
+            if e["paid_cents"] > 0:
+                mov = [m for m in env.finance.cash_movements(env.account) if m["financial_entry_id"] == eid and not m["reversed"]]
+                if mov:
+                    env.finance.reverse_movement(mov[0]["id"])
+    for eid, _amount in entries:
+        e = env.finance.get_entry(eid)
+        movs = [m for m in env.finance.cash_movements(env.account, limit=10000) if m["financial_entry_id"] == eid]
+        signed = 0
+        for m in movs:
+            if m["kind"] == "receipt":
+                signed += m["amount_cents"]
+            elif m["kind"] == "reversal_receipt":
+                signed -= m["amount_cents"]
+            elif m["kind"] == "payment":
+                signed -= m["amount_cents"]
+            elif m["kind"] == "reversal_payment":
+                signed += m["amount_cents"]
+        expected = abs(signed)
+        assert e["paid_cents"] == expected, (eid, e["paid_cents"], expected)
+        assert 0 <= e["paid_cents"] <= e["amount_cents"]
+    # transferência não altera o total
+    total_before = env.finance.total_balance()
+    acc2 = env.finance.create_account("Conta 2")
+    env.finance.transfer(env.account, acc2, 500)
+    assert env.finance.total_balance() == total_before
