@@ -3,6 +3,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from core.repositories.database import Database
@@ -162,10 +164,18 @@ def test_wheel_data_path_fallback_order(tmp_path, monkeypatch):
 
 
 def test_console_entry_point_exists():
-    """O script `korvetlia-community` aponta para app.main:main; não pode desaparecer."""
-    from app.main import main
+    """O script `korvetlia-community` aponta para app.main:main; não pode desaparecer.
 
-    assert callable(main)
+    Verificado por AST (sem importar Kivy): a suíte de testes não deve exigir display.
+    """
+    import ast
+    import tomllib
+
+    root = Path(__file__).resolve().parents[1]
+    tree = ast.parse((root / "app" / "main.py").read_text(encoding="utf-8"))
+    assert any(isinstance(node, ast.FunctionDef) and node.name == "main" for node in tree.body)
+    data = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert data["project"]["scripts"]["korvetlia-community"] == "app.main:main"
 
 
 def test_money_parsing_is_pt_br_first():
