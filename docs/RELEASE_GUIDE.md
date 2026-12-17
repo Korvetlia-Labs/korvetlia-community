@@ -1,5 +1,7 @@
 # Guia de release — Korvetlia Community
 
+Checklist persistente da versão atual: [`RELEASE_CHECKLIST_v0.5.0.md`](RELEASE_CHECKLIST_v0.5.0.md).
+
 ## Pré-condições
 
 1. CI principal verde (`lint-test`: ruff, pytest com recálculo da planilha, pip-audit estrito).
@@ -18,8 +20,9 @@ git tag -a vX.Y.Z -m "Korvetlia Community vX.Y.Z"
 git push origin vX.Y.Z
 # 4) o workflow Release (release.yml) testa, compila o executável Linux, gera
 #    wheel/sdist/planilhas, SHA256SUMS.txt e publica a release com as notas.
-# 5) workflows packaging-* (tag) publicam artefatos por plataforma como artifacts;
-#    baixe cada artifact e anexe à release:
+# 5) workflows packaging-* (tag) e android.yml (tag) publicam artefatos por plataforma como
+#    artifacts; windows-arm64.yml é disparado manualmente na mesma ref quando aplicável;
+#    baixe cada artifact aprovado e anexe à release:
 mkdir -p release-vX.Y.Z && cd release-vX.Y.Z
 gh run download <run-id> -R Korvetlia-Labs/korvetlia-community -n linux-x86_64-vX.Y.Z
 # ... repita para cada artifact aprovado ...
