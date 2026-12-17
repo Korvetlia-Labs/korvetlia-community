@@ -337,3 +337,38 @@ class Shell(BoxLayout):
         on_show = getattr(screen, "on_show", None)
         if callable(on_show):
             on_show()
+
+
+def app_version() -> str:
+    try:
+        from importlib.metadata import version
+
+        return version("korvetlia-community")
+    except Exception:
+        return ""
+
+
+def _configure_window():
+    """Tamanho inicial confortável em desktop, sempre dentro da tela."""
+    if Window is None:
+        return
+    try:
+        screen_w, screen_h = Window.system_size
+        width = int(min(dp(1180), max(dp(640), screen_w - dp(80))))
+        height = int(min(dp(760), max(dp(480), screen_h - dp(120))))
+        Window.size = (width, height)
+    except Exception:
+        pass
+
+
+def main():
+    _configure_window()
+    app = KorvetliaApp()
+    v = app_version()
+    if v:
+        app.title = f"{APP_NAME} {v}"
+    app.run()
+
+
+if __name__ == "__main__":
+    main()

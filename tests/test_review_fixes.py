@@ -159,3 +159,10 @@ def test_wheel_data_path_fallback_order(tmp_path, monkeypatch):
     monkeypatch.setenv("KORVETLIA_DATA_DIR", str(override))
     assert data_path("schema", "migrations", "001_x.sql") == override / "schema" / "migrations" / "001_x.sql"
     assert data_path("nao", "existe") is None
+
+
+def test_console_entry_point_exists():
+    """O script `korvetlia-community` aponta para app.main:main; não pode desaparecer."""
+    from app.main import main
+
+    assert callable(main)
