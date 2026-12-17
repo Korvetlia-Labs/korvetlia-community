@@ -36,6 +36,22 @@
 - **Contas**: crie contas (banco, caixa, cartão…), veja o saldo de cada uma e o total, e faça
   transferências entre contas próprias com data e descrição.
 
+## Biblioteca de templates e kits
+
+- **Catálogo oficial** (Templates/Kits): pesquisável por nome, descrição e conteúdo, com filtro
+  por categoria. Clique em um item para **pré-visualizar**; no diálogo você pode **usar**
+  (cria uma cópia editável), **duplicar**, **favoritar** ou **exportar .md**.
+- **Meus templates**: cópias editáveis suas. Clique para **editar o nome e o conteúdo**,
+  **salvar**, **exportar**, **duplicar** ou **excluir**. As cópias entram nos backups normais.
+- Os arquivos oficiais ficam em `libraries/` e nunca são alterados pelo aplicativo.
+
+## Exportar dados
+
+Em **Exportar dados** escolha o conjunto (clientes, produtos, financeiro, vendas, compras,
+contratos, projetos, atividades, oportunidades, contas, movimentos, “meus templates”), o formato
+(ODS, XLSX, CSV, PDF, Markdown, JSON ou todos) e a pasta de destino. **Pré-visualizar** mostra os
+primeiros registros; **Exportar** grava os arquivos e informa os nomes gerados.
+
 ## Atividades e contratos
 
 - **Atividades** (tela Atividades): registre ligações, e-mails, reuniões, tarefas e follow-ups
