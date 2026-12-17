@@ -50,6 +50,19 @@ def test_ods_structure(generated):
     content = zipfile.ZipFile(generated["ods"]).read("content.xml").decode("utf-8")
     for sheet in ("Painel", "Fluxo_Caixa", "Calculadoras"):
         assert sheet in content
+    # ODS (formato principal) tem os mesmos gráficos e validações do XLSX
+    assert content.count("table:content-validation ") == 12
+    assert content.count("table:content-validation-name") > 100
+    assert content.count("chart:chart") >= 4
+
+
+def test_libraries_fully_listed_in_spreadsheet(generated):
+    from openpyxl import load_workbook
+
+    wb = load_workbook(generated["xlsx"])
+    rows = list(wb["Templates_Kits"].iter_rows(values_only=True))[1:]
+    assert len(rows) == 33  # 21 templates + 12 kits
+    assert {r[0] for r in rows} == {"Templates", "Kits"}
 
 
 @pytest.mark.skipif(shutil.which("soffice") is None, reason="LibreOffice não instalado neste ambiente")
@@ -74,3 +87,11 @@ def test_ods_recalculates_in_libreoffice(generated, tmp_path):
     wb = load_workbook(tmp_path / "korvetlia-community.xlsx", data_only=True)
     assert wb["Painel"]["B2"].value == 700  # saldo: 1000 + 500 − 800
     assert wb["Calculadoras"]["E2"].value == pytest.approx(40.0)  # margem em pontos percentuais (0-100), como no app
+    errors = [
+        (ws.title, c.coordinate, c.value)
+        for ws in wb.worksheets
+        for row in ws.iter_rows()
+        for c in row
+        if isinstance(c.value, str) and c.value.startswith("#")
+    ]
+    assert errors == []  # nenhuma célula de erro após o recálculo real

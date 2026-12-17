@@ -211,6 +211,7 @@ class FormListScreen(BaseScreen):
         for k, inp in self.inputs.items():
             if k in row:
                 inp.text = "" if row[k] is None else str(row[k])
+        self._highlight()
 
     def _delete_selected(self):
         if not self.deleter:
@@ -236,7 +237,20 @@ class FormListScreen(BaseScreen):
         if not rows:
             self.list_box.add_widget(wrap_label("Nenhum registro encontrado.", size=sp(13), color=CURRENT["muted"]))
         for row in rows:
-            self.list_box.add_widget(action_button(self.formatter(row), partial(lambda *_a, r=row: self._select(r))))
+            b = action_button(self.formatter(row), partial(lambda *_a, r=row: self._select(r)))
+            b._row_id = row.get("_id")
+            self.list_box.add_widget(b)
+        self._highlight()
+
+    def _highlight(self):
+        """Marca visualmente o registro selecionado na lista."""
+        for b in self.list_box.children:
+            rid = getattr(b, "_row_id", None)
+            if rid is None:
+                continue
+            active = rid == self.editing_id
+            b.background_color = PRIMARY if active else CURRENT["surface_alt"]
+            b.color = (1, 1, 1, 1) if active else CURRENT["text"]
 
 
 class CalculatorScreen(BaseScreen):

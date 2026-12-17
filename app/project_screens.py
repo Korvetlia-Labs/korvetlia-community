@@ -105,7 +105,7 @@ class ProjectsScreen(BaseScreen):
 
     def _add_task(self):
         if not self.selected_project:
-            self.msg.text = "Selecione/ crie um projeto primeiro."
+            self.msg.text = "Selecione ou crie um projeto primeiro."
             return
         try:
             self.app.services.projects.add_task(self.selected_project, self.task_title.text.strip(), due_date=self.task_due.text.strip())
