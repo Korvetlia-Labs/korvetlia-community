@@ -93,7 +93,7 @@ class Database:
 
     def get_setting(self, key: str, default: str = "") -> str:
         row = self.conn.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
-        return row[0] if row and not key.startswith("counter:") else (row[0] if row else default)
+        return row[0] if row else default
 
     def set_setting(self, key: str, value: str) -> None:
         with self.conn:

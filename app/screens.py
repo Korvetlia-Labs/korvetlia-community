@@ -393,7 +393,7 @@ class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
         self.msg = message_label()
-        self.theme_spinner = selector(text=app.theme_name, values=["light", "dark", "auto"], size_hint_y=None, height=dp(42))
+        self.theme_spinner = selector(text=app.theme_name, values=["light", "dark"], size_hint_y=None, height=dp(42))
         theme_row = FieldRow("Tema:", self.theme_spinner)
         self.add(theme_row)
         self.add(action_button("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
