@@ -8,9 +8,7 @@
 name: iOS
 
 on:
-  workflow_dispatch:
-  push:
-    tags: ["v*.*.*"]
+  workflow_dispatch:  # sem tag: sem credenciais Apple não há artefato distribuível
 
 permissions:
   contents: read
