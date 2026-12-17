@@ -3,6 +3,35 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.3.0] - 2026-12-17
+
+### Adicionado
+- Interface responsiva: barra lateral rolável e agrupada, menu popup em janelas estreitas,
+  barra superior com alternância de tema, tamanho inicial de janela e mínimo utilizável.
+- Componentes de UI adaptativos (texto quebrado com altura automática, botões que viram
+  coluna, seletores com elipse, mensagens com cor semântica, contraste WCAG AA).
+- A instalação via `pip` agora inclui marca, bibliotecas e esquema (resolvidos por `core/paths.py`).
+- macOS Intel (`macos-15-intel`) e Universal2 com verificação de todas as fatias Mach-O.
+- iOS: caminho assinado por segredos (certificado/perfil) e caminho não-assinado explicitamente
+  não distribuível.
+- Planilha: aba `Templates_Kits` lista os 21 templates e 12 kits reais.
+- API local: bloqueio de clientes remotos por padrão e token opcional; limites de importação.
+
+### Alterado
+- Pasta de dados por sistema: XDG no Linux, `%APPDATA%` no Windows, Application Support no macOS.
+- Parcelas com vencimentos mensais e recorrências reutilizando a mesma regra de datas.
+
+### Corrigido
+- Cancelamento de venda confirmada devolve o estoque e cancela o recebível sem baixas.
+- Validação ao editar cadastros; estoque editado na tela de produtos vira ajuste auditado.
+- Entry point `main()` restaurado e coberto por teste de regressão.
+- Contraste de texto e preenchimento de botões primários.
+
+### Limitado / bloqueado (não declarado como suportado)
+- Windows ARM64: Kivy upstream não publica dependências nativas ARM64 para Windows.
+- Android: cadeia p4a/NDK/CPython em investigação (ver `docs/ANDROID_BUILD.md`).
+- iOS assinado: depende dos certificados/perfil Apple do proprietário.
+
 ## [0.1.0] - 2026-12-15
 
 Primeira release pública.
@@ -37,7 +66,6 @@ Primeira release pública.
 - Android/iOS: Android em validação no CI; iOS exige certificados Apple (IPA não assinado possível).
 - Sem dispositivos físicos validados; sem MSI/Flatpak/Snap nesta versão.
 
-## [Não publicado]
 
 ### Adicionado
 - Fundação completa do Korvetlia Community (MIT): arquitetura em camadas (Kivy + serviços de domínio + SQLite).
