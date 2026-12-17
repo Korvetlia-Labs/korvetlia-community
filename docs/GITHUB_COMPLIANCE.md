@@ -62,7 +62,7 @@ os limites de conformidade. Revisado sempre que automações forem adicionadas o
 - Conta foi suspensa temporariamente (2026-12-15) e reestabelecida (2026-12-16); causa não documentada.
 - iOS não pode ser distribuído sem certificados/perfis do proprietário.
 - Windows/macOS ARM64 usam runners preview (podem mudar de disponibilidade).
-- Runner Intel macOS (`macos-13`) pode ser descontinuado.
+- Runner Intel macOS (`macos-15-intel`) está disponível até ~2027 (última imagem x86_64 do GitHub Actions).
 
 ## Revisão
 
