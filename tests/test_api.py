@@ -60,3 +60,36 @@ def test_openapi_document_is_served(client):
     paths = r.json()["paths"]
     for expected in ("/health", "/parties", "/finance/entries", "/activities", "/contracts", "/calculators"):
         assert expected in paths
+
+
+def test_projects_tasks_inventory_library_and_late_charges(client):
+    r = client.post("/projects", json={"name": "Projeto API", "budget_cents": 1000})
+    assert r.status_code == 201 and r.json()["name"] == "Projeto API"
+    pid = r.json()["id"]
+    assert client.post(f"/projects/{pid}/tasks", json={"title": "Tarefa API"}).status_code == 201
+    assert client.post("/projects/inexistente/tasks", json={"title": "x"}).status_code == 422
+
+    # inventário usa um produto criado pelo serviço (a API não expõe POST /products)
+    catalog = client.app.state.services["catalog"]
+    prod_id = catalog.create_product("API-1", "Produto API", stock_milli=1000)
+    r = client.post("/stock/inventory", json={"counts_milli": {prod_id: 5000}})
+    assert r.status_code == 200 and r.json()[0]["counted_milli"] == 5000
+    assert client.get("/products").json()[0]["stock_milli"] == 5000
+
+    # biblioteca
+    assert len(client.get("/library/kits").json()) == 12
+    assert client.get("/library/xyz").status_code == 404
+
+    # encargos por atraso
+    e = client.post(
+        "/finance/entries",
+        json={"direction": "receivable", "amount_cents": 10000, "due_date": "2026-01-01", "description": "Atrasada"},
+    ).json()
+    r = client.post(f"/finance/entries/{e['id']}/late-charges", json={"today": "2026-02-01", "monthly_rate_pct": 1, "fine_pct": 2})
+    assert r.status_code == 201 and r.json()["charge_entry_id"]
+    # idempotente por dia: segunda chamada não cria outro encargo
+    r2 = client.post(f"/finance/entries/{e['id']}/late-charges", json={"today": "2026-02-01", "monthly_rate_pct": 1, "fine_pct": 2})
+    assert r2.status_code == 201 and r2.json()["charge_entry_id"] is None
+
+    assert client.get("/finance/accounts").json()
+    assert client.get("/finance/projection").status_code == 200
