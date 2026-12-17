@@ -78,6 +78,11 @@ def main() -> int:
                 self.stop()
                 return
             (width, height), screen = self.combos.pop(0)
+            # testa também tamanhos de telefone abaixo do mínimo de desktop
+            if width < 640:
+                Window.minimum_width = 0
+            if height < 480:
+                Window.minimum_height = 0
             Window.size = (width, height)
             self.root.shell.show(screen)
             Clock.schedule_once(lambda dt: self._check(width, height, screen), 0.35)
