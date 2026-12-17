@@ -23,6 +23,8 @@ jobs:
       - name: Provisionar SDK e build-tools 34
         run: |
           set +e
+          pip install 'pip==22.3.1' >/tmp/pip.log 2>&1 || true
+          python -m pip --version
           yes | buildozer android debug >/tmp/first.log 2>&1
           echo "=== first run exit: $? ==="
           SDK="/github/home/.buildozer/android/platform/android-sdk"
