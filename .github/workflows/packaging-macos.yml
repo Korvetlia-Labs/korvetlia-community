@@ -73,11 +73,11 @@ jobs:
           # Runner macOS é headless (sem OpenGL): --smoke valida bundle, módulos,
           # SQLite e recursos sem abrir janela; a interface é validada em máquina real.
           env KIVY_NO_ARGS=1 KORVETLIA_DB=/tmp/smoke.db \
-            "dist/Korvetlia Community.app/Contents/MacOS/Korvetlia Community" -- --smoke > /tmp/smoke.log 2>&1 || {
+            "dist/Korvetlia Community.app/Contents/MacOS/Korvetlia Community" -- --check > /tmp/smoke.log 2>&1 || {
               echo "--- smoke.log (falha) ---"; cat /tmp/smoke.log; exit 1; }
           cat /tmp/smoke.log
-          grep -q "SMOKE OK" /tmp/smoke.log
-          python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); assert c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0] == '3'" || {
+          grep -q "CHECK OK" /tmp/smoke.log
+          python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'" || {
             echo "--- smoke.log (banco sem meta) ---"; cat /tmp/smoke.log; exit 1; }
           echo "SMOKE OK (macos ${{ matrix.arch }})"
       - name: DMG, PKG e ZIP

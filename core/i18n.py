@@ -16,6 +16,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav.statement": "Extrato", "nav.calculators": "Calculadoras",
         "nav.templates": "Templates", "nav.kits": "Kits", "nav.settings": "Configurações",
         "nav.opportunities": "Oportunidades", "nav.purchases": "Compras", "nav.accounts": "Contas",
+        "nav.export": "Exportar dados",
         "app.tagline": "Offline-first · MIT", "settings.locale": "Idioma:",
     },
 }

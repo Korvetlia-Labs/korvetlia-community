@@ -34,7 +34,9 @@ def test_schema_contract_matches_migration(env):
     )
     assert {"parties", "products", "financial_entries", "cash_movements", "sales"} <= tables
     enums = json.loads((ROOT / "schema" / "enums.json").read_text(encoding="utf-8"))
-    assert env.db.schema_version() == 3
+    from core.repositories.database import SCHEMA_VERSION
+
+    assert env.db.schema_version() == SCHEMA_VERSION
     assert "receivable" in enums["financial_direction"]
 
 

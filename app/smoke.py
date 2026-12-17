@@ -11,7 +11,7 @@ from __future__ import annotations
 
 def run_smoke() -> int:
     from core.paths import data_path, default_db_path
-    from core.repositories.database import Database
+    from core.repositories.database import SCHEMA_VERSION, Database
 
     db = Database(default_db_path())
     app_name = db.get_setting("app", "korvetlia-community")
@@ -19,5 +19,5 @@ def run_smoke() -> int:
     integrity = db.integrity_check()
     db.close()
     icon = data_path("assets", "brand", "optimized", "icon-512.png")
-    print(f"SMOKE OK app={app_name} schema={version} integrity={integrity} icon={bool(icon)}")
-    return 0 if version == 3 and integrity == "ok" else 1
+    print(f"CHECK OK app={app_name} schema={version} integrity={integrity} icon={bool(icon)}")
+    return 0 if version == SCHEMA_VERSION and integrity == "ok" else 1

@@ -12,7 +12,7 @@ from pathlib import Path
 from core.paths import data_path
 
 MIGRATIONS_DIR = data_path("schema", "migrations")
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 
 def new_id() -> str:

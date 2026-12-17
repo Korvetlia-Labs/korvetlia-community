@@ -24,7 +24,7 @@ api = ["fastapi>=0.111", "uvicorn>=0.30"]
 korvetlia-community = "app.main:main"
 
 [tool.setuptools]
-packages = ["app", "core", "core.domain", "core.services", "core.calculations", "core.repositories", "spreadsheet", "api", "integrations"]
+packages = ["app", "core", "core.domain", "core.services", "core.calculations", "core.exports", "core.repositories", "spreadsheet", "api", "integrations"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

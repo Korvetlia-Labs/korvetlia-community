@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Korvetlia Community canonical schema",
-  "version": 3,
+  "version": 4,
   "money": {
     "representation": "integer_cents",
     "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"
@@ -266,6 +266,19 @@
         "due_date",
         "done"
       ]
+    },
+    "user_templates": {
+      "pk": "id (uuid)",
+      "fields": [
+        "source_kind",
+        "source_id",
+        "name",
+        "category",
+        "content",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "cópia editável de um template/kit oficial; catálogo oficial permanece em libraries/ (somente leitura)"
     }
   },
   "rules": [

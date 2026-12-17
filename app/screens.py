@@ -12,11 +12,13 @@ modo tela cheia. Nada de altura fixa que corte texto.
 from __future__ import annotations
 
 from functools import partial
+from pathlib import Path
 
 from kivy.graphics import Color, Line, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.popup import Popup
+from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from app.theme import CURRENT, PRIMARY
@@ -300,60 +302,186 @@ class CalculatorScreen(BaseScreen):
 
 
 class LibraryScreen(BaseScreen):
+    """Catálogo oficial (somente leitura) + cópias editáveis do usuário.
+
+    Fluxo completo: pesquisar/filtrar -> pré-visualizar -> usar (cria cópia
+    editável), duplicar, favoritar, exportar Markdown; as cópias podem ser
+    editadas, duplicadas, exportadas e excluídas.
+    """
+
     def __init__(self, app, kind, title, **kw):
         super().__init__(app, title, **kw)
         self.kind = kind
-        self.search_inp = text_input("Pesquisar na biblioteca…")
+        self.search_inp = text_input("Pesquisar por nome, descrição ou conteúdo…")
+        self.search_inp.bind(on_text_validate=lambda *_: self.refresh())
         self.add(self.search_inp)
-        cats = ["Todas"] + app.services.library.categories(kind)
-        self.cat = selector(text="Todas", values=cats, size_hint_y=None, height=dp(40))
+        self.cat = selector(text="Todas", values=["Todas"] + app.services.library.categories(kind))
         self.add(self.cat)
-        self.add(action_button("Pesquisar", lambda *_: self.refresh(), primary=True))
+        self.add(
+            ButtonRow(
+                action_button("Pesquisar", lambda *_: self.refresh(), primary=True),
+                action_button("Limpar filtros", lambda *_: self._clear()),
+            )
+        )
         self.msg = message_label()
         self.add(self.msg)
-        self.box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
-        self.box.bind(minimum_height=self.box.setter("height"))
-        self.add(self.box)
+        self.add(section("Catálogo oficial"))
+        self.official_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
+        self.official_box.bind(minimum_height=self.official_box.setter("height"))
+        self.add(self.official_box)
+        self.add(section("Meus templates (editáveis)"))
+        self.user_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
+        self.user_box.bind(minimum_height=self.user_box.setter("height"))
+        self.add(self.user_box)
         self.refresh()
 
     def on_show(self):
         self.refresh()
 
+    def _clear(self):
+        self.search_inp.text = ""
+        self.cat.text = "Todas"
+        self.refresh()
+
     def refresh(self):
-        self.box.clear_widgets()
+        search = self.search_inp.text.strip()
         cat = None if self.cat.text == "Todas" else self.cat.text
-        items = self.app.services.library.list_items(self.kind, category=cat, search=self.search_inp.text.strip())
+        self._fill_official(search, cat)
+        self._fill_user(search)
+
+    def _fill_official(self, search, cat):
+        self.official_box.clear_widgets()
+        items = self.app.services.library.list_items(self.kind, category=cat, search=search)
         if not items:
-            self.box.add_widget(wrap_label("Nenhum item encontrado para os filtros.", size=sp(13), color=CURRENT["muted"]))
+            self.official_box.add_widget(wrap_label("Nenhum item oficial para os filtros.", size=sp(12), color=CURRENT["muted"]))
             return
         for it in items:
             star = "★ " if it.get("favorite") else ""
-            row = BoxLayout(orientation="horizontal", spacing=dp(6), size_hint_y=None)
-            main_btn = action_button(f"{star}{it['name']}  [{it.get('category', '')}]", partial(lambda *_a, i=it: self._open(i)))
-            fav_btn = action_button("★", partial(lambda *_a, i=it: self._fav(i)), compact=True, size_hint_x=None, width=dp(44))
-            exp_btn = action_button("⤓", partial(lambda *_a, i=it: self._export(i)), compact=True, size_hint_x=None, width=dp(44))
-            row.add_widget(main_btn)
-            row.add_widget(fav_btn)
-            row.add_widget(exp_btn)
+            self.official_box.add_widget(
+                action_button(
+                    f"{star}{it['name']}  [{it.get('category', '')}]",
+                    partial(lambda *_a, i=it: self._open_official(i)),
+                )
+            )
+            if it.get("description"):
+                self.official_box.add_widget(wrap_label(it["description"], size=sp(12), color=CURRENT["muted"]))
 
-            def _sync_row(*_a, r=row, b=(main_btn, fav_btn, exp_btn)):
-                r.height = max(x.height for x in b)
+    def _fill_user(self, search):
+        self.user_box.clear_widgets()
+        items = self.app.services.library.list_user_templates(search=search, source_kind=self.kind)
+        if not items:
+            self.user_box.add_widget(
+                wrap_label(
+                    "Nenhuma cópia sua ainda. Abra um item oficial e use “Usar” para criar uma versão editável.",
+                    size=sp(12),
+                    color=CURRENT["muted"],
+                )
+            )
+            return
+        for it in items:
+            self.user_box.add_widget(
+                action_button(
+                    f"{it['name']}  ·  atualizado {it['updated_at'][:16]}",
+                    partial(lambda *_a, i=it: self._edit_user(i)),
+                )
+            )
 
-            for b in (main_btn, fav_btn, exp_btn):
-                b.bind(height=_sync_row)
-            _sync_row()
-            self.box.add_widget(row)
+    def _popup(self, title, content_widget, actions):
+        box = BoxLayout(orientation="vertical", spacing=dp(6))
+        box.add_widget(content_widget)
+        popup = Popup(
+            title=title,
+            content=box,
+            size_hint=(0.94, 0.92),
+            background_color=CURRENT["surface"],
+            title_color=CURRENT["text"],
+            separator_color=PRIMARY,
+        )
+        box.add_widget(ButtonRow(*actions(popup)))
+        popup.open()
+        return popup
 
-    def _export(self, it):
+    def _open_official(self, it):
         try:
-            from pathlib import Path
-
-            dest = Path(self.app.default_export_dir)
-            dest.mkdir(parents=True, exist_ok=True)
-            out = self.app.services.library.export_item(self.kind, it["id"], dest)
-            self.msg.text = f"Exportado: {out}"
+            content = self.app.services.library.get_content(self.kind, it["id"])
         except Exception as exc:
-            self.msg.text = f"Erro ao exportar: {exc}"
+            content = f"Erro: {exc}"
+        scroll = BodyScroll()
+        scroll.body.add_widget(wrap_label(content, size=sp(13)))
+
+        def actions(popup):
+            return [
+                action_button("Usar (criar cópia editável)", lambda *_: (self._use(it), popup.dismiss()), primary=True),
+                action_button("Duplicar", lambda *_: (self._duplicate_official(it), popup.dismiss())),
+                action_button("Favoritar/desfavoritar", lambda *_: (self._fav(it), popup.dismiss())),
+                action_button("Exportar .md", lambda *_: (self._export_official(it), popup.dismiss())),
+                action_button("Fechar", lambda *_: popup.dismiss()),
+            ]
+
+        self._popup(it["name"], scroll, actions)
+
+    def _edit_user(self, it):
+        box = BoxLayout(orientation="vertical", spacing=dp(6))
+        name_inp = text_input("Nome")
+        name_inp.text = it["name"]
+        content_inp = TextInput(text=it["content"], multiline=True)
+        content_inp.background_color = CURRENT["surface"]
+        content_inp.foreground_color = CURRENT["text"]
+        content_inp.cursor_color = PRIMARY
+        box.add_widget(name_inp)
+        box.add_widget(content_inp)
+
+        def actions(popup):
+            def save():
+                try:
+                    self.app.services.library.update_user_template(it["id"], name=name_inp.text, content=content_inp.text)
+                    self.msg.text = "Template salvo."
+                    self.refresh()
+                except Exception as exc:
+                    self.msg.text = f"Erro: {exc}"
+
+            return [
+                action_button("Salvar", lambda *_: (save(), popup.dismiss()), primary=True),
+                action_button("Exportar .md", lambda *_: (self._export_user(it["id"]), popup.dismiss())),
+                action_button("Duplicar", lambda *_: (self._duplicate_user(it["id"]), popup.dismiss())),
+                action_button("Excluir", lambda *_: (self._delete_user(it["id"]), popup.dismiss()), danger=True),
+                action_button("Fechar", lambda *_: popup.dismiss()),
+            ]
+
+        self._popup(it["name"], box, actions)
+
+    # -- ações ------------------------------------------------------------
+    def _use(self, it):
+        try:
+            uid = self.app.services.library.use_item(self.kind, it["id"])
+            self.msg.text = f"Cópia editável criada em “Meus templates” ({uid[:8]})."
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _duplicate_official(self, it):
+        try:
+            self.app.services.library.use_item(self.kind, it["id"], name=f"{it['name']} (duplicado)")
+            self.msg.text = "Duplicado em “Meus templates”."
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _duplicate_user(self, uid):
+        try:
+            self.app.services.library.duplicate_user_template(uid)
+            self.msg.text = "Cópia duplicada."
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _delete_user(self, uid):
+        try:
+            self.app.services.library.delete_user_template(uid)
+            self.msg.text = "Template excluído."
+            self.refresh()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
 
     def _fav(self, it):
         try:
@@ -363,30 +491,21 @@ class LibraryScreen(BaseScreen):
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
-    def _open(self, it):
+    def _export_official(self, it):
         try:
-            content = self.app.services.library.get_content(self.kind, it["id"])
+            dest = Path(self.app.default_export_dir)
+            dest.mkdir(parents=True, exist_ok=True)
+            out = self.app.services.library.export_item(self.kind, it["id"], dest)
+            self.msg.text = f"Exportado: {out}"
         except Exception as exc:
-            content = f"Erro: {exc}"
-        box = BoxLayout(orientation="vertical", spacing=dp(6))
-        scroll = BodyScroll()
-        scroll.body.add_widget(wrap_label(content, size=sp(13)))
-        box.add_widget(scroll)
-        popup = Popup(
-            title=it["name"],
-            content=box,
-            size_hint=(0.94, 0.92),
-            background_color=CURRENT["surface"],
-            title_color=CURRENT["text"],
-            separator_color=PRIMARY,
-        )
-        actions = [
-            action_button("Favoritar / desfavoritar", lambda *_: (self._fav(it), popup.dismiss())),
-            action_button("Exportar .md", lambda *_: (self._export(it), popup.dismiss())),
-            action_button("Fechar", lambda *_: popup.dismiss(), primary=True),
-        ]
-        box.add_widget(ButtonRow(*actions))
-        popup.open()
+            self.msg.text = f"Erro ao exportar: {exc}"
+
+    def _export_user(self, uid):
+        try:
+            out = self.app.services.library.export_user_template(uid, self.app.default_export_dir)
+            self.msg.text = f"Exportado: {out}"
+        except Exception as exc:
+            self.msg.text = f"Erro ao exportar: {exc}"
 
 
 class SettingsScreen(BaseScreen):

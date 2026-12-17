@@ -100,7 +100,9 @@ def test_migration_v1_to_current_preserves_data(tmp_path):
     conn.close()
 
     db = Database(db_path)
-    assert db.schema_version() == 3
+    from core.repositories.database import SCHEMA_VERSION
+
+    assert db.schema_version() == SCHEMA_VERSION
     assert CrmService(db).get_party("p1")["name"] == "Antigo"
     tables = {r[0] for r in db.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"activities", "contracts", "payment_methods", "projects", "project_tasks"} <= tables

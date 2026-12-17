@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import sys
 
-# Modo smoke: roda antes de importar o Kivy (sem janela/OpenGL).
-if "--smoke" in sys.argv:
+# Modo de autoverificação: roda antes de importar o Kivy (sem janela/OpenGL).
+if "--smoke" in sys.argv or "--check" in sys.argv:
     from app.smoke import run_smoke
 
     raise SystemExit(run_smoke())
@@ -38,6 +38,7 @@ except Exception:  # configuração já carregada/janela criada: sem efeito cola
     pass
 
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
+from app.export_screen import ExportScreen  # noqa: E402
 from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
 from app.finance_screens import StatementScreen  # noqa: E402
 from app.project_screens import InventoryScreen, ProjectsScreen  # noqa: E402
@@ -76,7 +77,7 @@ NAV_GROUPS = (
     ("Operação", ("products", "sales", "purchases", "inventory")),
     ("Financeiro", ("finance", "accounts", "statement", "calculators")),
     ("Biblioteca", ("templates", "kits")),
-    ("Sistema", ("settings",)),
+    ("Sistema", ("export", "settings")),
 )
 NAV_IDS = tuple(screen_id for _group, ids in NAV_GROUPS for screen_id in ids)
 
@@ -177,11 +178,16 @@ class KorvetliaApp(App):
     def on_start(self):
         self._init_services()
         if Window is not None:  # desktop: limites de tamanho e relayout ao restaurar
+            # Chama o storage diretamente: definir as propriedades uma a uma
+            # dispara o aviso "Both Window.minimum_width and ... must be bigger than 0".
             try:
-                Window.minimum_height = dp(480)
-                Window.minimum_width = dp(640)
+                Window._win.set_minimum_size(int(dp(640)), int(dp(480)))
             except Exception:
-                pass
+                try:
+                    Window.minimum_height = dp(480)
+                    Window.minimum_width = dp(640)
+                except Exception:
+                    pass
             Window.bind(on_restore=self.on_restore)
 
     def on_restore(self, *_a):
@@ -211,6 +217,7 @@ class KorvetliaApp(App):
             "calculators": lambda: CalculatorScreen(self),
             "templates": lambda: LibraryScreen(self, "templates", "Biblioteca de Templates"),
             "kits": lambda: LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
+            "export": lambda: ExportScreen(self),
             "settings": lambda: SettingsScreen(self),
         }
         return factories[screen_id]()

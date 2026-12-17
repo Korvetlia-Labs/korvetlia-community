@@ -25,6 +25,7 @@ from kivy.clock import Clock  # noqa: E402
 from kivy.core.window import Window  # noqa: E402
 from kivy.uix.button import Button  # noqa: E402
 from kivy.uix.popup import Popup  # noqa: E402
+from kivy.uix.textinput import TextInput  # noqa: E402
 
 Window.size = (1024, 700)
 
@@ -88,6 +89,7 @@ class FuncApp(KorvetliaApp):
             self.step_calculators()
             self.step_library()
             self.step_settings()
+            self.step_export()
         except Exception as exc:
             import traceback
 
@@ -315,19 +317,53 @@ class FuncApp(KorvetliaApp):
             s.refresh()
             items = self.services.library.list_items(kind)
             check(len(items) > 0, f"{kind}: {len(items)} itens listados")
-            check(len(s.box.children) == len(items), f"{kind}: todos aparecem na tela")
+            check(len([w for w in s.official_box.children if isinstance(w, Button)]) == len(items), f"{kind}: todos aparecem na tela")
             item = items[0]
             before = len(self.services.library.favorite_ids(kind))
             s._fav(item)
             check(len(self.services.library.favorite_ids(kind)) == before + 1, f"{kind}: favorita")
             s._fav(item)
-            s._export(item)
-            check(any(path.iterdir()), f"{kind}: exporta .md")
-            s._open(item)
+            s._export_official(item)
+            check(any(path.iterdir()), f"{kind}: exporta .md oficial")
+            s._open_official(item)
             popups = [w for w in Window.children if isinstance(w, Popup)]
-            check(bool(popups), f"{kind}: abre detalhe")
+            check(bool(popups), f"{kind}: abre detalhe oficial")
             for pop in popups:
                 pop.dismiss()
+            # ciclo do usuário: usar -> editar pela UI -> duplicar -> excluir
+            s._use(item)
+            users = self.services.library.list_user_templates(source_kind=kind)
+            check(len(users) == 1, f"{kind}: cria cópia editável")
+            s._edit_user(users[0])
+            popup = next(
+                w for w in Window.children if isinstance(w, Popup) and any(isinstance(x, TextInput) for x in walk(w))
+            )
+            inputs = [w for w in walk(popup) if isinstance(w, TextInput)]
+            next(w for w in inputs if not w.multiline).text = "Editado na UI"
+            next(w for w in inputs if w.multiline).text = "# Editado na UI\n"
+            press(popup, "Salvar")
+            edited = self.services.library.list_user_templates(source_kind=kind)[0]
+            check(edited["name"] == "Editado na UI" and "Editado" in edited["content"], f"{kind}: edita pela UI")
+            s._duplicate_user(edited["id"])
+            check(len(self.services.library.list_user_templates(source_kind=kind)) == 2, f"{kind}: duplica")
+            s._export_user(edited["id"])
+            check(any(path.glob("editado-na-ui.md")), f"{kind}: exporta cópia")
+            for u in self.services.library.list_user_templates(source_kind=kind):
+                s._delete_user(u["id"])
+            check(not self.services.library.list_user_templates(source_kind=kind), f"{kind}: exclui")
+
+    def step_export(self):
+        print("\n[Exportar dados]")
+        s = self.go("export")
+        s.dataset_spin.text = next(v for v in s.dataset_spin.values if "(parties)" in v)
+        s.format_spin.text = "todos"
+        s.dest_inp.text = str(TMP / "export-todos")
+        s._preview()
+        popup = next(w for w in Window.children if isinstance(w, Popup))
+        popup.dismiss()
+        s._export()
+        files = sorted(f.suffix for f in (TMP / "export-todos").iterdir())
+        check(files == [".csv", ".json", ".md", ".ods", ".pdf", ".xlsx"], f"exporta 6 formatos: {files}")
 
     def step_settings(self):
         print("\n[Configurações]")

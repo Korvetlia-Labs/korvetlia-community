@@ -76,7 +76,7 @@ jobs:
           if grep -qE "Traceback \(most recent call last\)|Unable to get a Window" /tmp/smoke.log; then
             echo "--- smoke.log (falha) ---"; cat /tmp/smoke.log; exit 1
           fi
-          python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert v == '3', v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
+          python3 -c "import sqlite3; c=sqlite3.connect('/tmp/smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (linux ${{ matrix.arch }})"
       - name: Executavel onefile (ARM64)
         # x86_64 já vem do workflow Release (korvetlia-community-linux-x86_64);

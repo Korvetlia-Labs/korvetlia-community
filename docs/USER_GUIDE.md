@@ -1,5 +1,17 @@
 # Guia do usuário — Korvetlia Community
 
+## Avisos no terminal (não são falhas)
+
+- `xclip`/`xsel` ausentes: só afetam o cut buffer do X11 (seleção do meio do mouse).
+  A área de transferência normal funciona via SDL2; instale `xclip` apenas se quiser esse recurso.
+- `/dev/input/event*` sem permissão: o Kivy não consegue ler dispositivos de entrada brutos;
+  mouse/teclado continuam funcionando pela janela. Em Linux com udev, adicione o usuário ao
+  grupo adequado apenas se precisar de multitoque.
+- `Window.minimum_width`/`minimum_height`: já configurados pelo aplicativo (limite de 640×480);
+  o aviso não deve mais aparecer.
+- Nenhum desses avisos críticos do Kivy impede o funcionamento; erros reais aparecem como
+  `Traceback` e são tratados nas telas.
+
 ## Primeiros passos
 
 1. Abra o aplicativo (ou a planilha ODS no LibreOffice Calc).

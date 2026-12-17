@@ -56,6 +56,7 @@ python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install .
 python -m app.main               # ou: korvetlia-community
+python -m app.main --check       # autoverificação sem janela (bundle, SQLite, recursos)
 ```
 
 O banco SQLite é criado automaticamente em `~/.local/share/korvetlia-community/` (Linux),

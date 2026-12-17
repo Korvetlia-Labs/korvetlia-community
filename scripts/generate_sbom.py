@@ -72,9 +72,7 @@ def _closure() -> list[metadata.Distribution]:
         dist = installed[key]
         out.append(dist)
         pending.extend(_requirement_name(r) for r in (dist.requires or []))
-    if PROJECT in {_norm(d.metadata["Name"]) for d in out}:
-        out.sort(key=lambda d: (d.metadata["Name"] or "").lower() != PROJECT)
-    return sorted(out, key=lambda d: (_norm(d.metadata["Name"] or "") != PROJECT, (d.metadata["Name"] or "").lower()))
+    return sorted(out, key=lambda d: (d.metadata["Name"] or "").lower())
 
 
 def _component(dist: metadata.Distribution) -> dict:
@@ -92,10 +90,18 @@ def _component(dist: metadata.Distribution) -> dict:
     return component
 
 
+def _project_component() -> dict:
+    try:
+        comp = _component(metadata.distribution(PROJECT))
+        comp["type"] = "application"
+        return comp
+    except metadata.PackageNotFoundError:
+        return {"type": "application", "name": PROJECT}
+
+
 def build_sbom(all_distributions: bool = False) -> dict:
     dists = sorted(metadata.distributions(), key=lambda d: (d.metadata["Name"] or "").lower()) if all_distributions else _closure()
     components = [_component(d) for d in dists if d.metadata["Name"]]
-    root = next((c for c in components if _norm(c["name"]) == PROJECT), None)
     return {
         "bomFormat": "CycloneDX",
         "specVersion": "1.5",
@@ -103,7 +109,7 @@ def build_sbom(all_distributions: bool = False) -> dict:
         "version": 1,
         "metadata": {
             "tools": [{"vendor": "Korvetlia", "name": "generate_sbom.py"}],
-            "component": root or {"type": "application", "name": PROJECT},
+            "component": _project_component(),
         },
         "components": components,
     }

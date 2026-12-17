@@ -13,7 +13,7 @@ Formatos por arquitetura (nome: `korvetlia-community-<versão>-linux-<arch>.<ext
   da arquitetura correspondente (`--appimage-extract-and-run` dispensa FUSE no CI).
 
 Smoke por arquitetura: executa o binário headless (SDL offscreen, `KIVY_WINDOW=mock` só no
-build), exige loop principal sem traceback e valida o SQLite criado (schema v3, integridade).
+build), exige loop principal sem traceback e valida o SQLite criado (esquema atual, integridade).
 
 Limitações: sem Flatpak/Snap na v0.2.0 (matriz registra); DEB/RPM não são assinados
 (integridade via SHA256SUMS da release); AppImage depende do `appimagetool` da arquitetura.

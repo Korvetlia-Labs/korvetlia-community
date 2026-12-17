@@ -53,11 +53,11 @@ jobs:
           rm -f smoke.db*
           # Runner Windows não garante desktop interativo p/ OpenGL: valida o bundle,
           # os módulos, o SQLite e os recursos. A interface é validada em máquina real.
-          timeout 60 env KORVETLIA_DB=./smoke.db dist/appdir/korvetlia-community/korvetlia-community.exe -- --smoke > smoke.log 2>&1 || {
+          timeout 60 env KORVETLIA_DB=./smoke.db dist/appdir/korvetlia-community/korvetlia-community.exe -- --check > smoke.log 2>&1 || {
             echo "--- smoke.log (falha) ---"; cat smoke.log; exit 1; }
           cat smoke.log
-          grep -q "SMOKE OK" smoke.log
-          python -c "import sqlite3; c=sqlite3.connect('smoke.db'); assert c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0] == '3'; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
+          grep -q "CHECK OK" smoke.log
+          python -c "import sqlite3; c=sqlite3.connect('smoke.db'); v=c.execute(\"SELECT value FROM meta WHERE key='schema_version'\").fetchone()[0]; assert int(v) >= 3, v; assert c.execute('PRAGMA integrity_check').fetchone()[0] == 'ok'"
           echo "SMOKE OK (windows ${{ matrix.arch }})"
       - name: ZIP portátil
         shell: bash

@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 
 from core.paths import data_path
-from core.repositories.database import Database
+from core.repositories.database import Database, new_id
 
 
 class LibraryService:
@@ -96,3 +96,84 @@ class LibraryService:
                 return False
             self.conn.execute("INSERT INTO library_favorites(kind,item_id) VALUES(?,?)", (kind, item_id))
             return True
+
+    # -- cópias editáveis do usuário ("Meus templates") ------------------------
+    def _create_user_template(self, source_kind, source_id, name, category, content) -> str:
+        tid = new_id()
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO user_templates(id,source_kind,source_id,name,category,content) VALUES(?,?,?,?,?,?)",
+                (tid, source_kind, source_id, name.strip(), category, content),
+            )
+            self.db.audit("user_template", tid, "create", {"source_kind": source_kind, "source_id": source_id})
+        return tid
+
+    def use_item(self, kind: str, item_id: str, name: str = "") -> str:
+        """Cria uma cópia editável de um template/kit oficial do catálogo."""
+        item = self.get_item(kind, item_id)
+        if not item:
+            raise ValueError("item não encontrado na biblioteca")
+        content = self.get_content(kind, item_id)
+        return self._create_user_template(
+            kind, item_id, name or f"{item['name']} (cópia)", item.get("category", ""), content
+        )
+
+    def duplicate_user_template(self, uid: str, name: str = "") -> str:
+        src = self.get_user_template(uid)
+        if not src:
+            raise ValueError("template do usuário não encontrado")
+        return self._create_user_template(
+            src["source_kind"], src["source_id"], name or f"{src['name']} (duplicado)", src["category"], src["content"]
+        )
+
+    def list_user_templates(self, search: str = "", category: str | None = None, source_kind: str | None = None) -> list[dict]:
+        sql = "SELECT * FROM user_templates WHERE 1=1"
+        args: list = []
+        if source_kind:
+            sql += " AND source_kind=?"
+            args.append(source_kind)
+        if category:
+            sql += " AND category=?"
+            args.append(category)
+        if search:
+            sql += " AND (name LIKE ? OR content LIKE ?)"
+            args += [f"%{search}%"] * 2
+        sql += " ORDER BY updated_at DESC, name"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def get_user_template(self, uid: str) -> dict | None:
+        r = self.conn.execute("SELECT * FROM user_templates WHERE id=?", (uid,)).fetchone()
+        return dict(r) if r else None
+
+    def update_user_template(self, uid: str, name: str | None = None, content: str | None = None, category: str | None = None) -> None:
+        if not self.get_user_template(uid):
+            raise ValueError("template do usuário não encontrado")
+        fields = {k: v for k, v in {"name": name, "content": content, "category": category}.items() if v is not None}
+        if not fields:
+            return
+        if "name" in fields and not str(fields["name"]).strip():
+            raise ValueError("nome do template é obrigatório")
+        sets = ", ".join(f"{k}=?" for k in fields)
+        with self.conn:
+            self.conn.execute(
+                f"UPDATE user_templates SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?", (*fields.values(), uid)
+            )
+            self.db.audit("user_template", uid, "update", list(fields))
+
+    def delete_user_template(self, uid: str) -> None:
+        with self.conn:
+            cur = self.conn.execute("DELETE FROM user_templates WHERE id=?", (uid,))
+            if cur.rowcount == 0:
+                raise ValueError("template do usuário não encontrado")
+            self.db.audit("user_template", uid, "delete", {})
+
+    def export_user_template(self, uid: str, dest_dir: str | Path) -> Path:
+        item = self.get_user_template(uid)
+        if not item:
+            raise ValueError("template do usuário não encontrado")
+        dest_dir = Path(dest_dir)
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in item["name"].lower()).strip("-") or uid
+        out = dest_dir / f"{slug}.md"
+        out.write_text(item["content"], encoding="utf-8")
+        return out
