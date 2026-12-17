@@ -34,7 +34,7 @@ coberta por teste que não importa Kivy).
 
 ## Verificações executadas
 
-- 86 testes automatizados (domínio, financeiro, vendas/estoque/CRM, contratos, projetos,
+- 90 testes automatizados (domínio, financeiro, vendas/estoque/CRM, contratos, projetos,
   importação/backup, API, planilha, biblioteca, revisão) — todos passando.
 - `ruff check .` limpo; `pip-audit --strict` sem vulnerabilidades nas dependências.
 - Auditoria de layout: 17 telas × 6 tamanhos (640×480 até 1280×800), 0 problemas de corte/estouro.
