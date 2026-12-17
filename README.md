@@ -113,7 +113,9 @@ Contribuições são bem-vindas sob a MIT, sem cessão de direitos ou burocracia
 
 ## Licença
 
-MIT — veja [`LICENSE`](LICENSE). Dependências de terceiros em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
+MIT — veja [`LICENSE`](LICENSE). Regime atual, separação do Korvetlia Suite e decisões
+comerciais ainda não definidas em [`docs/LICENSING.md`](docs/LICENSING.md). Dependências de
+terceiros em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
