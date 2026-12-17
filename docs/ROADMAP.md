@@ -19,20 +19,23 @@
 - [x] Inventário guiado (contagem física com ajustes auditáveis)
 - [x] Encargos de atraso postáveis (idempotentes por dia) além do cálculo informativo
 - [x] Importação direta de ODS/XLSX (abas da nossa planilha), OFX (extrato) e XML de registros
-- [x] Tela de Extrato com conciliação; navegação localizada (pt-BR/en-US/es-419) com preferência persistida
+- [x] Tela de Extrato com conciliação; navegação em pt-BR (fase inicial exclusiva)
 
 ## Em seguida
 
-- [x] Captura de tela real do painel (README/site) via SDL offscreen + Mesa; demais telas podem ser recapturadas em sessão gráfica interativa
-- [ ] Aplicar os arquivos oficiais de marca em `assets/brand/original/` e gerar otimizados/ícones
-- [ ] Builds de distribuição validados em CI: Linux (AppImage/DEB), Windows (instalador), macOS (DMG)
-  - Evidência local (2026-12-15): executável PyInstaller **onefile Linux x86_64** construído e
-    submetido a smoke test headless (app abre, loop principal roda, banco criado com integridade ok).
-    AppImage/DEB e builds Windows/macOS seguem pendentes de validação em CI por plataforma.
+- [x] Captura de tela real do painel atualizada (site) a partir da interface redesenhada
+- [x] Arquivos oficiais de marca aplicados (`assets/brand/original/` + otimizados/ícones)
+- [x] Interface responsiva: shell adaptativo, telas roláveis, auditoria de layout automatizada
+- [x] Builds de distribuição validados em CI:
+  - Linux x86_64 e ARM64: AppImage, DEB, RPM, TAR.GZ (janela real no Xvfb)
+  - Windows x64: ZIP portátil + instalador EXE (smoke do bundle)
+  - macOS Apple Silicon e Intel: DMG, PKG, ZIP (smoke do bundle); Universal2 pendente de publicação
+- [ ] Android: cadeia de compilação em validação (APK de debug); APK/AAB assinados dependem do keystore do proprietário
+- [ ] iOS: depende de certificados/perfil Apple do proprietário (workflow pronto)
 
 ## Extensões futuras (sem promessa de prazo)
 
 - [ ] Mobile Android (Armazenamento local via Kivy/Buildozer) e iOS/IPA com cadeia oficial completa
 - [ ] Connector Hub: integrações apenas com APIs oficiais, testes e documentação (nenhuma anunciada antes disso)
-- [ ] Locales `en-US`/`es-419` completos na interface inteira (navegação já localizada; textos de telas seguem majoritariamente pt-BR)
+- [ ] Outros locales somente se a comunidade solicitar e aprovar (produto inicialmente pt-BR)
 - [ ] Relatórios em PDF (exportações CSV/JSON/ODS/XLSX e importação OFX/XML já implementadas e testadas)
