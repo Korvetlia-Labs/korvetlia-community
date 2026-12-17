@@ -29,6 +29,8 @@ sha256sum * > SHA256SUMS.txt
 sha256sum -c SHA256SUMS.txt
 gh release upload vX.Y.Z ./* --clobber   # somente na release nova; nunca em releases antigas
 # 7) atualizar o site (página de download) somente com assets existentes e verificar a URL.
+# 8) verificação independente no CI (baixa tudo e confere os checksums):
+gh workflow run verify-release.yml -R Korvetlia-Labs/korvetlia-community -f tag=vX.Y.Z
 ```
 
 ## Regras de integridade
