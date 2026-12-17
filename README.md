@@ -30,10 +30,10 @@
 | **Financeiro** | Contas a pagar/receber, baixas parciais, parcelamentos, transferências entre contas (nunca receita/despesa), estornos que preservam o histórico, cancelamento com regra, fluxo de caixa por competência × caixa, projeção por vencimento e inadimplência |
 | **Calculadoras** | Margem **≠** markup, preço por margem/markup, descontos e acréscimos, comissões, juros simples/compostos, financiamento (Price), ponto de equilíbrio, lucro e projeção de caixa — sempre com `Decimal` |
 | **Painel e relatórios** | Saldos, aberto a receber/pagar, vencidos, recebido/pago no mês, fluxo mensal, vendas por cliente, despesas por categoria, melhores produtos — tudo de dados reais |
-| **Biblioteca de templates** | Modelos originais utilizáveis (fluxo de caixa, DRE, inventário, propostas, conciliação…) com pesquisa, filtros e favoritos |
+| **Biblioteca de templates** | Modelos originais utilizáveis (fluxo de caixa, DRE, inventário, propostas, conciliação…) com pesquisa, filtros, favoritos e **cópias editáveis** (“Meus templates”: usar, duplicar, editar, excluir, exportar) |
 | **Biblioteca de kits** | Kits operacionais originais por segmento (MEI, loja, oficina, agência, alimentação, locações, representante…) com rotina, checklist e referências cruzadas |
 | **Planilha independente** | ODS (principal, LibreOffice Calc) + XLSX, sem macros: Painel, Cadastros, CRM, Vendas, Compras, Estoque, Financeiro, Contas, Fluxo de Caixa e Calculadoras com fórmulas auditáveis |
-| **Dados** | SQLite local com migrações, backup/restauração validados (ZIP + SHA-256), importação CSV/JSON com pré-visualização e duplicidades, exportação com proteção anti-injeção de fórmulas |
+| **Dados** | SQLite local com migrações, backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
 
 ![Painel geral do Korvetlia Community](docs/screenshots/dashboard.png)
 

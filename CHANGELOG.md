@@ -3,6 +3,32 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.4.0] - 2026-12-17
+
+### Adicionado
+- Sistema de templates completo: catálogo oficial + **cópias editáveis** (“Meus templates”),
+  com usar, duplicar, editar, excluir, favoritar, buscar por conteúdo e exportar Markdown
+  (esquema v4, tabela `user_templates`, incluída nos backups).
+- Exportação universal `core/exports`: um `Dataset` e escritores **ODS, XLSX, CSV, PDF,
+  Markdown e JSON**, com tela “Exportar dados” (conjunto × formato × destino e prévia).
+- Gerador de PDF próprio (A4, tabela paginada, acentuação WinAnsi) sem dependência extra.
+- Importação aceita exportações planas (ODS/XLSX de uma aba e envelope JSON) para ida e volta.
+- `python -m app.main --check`: autoverificação headless (esquema, integridade, recursos).
+- SBOM CycloneDX agora lista apenas o fecho de runtime do projeto.
+- Documento de licenciamento (regime MIT atual, separação do Korvetlia Suite, decisões comerciais
+  ainda não definidas) e segunda pesquisa de referências open source com licenças MIT verificadas.
+
+### Corrigido
+- **AppImage**: a libtinfo empacotada pelo PyInstaller quebrava o GLX (`No matching FB config found`).
+  `readline` é excluído do empacotamento; AppImage reconstruído e validado com janela real.
+- Aviso de `Window.minimum_width/minimum_height` eliminado (limite aplicado direto no storage).
+- Banco e backups criados com permissão `0600`.
+- Migração v3→v4 testada preservando dados; falha de migração continua revertida por snapshot.
+
+### Notas
+- `xclip`/`xsel` e acesso a `/dev/input` são opcionais e agora documentados (a área de
+  transferência normal usa SDL2).
+
 ## [0.3.0] - 2026-12-17
 
 ### Adicionado
