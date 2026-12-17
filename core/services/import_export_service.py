@@ -32,6 +32,7 @@ ENTITIES = {
 MAX_IMPORT_BYTES = 50 * 1024 * 1024  # 50 MB de arquivo
 MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024  # 200 MB após descompactar (zip bomb)
 MAX_IMPORT_ROWS = 100_000
+MAX_BACKUP_BYTES = 1024 * 1024 * 1024  # 1 GB de banco restaurado
 
 ALIASES = {
     "nome": "name",
@@ -111,6 +112,8 @@ class ImportExportService:
             data = z.read("korvetlia-backup.sqlite3")
         if hashlib.sha256(data).hexdigest() != manifest.get("sha256"):
             raise ValueError("SHA-256 do backup não confere com o manifesto")
+        if len(data) > MAX_BACKUP_BYTES or int(manifest.get("bytes") or 0) != len(data):
+            raise ValueError("backup excede o limite de tamanho ou o manifesto não confere com os bytes")
         tmp = Path(str(source) + ".restore.sqlite3")
         tmp.write_bytes(data)
         try:
@@ -409,7 +412,9 @@ class ImportExportService:
         import re
         from decimal import ROUND_HALF_UP, Decimal
 
-        text = Path(path).read_text(encoding="utf-8", errors="ignore")
+        path = Path(path)
+        self._guard_file(path)
+        text = path.read_text(encoding="utf-8", errors="ignore")
         rows = []
         for block in re.findall(r"<STMTTRN>(.*?)</STMTTRN>", text, re.S | re.I):
 

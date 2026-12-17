@@ -8,10 +8,27 @@ Mesmas abas/fórmulas nos dois formatos; valores monetários em reais na planilh
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
+LIB_ROOT = ROOT.parent / "libraries"
 SCHEMA_VERSION = 1
+
+
+def library_rows() -> list[list]:
+    """Todos os templates e kits reais (cai para exemplos se a pasta não existir)."""
+    rows: list[list] = []
+    for kind, label in (("templates", "Templates"), ("kits", "Kits")):
+        catalog = LIB_ROOT / kind / "catalog.json"
+        if not catalog.exists():
+            continue
+        for item in sorted(json.loads(catalog.read_text(encoding="utf-8")), key=lambda x: x["name"]):
+            rows.append([label, item["id"], item["name"], item.get("category", ""), f"Biblioteca → {label}"])
+    return rows or [
+        ["Templates", "tpl-fluxo-caixa", "Fluxo de caixa semanal", "Financeiro", "Biblioteca → Templates"],
+        ["Kits", "kit-mei", "Kit MEI — abertura e rotina", "MEI", "Biblioteca → Kits"],
+    ]
 
 # (nome da aba, cabeçalhos, linhas de exemplo, larguras)
 SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
@@ -300,17 +317,8 @@ SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
     (
         "Templates_Kits",
         ["Biblioteca", "ID", "Nome", "Categoria", "Onde obter no aplicativo"],
-        [
-            [
-                "Templates",
-                "tpl-fluxo-caixa",
-                "Fluxo de caixa semanal",
-                "Financeiro",
-                "Biblioteca → Templates",
-            ],
-            ["Kits", "kit-mei", "Kit MEI — abertura e rotina", "MEI", "Biblioteca → Kits"],
-        ],
-        [14, 22, 38, 18, 38],
+        library_rows(),
+        [14, 22, 44, 22, 30],
     ),
     (
         "Dicionario",
