@@ -1,17 +1,29 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Smoke do APK Android no emulador (executado pelo job `emulator` do android.yml).
-# Requer: emulador conectado (adb), APK baixado em apk/*.apk.
+# Prefere o APK de produção assinado; cai para o de debug quando não houver.
+# Requer: emulador conectado (adb) e APK em apk/*.apk.
 set -euo pipefail
 
-APK=$(ls apk/*.apk | head -1)
+APK=$(ls apk/*release*.apk 2>/dev/null | head -1 || true)
+if [ -z "${APK:-}" ]; then
+  APK=$(ls apk/*debug*.apk | head -1)
+fi
 echo "instalando $APK"
 adb install -r "$APK"
 adb shell monkey -p org.korvetlia.community -c android.intent.category.LAUNCHER 1
 sleep 30
 echo "pid: $(adb shell pidof org.korvetlia.community || true)"
 adb shell run-as org.korvetlia.community ls -la files 2>/dev/null || true
-adb exec-out screencap -p > android-tela.png || true
+
+# Testa retrato (0) e paisagem (1) com rotação controlada.
+adb shell settings put system accelerometer_rotation 0 || true
+for rot in 0 1; do
+  adb shell settings put system user_rotation "$rot" || true
+  sleep 5
+  adb exec-out screencap -p > "android-tela-rot${rot}.png" || true
+done
+
 adb logcat -d > logcat.txt || true
 
 if grep -q "FATAL EXCEPTION" logcat.txt; then

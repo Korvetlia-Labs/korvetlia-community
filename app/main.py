@@ -105,6 +105,16 @@ def default_db_path() -> Path:
     return system_db_path()
 
 
+def is_desktop() -> bool:
+    """True em Linux/Windows/macOS; False em Android/iOS (onde a janela é a tela)."""
+    try:
+        from kivy.utils import platform
+
+        return platform in ("linux", "win", "macosx")
+    except Exception:
+        return True
+
+
 def app_icon_path() -> Path | None:
     return data_path("assets", "brand", "optimized", "icon-512.png")
 
@@ -177,7 +187,14 @@ class KorvetliaApp(App):
 
     def on_start(self):
         self._init_services()
-        if Window is not None:  # desktop: limites de tamanho e relayout ao restaurar
+        if Window is None:
+            return
+        # Teclado virtual (Android/iOS): mantém o campo focado visível.
+        try:
+            Window.softinput_mode = "below_target"
+        except Exception:
+            pass
+        if is_desktop():  # limites de tamanho e relayout ao restaurar só no desktop
             # Chama o storage diretamente: definir as propriedades uma a uma
             # dispara o aviso "Both Window.minimum_width and ... must be bigger than 0".
             try:
@@ -383,7 +400,7 @@ def app_version() -> str:
 
 def _configure_window():
     """Tamanho inicial confortável em desktop, sempre dentro da tela."""
-    if Window is None:
+    if Window is None or not is_desktop():
         return
     try:
         screen_w, screen_h = Window.system_size
