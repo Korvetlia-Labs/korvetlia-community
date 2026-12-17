@@ -517,6 +517,31 @@ INSTRUCOES_EXTRA = [
 NUMBER_BRL = '"R$" #,##0.00'
 NUMBER_PCT = '0.00"%"'
 
+# (aba, coluna 1-based, opções) — mesmas listas no XLSX (intervalo) e no ODS (por célula)
+LIST_VALIDATIONS = [
+    ("Fluxo_Caixa", 3, "Entrada,Saída"),
+    ("Produtos_Servicos", 3, "Produto,Serviço"),
+    ("Contas_Receber", 8, "Pendente,Parcial,Recebido,Cancelado"),
+    ("Contas_Pagar", 8, "Pendente,Pago,Cancelado"),
+    ("Estoque", 4, "Entrada,Saída,Ajuste"),
+    ("Atividades", 6, "Pendente,Concluída"),
+    ("Atividades", 2, "Ligação,E-mail,Reunião,Tarefa,Nota,Follow-up"),
+    ("Contratos", 7, "Ativo,Encerrado,Cancelado"),
+    ("Projetos", 4, "Ativo,Pausado,Concluído,Cancelado"),
+    ("Tarefas", 5, "Pendente,Concluída"),
+    ("Extrato", 4, "Entrada,Saída"),
+    ("Extrato", 6, "Sim,Não"),
+]
+
+
+def col_letter(index: int) -> str:
+    """1 -> A, 27 -> AA (índice 1-based)."""
+    out = ""
+    while index:
+        index, rem = divmod(index - 1, 26)
+        out = chr(ord("A") + rem) + out
+    return out
+
 
 def _to_xlsx(path: Path) -> Path:
     from openpyxl import Workbook
@@ -573,18 +598,9 @@ def _to_xlsx(path: Path) -> Path:
         wb[sheet].add_data_validation(dv)
         dv.add(rng)
 
-    add_list("Fluxo_Caixa", "C2:C1000", "Entrada,Saída")
-    add_list("Produtos_Servicos", "C2:C1000", "Produto,Serviço")
-    add_list("Contas_Receber", "H2:H1000", "Pendente,Parcial,Recebido,Cancelado")
-    add_list("Contas_Pagar", "H2:H1000", "Pendente,Pago,Cancelado")
-    add_list("Estoque", "D2:D1000", "Entrada,Saída,Ajuste")
-    add_list("Atividades", "F2:F1000", "Pendente,Concluída")
-    add_list("Atividades", "B2:B1000", "Ligação,E-mail,Reunião,Tarefa,Nota,Follow-up")
-    add_list("Contratos", "G2:G1000", "Ativo,Encerrado,Cancelado")
-    add_list("Projetos", "D2:D1000", "Ativo,Pausado,Concluído,Cancelado")
-    add_list("Tarefas", "E2:E1000", "Pendente,Concluída")
-    add_list("Extrato", "D2:D1000", "Entrada,Saída")
-    add_list("Extrato", "F2:F1000", "Sim,Não")
+    for sheet, col, options in LIST_VALIDATIONS:
+        letter = col_letter(col)
+        add_list(sheet, f"{letter}2:{letter}1000", options)
     # pré-preenche a fórmula de saldo do Fluxo_Caixa até a linha 1000 (Painel referencia E1000)
     ws_fc = wb["Fluxo_Caixa"]
     for r in range(5, 1001):
@@ -715,7 +731,16 @@ def _to_ods(path: Path) -> Path:
         TableProperties,
         TextProperties,
     )
-    from odf.table import Table, TableCell, TableColumn, TableHeaderRows, TableRow
+    from odf.table import (
+        TABLENS,
+        ContentValidation,
+        ContentValidations,
+        Table,
+        TableCell,
+        TableColumn,
+        TableHeaderRows,
+        TableRow,
+    )
     from odf.text import P
 
     doc = OpenDocumentSpreadsheetCompat()
@@ -776,13 +801,15 @@ def _to_ods(path: Path) -> Path:
     doc._doc.masterstyles.addElement(MasterPage(name="kc-master", pagelayoutname="kc-page"))
     _style("ta-kc", "table", TableProperties(), masterpagename="kc-master")
 
-    def _cell(value, kind="plain", formula=False, bold=False):
+    def _cell(value, kind="plain", formula=False, bold=False, validation=None):
         suffix = {"brl": "-brl", "pct": "-pct"}.get(kind, "")
         style = ("kc-calc" if formula else "kc-input") + suffix
         if formula:
             c = TableCell(valuetype="float", stylename=style)
             c.setAttribute("formula", f"of:={_ods_formula(value)}")
             c.addElement(P(text=""))
+            if validation:
+                c.attributes[(TABLENS, "content-validation-name")] = validation
             return c
         if isinstance(value, (int, float)):
             c = TableCell(valuetype="float", value=str(value), stylename=style)
@@ -793,10 +820,14 @@ def _to_ods(path: Path) -> Path:
             else:
                 shown = str(int(value)) if float(value).is_integer() else _fmt_br(value)
             c.addElement(P(stylename="kc-bold", text=shown) if bold else P(text=shown))
+            if validation:
+                c.attributes[(TABLENS, "content-validation-name")] = validation
             return c
         c = TableCell(valuetype="string", stylename="kc-input")
         txt = "" if value is None else str(value)
         c.addElement(P(stylename="kc-bold", text=txt) if bold else P(text=txt))
+        if validation:
+            c.attributes[(TABLENS, "content-validation-name")] = validation
         return c
 
     def _header_row(headers):
@@ -807,28 +838,56 @@ def _to_ods(path: Path) -> Path:
             row.addElement(c)
         return row
 
-    def _data_row(values, kinds, bold_first=False):
+    def _data_row(values, kinds, bold_first=False, validations=None):
         row = TableRow()
         for j, v in enumerate(values):
             kind = kinds[j] if j < len(kinds) else "plain"
             is_formula = isinstance(v, str) and v.startswith("=")
-            row.addElement(_cell(v[1:] if is_formula else v, kind=kind, formula=is_formula, bold=bold_first and j == 0))
+            dv = (validations or {}).get(j + 1)
+            row.addElement(
+                _cell(v[1:] if is_formula else v, kind=kind, formula=is_formula, bold=bold_first and j == 0, validation=dv)
+            )
         return row
+
+    # validações de lista por célula (ODS 1.3: content-validation-name no próprio cell)
+    dv_names: dict[tuple[str, int], str] = {}
+    cvs = ContentValidations()
+    for sheet, col, options in LIST_VALIDATIONS:
+        name_dv = f"kc-dv-{sheet}-{col_letter(col)}"
+        dv_names[(sheet, col)] = name_dv
+        opts = ";".join(f'"{o}"' for o in options.split(","))
+        cv = ContentValidation(name=name_dv, condition=f"of:cell-content-is-in-list({opts})", displaylist="unsorted")
+        cv.attributes[(TABLENS, "allow-empty-cell")] = "true"
+        cv.attributes[(TABLENS, "base-cell-address")] = f"{sheet}.{col_letter(col)}2"
+        cvs.addElement(cv)
+    doc.spreadsheet.addElement(cvs)
 
     for name, headers, rows, widths in SHEETS:
         table = Table(name=name, stylename="ta-kc", printranges=_print_area(name, headers, rows))
+        sheet_validations = {col: dv for (sheet, col), dv in dv_names.items() if sheet == name}
         for w in widths:
             table.addElement(TableColumn(stylename=_col_style(round(w * 0.22, 2))))
         header_rows = TableHeaderRows()
         header_rows.addElement(_header_row(headers))
         table.addElement(header_rows)
         for row in rows:
-            table.addElement(_data_row(row, _row_kinds(headers, row), bold_first=name in READ_SHEETS))
+            table.addElement(
+                _data_row(row, _row_kinds(headers, row), bold_first=name in READ_SHEETS, validations=sheet_validations)
+            )
         if name == "Fluxo_Caixa":
             kinds = [_col_kind(h) for h in headers]
             for r in range(5, 1001):
                 f = f'=E{r - 1}+IF(C{r}="Entrada",IF(D{r}="",0,D{r}),-IF(D{r}="",0,D{r}))'
-                table.addElement(_data_row(["", "", "", "", f], kinds))
+                table.addElement(_data_row(["", "", "", "", f], kinds, validations=sheet_validations))
+        elif sheet_validations:
+            # linha vazia repetida: mantém a validação disponível ao usuário nas próximas 100 linhas
+            rows_extra = TableRow(numberrowsrepeated=100)
+            for col in range(1, max(sheet_validations) + 1):
+                cell = TableCell()
+                if col in sheet_validations:
+                    cell.attributes[(TABLENS, "content-validation-name")] = sheet_validations[col]
+                rows_extra.addElement(cell)
+            table.addElement(rows_extra)
         if name == "Calculadoras":
             for title, text in INSTRUCOES_EXTRA:
                 table.addElement(_data_row([title], ["plain"]))
