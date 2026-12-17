@@ -20,6 +20,21 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Provisionar SDK e build-tools 34
+        run: |
+          set +e
+          yes | buildozer android debug >/tmp/first.log 2>&1
+          echo "=== first run exit: $? ==="
+          SDK="/github/home/.buildozer/android/platform/android-sdk"
+          echo "SDK=$SDK"
+          ls "$SDK" 2>&1
+          find "$SDK" -name "sdkmanager" 2>/dev/null
+          if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then SM="$SDK/cmdline-tools/latest/bin/sdkmanager"; elif [ -x "$SDK/tools/bin/sdkmanager" ]; then SM="$SDK/tools/bin/sdkmanager"; else SM=$(find "$SDK" -name sdkmanager -type f | head -1); fi
+          echo "SM=$SM"
+          echo "y" | "$SM" --sdk_root="$SDK" "platforms;android-34" "build-tools;34.0.0" 2>&1 | tail -20
+          echo "exit: ${PIPESTATUS[0]}"
+          ls "$SDK/build-tools" 2>&1
+          sed -i 's/android.skip_update = False/android.skip_update = True/' buildozer.spec
       - name: Build APK
         run: |
           set -e
