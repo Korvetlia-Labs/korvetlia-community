@@ -281,9 +281,9 @@ class CalculatorScreen(BaseScreen):
         super().__init__(app, "Calculadoras profissionais", **kw)
         self.kind = selector(text=self.KINDS[0], values=list(self.KINDS), size_hint_y=None, height=dp(42))
         self.add(self.kind)
-        self.a = text_input("Valor A (preço ou custo)")
+        self.a = text_input("Valor A (preço, custo, valor, base ou principal)")
         self.b = text_input("Valor B (custo, % ou custo variável)")
-        self.c = text_input("Valor C (custos fixos / nº parcelas)")
+        self.c = text_input("Valor C (custos fixos, períodos ou nº parcelas)")
         for lab, w in [("A:", self.a), ("B:", self.b), ("C:", self.c)]:
             self.add(FieldRow(lab, w, label_share=0.15))
         self.out = wrap_label("Informe os valores e toque em Calcular. Margem ≠ markup.", size=sp(16))

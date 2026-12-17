@@ -83,7 +83,7 @@ def user_templates(services) -> Dataset:
     return _from_rows(
         "Meus templates e kits",
         services.library.list_user_templates(),
-        columns=["id", "name", "category", "source_kind", "source_id", "updated_at"],
+        columns=["id", "name", "category", "source_kind", "source_id", "content", "updated_at"],
     )
 
 

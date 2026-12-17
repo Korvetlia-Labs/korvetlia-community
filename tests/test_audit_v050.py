@@ -440,3 +440,13 @@ def test_api_new_calculator_kinds(tmp_path):
         r = client.post("/calculators", json=payload)
         assert r.status_code == 200, (payload, r.text)
         assert r.json()["result"] == expected, payload
+
+
+def test_user_templates_dataset_exports_content(env):
+    from core.exports import build_dataset
+
+    env.library.use_item("templates", "tpl-fluxo-caixa")
+    ds = build_dataset("user_templates", env)
+    assert "content" in ds.columns
+    row = dict(zip(ds.columns, ds.rows[0]))
+    assert "Fluxo de caixa" in row["content"]
