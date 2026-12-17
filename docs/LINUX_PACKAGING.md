@@ -12,8 +12,11 @@ Formatos por arquitetura (nome: `korvetlia-community-<versão>-linux-<arch>.<ext
 - **AppImage**: AppDir (`usr/korvetlia-community`, `AppRun`, desktop, ícone) + `appimagetool`
   da arquitetura correspondente (`--appimage-extract-and-run` dispensa FUSE no CI).
 
-Smoke por arquitetura: executa o binário headless (SDL offscreen, `KIVY_WINDOW=mock` só no
-build), exige loop principal sem traceback e valida o SQLite criado (esquema atual, integridade).
+Smoke por arquitetura: executa o binário com janela real no Xvfb, exige loop principal sem
+traceback e valida o SQLite criado (esquema atual, integridade); guarda de empacotamento falha
+se `libtinfo.so*`/`libreadline.so*` forem parar no bundle (regressão do AppImage). A correção
+`--exclude-module readline` permanece em todos os workflows (Linux/Windows/macOS/release).
 
-Limitações: sem Flatpak/Snap na v0.2.0 (matriz registra); DEB/RPM não são assinados
+Limitações: sem Flatpak/Snap nesta versão (matriz registra); DEB/RPM não são assinados
 (integridade via SHA256SUMS da release); AppImage depende do `appimagetool` da arquitetura.
+Instalação, atualização, desinstalação e requisitos: `docs/INSTALL.md`.

@@ -12,7 +12,10 @@ Formatos (nome: `korvetlia-community-<versão>-macos-<arch|universal2>.<ext>`):
 - **Universal2**: `packaging/macos/universal2_merge.py` combina cada Mach-O dos dois bundles
   com `lipo -create`; o resultado é reassinado ad-hoc e verificado com `file`/smoke.
 
-Limitações: **sem notarização** (requer Developer ID + credenciais do proprietário) — o Gatekeeper
-pode bloquear/advertir; remova a quarentena com `xattr -dr com.apple.quarantine <app>` se necessário.
-Se o runner Intel (`macos-15-intel`) estiver indisponível, Intel e Universal2 ficam registrados como
-bloqueados na matriz (não são simulados).
+Limitações: **sem Developer ID/notarização** por decisão do projeto (não é requisito de
+distribuição). O app é assinado ad-hoc: na primeira abertura o Gatekeeper pode advertir; abra por
+clique direito → Abrir ou Ajustes do Sistema → Privacidade e Segurança → Abrir mesmo assim, ou
+remova apenas a quarentena do app com `xattr -dr com.apple.quarantine "/Applications/Korvetlia
+Community.app"`. **Nunca** desative o Gatekeeper globalmente. Se o runner Intel
+(`macos-15-intel`) estiver indisponível, Intel e Universal2 ficam registrados como bloqueados na
+matriz (não são simulados). Instalação/atualização/desinstalação: `docs/INSTALL.md`.

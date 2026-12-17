@@ -103,7 +103,7 @@ e [`SECURITY.md`](SECURITY.md).
 
 ## Documentação
 
-- [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
+- [Instalação por sistema](docs/INSTALL.md) · [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
 - [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
 - [Segurança e privacidade](docs/SECURITY_PRIVACY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 

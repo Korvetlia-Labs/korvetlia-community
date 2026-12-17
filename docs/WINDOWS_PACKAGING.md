@@ -1,7 +1,7 @@
 # Empacotamento Windows
 
-Workflow: `.github/workflows/packaging-windows.yml` (x64 em `windows-latest`, ARM64 em
-`windows-11-arm`), manual ou por tag.
+Workflows: `.github/workflows/packaging-windows.yml` (x64 em `windows-latest`) e
+`.github/workflows/windows-arm64.yml` (ARM64 nativo em `windows-11-arm`), manuais ou por tag.
 
 Formatos (nome: `korvetlia-community-<versão>-windows-<arch>[...].zip/.exe`):
 
@@ -10,24 +10,27 @@ Formatos (nome: `korvetlia-community-<versão>-windows-<arch>[...].zip/.exe`):
   parametrizada (`x64compatible` / `arm64`) — produzem instaladores **da arquitetura do runner**,
   nunca um instalador x64 anunciado como ARM64 nativo.
 
-Smoke: execução headless do binário no próprio runner validando SQLite v3.
+Smoke: execução headless do binário no próprio runner (`--check`: módulos, SQLite atual,
+integridade, recursos) e verificação do banco criado.
 
-Limitações: sem assinatura Authenticode (SmartScreen pode avisar); MSI/WiX e MSIX **não**
-produzidos na v0.2.0 (matriz registra); desinstalação padrão do Inno (Adicionar/remover programas).
+Limitações: **sem assinatura Authenticode** por decisão do projeto (SmartScreen pode avisar;
+instruções em `docs/INSTALL.md` — nunca é necessário desativar proteções do Windows); MSI/WiX e
+MSIX não produzidos (ZIP/EXE são os formatos oficiais); desinstalação padrão do Inno.
 
-## Windows ARM64 — bloqueio (reavaliado 2026-12-17)
+## Windows ARM64 — build nativo sem `kivy_deps`
 
-Nenhum dos pacotes `kivy_deps.*` possui wheel para Windows/ARM64 no PyPI (verificado em
-2026-12-17 para `gstreamer_dev`, `sdl2`, `angle`, `glew` — todas as versões: nenhuma
-filename contém `arm64`/`aarch64` + `win`). Consequentemente `pip install kivy` falha no
-runner `windows-11-arm` antes de qualquer compilação, com
-`ERROR: Could not find a version that satisfies the requirement kivy_deps.gstreamer_dev~=0.3.3`.
+O Kivy upstream não publica wheels `kivy_deps.*` para Windows ARM64, então o workflow
+`windows-arm64.yml` constrói toda a cadeia no runner ARM64 nativo (`windows-11-arm`):
 
-Como o Kivy depende dessas bibliotecas nativas (SDL2, ANGLE/GLEW, GStreamer) e nenhuma possui
-build ARM64 publicado, produzir executável ARM64 exigiria compilar do zero no runner ARM64:
-SDL2, GLEW/ANGLE, GStreamer (e seus plugins) e as extensões Cython do Kivy, com MSVC ARM64.
-Isso não é viável em CI sem artefatos pré-construídos e está fora do escopo deste repositório.
+1. vcpkg compila SDL2/SDL2_image/SDL2_ttf/SDL2_mixer/GLEW para `arm64-windows`;
+2. o sdist do Kivy 2.3.2 é baixado direto do PyPI e compilado com MSVC ARM64
+   (`--no-build-isolation`), usando um staging das libs SDL2 (sem `-Wl,-rpath`, inválido no MSVC)
+   e `sitecustomize.py` registrando as DLLs via `os.add_dll_directory` (equivalente ao
+   `kivy_deps.sdl2`);
+3. o aplicativo é verificado com `--check` e as extensões SDL2 (`_window_sdl2`, `_text_sdl2`,
+   `_img_sdl2`) precisam carregar;
+4. PyInstaller onedir empacota com `--add-binary` das DLLs; o executável é executado com
+   `--check` no próprio runner e o SQLite é validado; o ZIP ARM64 só é publicado se tudo passar.
 
-Status na matriz: **Bloqueado por dependência upstream** (Kivy/gstreamer_dev). O job ARM64 no
-workflow permanece ativo mas `continue-on-error: true`, de modo que a publicação x64 não é
-bloqueada. Nenhum artefato ARM64 é anunciado até haver build real validado.
+Resultado e run IDs ficam registrados em `docs/PLATFORM_SUPPORT_MATRIX.md`; se qualquer etapa
+falhar, nenhum artefato ARM64 é anunciado (honestidade de matriz).
