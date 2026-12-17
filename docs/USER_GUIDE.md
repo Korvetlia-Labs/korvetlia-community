@@ -39,6 +39,10 @@
   linhas vazias são ignoradas e os ajustes entram no histórico de estoque com o motivo.
 - **Extrato**: em Extrato, escolha a conta e veja os movimentos e o saldo; filtre os não
   conciliados e concilie/desconcilie o movimento selecionado (não altera saldos).
+- **Importar e restaurar (Configurações)**: informe a entidade e o caminho do arquivo, use
+  **Pré-visualizar** (mostra linhas válidas, erros e duplicados) e **Aplicar importação**.
+  A restauração de um backup ZIP substitui os dados atuais, mas antes grava automaticamente
+  uma cópia de segurança do estado atual na pasta de exportação.
 - **Importação de planilha/OFX/XML**: a importação aceita CSV, JSON, ODS/XLSX (abas Cadastros e
   Produtos_Servicos da nossa planilha, com conversão de R$ para centavos) e XML de registros;
   extratos OFX são lançados como movimentos na conta escolhida. Tudo com pré-visualização.
