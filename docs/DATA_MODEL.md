@@ -30,7 +30,7 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 | `payment_methods` | Formas de pagamento (Pix, boleto, cartões…) — base prévia na migração 2 |
 | `projects` / `project_tasks` | Projetos (`PRJ-####`) e suas tarefas com progresso |
 | `sales.seller_party_id` / `commission_pct_x100` | Vendedor e comissão em pontos-base (300 = 3,00%) sobre o total confirmado |
-| `audit_log`, `library_favorites`, `settings`, `meta` | Auditoria, favoritos, preferências (tema), versão do esquema |
+| `audit_log`, `library_favorites`, `user_templates`, `settings`, `meta` | Auditoria, favoritos, cópias editáveis de templates/kits, preferências (tema), versão do esquema |
 
 ## Regras financeiras (invariantes testadas)
 
@@ -44,6 +44,6 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 ## Migrações e backup
 
 Migrações numeradas em `schema/migrations/` aplicadas automaticamente na abertura
-(`PRAGMA user_version` lógico via tabela `meta`, versão atual **3** (migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas)). Backup = cópia
+(`PRAGMA user_version` lógico via tabela `meta`, versão atual **4** (migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates). Backup = cópia
 consistente do SQLite (`sqlite3.Connection.backup`) + manifesto SHA-256 em ZIP;
 restauração valida integridade, versão e hash antes de substituir; backups da v1 são migrados automaticamente após a restauração.
