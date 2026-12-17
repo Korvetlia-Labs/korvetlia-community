@@ -297,3 +297,51 @@ def test_account_and_opportunity_validation(env):
         env.crm.create_opportunity("Oportunidade", value_cents=-1)
     with pytest.raises(ValueError):
         env.crm.move_opportunity("id-inexistente", "proposal")
+
+
+def test_party_labels_are_always_unique():
+    from core.domain.labels import unique_party_labels
+
+    parties = [
+        {"id": "id-1", "name": "ACME", "document": "123"},
+        {"id": "id-2", "name": "ACME (123)", "document": ""},
+        {"id": "id-3", "name": "ACME", "document": "123"},
+    ]
+    labels = unique_party_labels(parties)
+    assert len(labels) == 3 and len(set(labels.values())) == 3
+    assert set(labels.values()) == {"id-1", "id-2", "id-3"}
+
+
+def test_stock_adjust_without_commit_rolls_back_with_caller(env):
+    pid = env.catalog.create_product("SKU-TX", "Transação", stock_milli=1000)
+    with pytest.raises(RuntimeError):
+        with env.catalog.conn:
+            env.catalog.adjust_stock(pid, "in", 500, commit=False)
+            raise RuntimeError("falha posterior")
+    assert env.catalog.get_product(pid)["stock_milli"] == 1000
+
+
+def test_backup_size_checked_before_reading(env, tmp_path, monkeypatch):
+    import core.services.import_export_service as ies
+
+    good = env.import_export.export_backup_zip(tmp_path / "b.zip")
+    import zipfile
+
+    with zipfile.ZipFile(good) as z:
+        info = z.getinfo("korvetlia-backup.sqlite3")
+    compressed = good.stat().st_size
+    limit = (compressed + info.file_size) // 2
+    assert compressed < limit < info.file_size
+    monkeypatch.setattr(ies, "MAX_BACKUP_BYTES", limit)
+    with pytest.raises(ValueError):
+        env.import_export.restore_backup_zip(good)
+
+
+def test_api_maps_foreign_key_errors_to_422(tmp_path):
+    from fastapi.testclient import TestClient
+
+    from api.app import create_app
+
+    client = TestClient(create_app(str(tmp_path / "api.db")))
+    r = client.post("/finance/entries", json={"direction": "receivable", "amount_cents": 100, "party_id": "nao-existe"})
+    assert r.status_code == 422

@@ -8,10 +8,11 @@ from functools import partial
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 
-from app.crm_screens import _party_labels, _row
+from app.crm_screens import _row
 from app.screens import BaseScreen
 from app.theme import CURRENT
 from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
+from core.domain.labels import unique_party_labels as _party_labels
 from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
 
 
