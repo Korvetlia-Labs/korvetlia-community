@@ -1,3 +1,7 @@
+> **Documento histórico**: reflete a auditoria na data/commit indicados e é mantido
+> como registro. O estado atual está em `docs/PLATFORM_SUPPORT_MATRIX.md`, `CHANGELOG.md`
+> e `docs/SECURITY_REVIEW_2026-12.md`.
+
 # Auditoria pré-release — Korvetlia Community (software)
 
 Data: 2026-12-15 · Ambiente: máquina do proprietário (Linux x86_64, Python 3.12.3, LibreOffice 24.2)

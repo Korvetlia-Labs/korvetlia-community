@@ -1,3 +1,7 @@
+> **Documento histórico**: reflete a auditoria na data/commit indicados e é mantido
+> como registro. O estado atual está em `docs/PLATFORM_SUPPORT_MATRIX.md`, `CHANGELOG.md`
+> e `docs/SECURITY_REVIEW_2026-12.md`.
+
 # Fase 0 — Auditoria inicial (evidência)
 
 Data da auditoria: 2026-12-15 (ambiente local do proprietário).
