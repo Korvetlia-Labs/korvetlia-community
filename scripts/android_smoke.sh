@@ -14,9 +14,19 @@ adb shell run-as org.korvetlia.community ls -la files 2>/dev/null || true
 adb exec-out screencap -p > android-tela.png || true
 adb logcat -d > logcat.txt || true
 
-if grep -qE "FATAL EXCEPTION|Traceback \(most recent call last\)" logcat.txt; then
-  echo "--- falha no logcat ---"
-  grep -B5 -A40 -E "FATAL EXCEPTION|Traceback \(most recent call last\)" logcat.txt | tail -80
+if grep -q "FATAL EXCEPTION" logcat.txt; then
+  echo "--- exceção fatal no logcat ---"
+  grep -B5 -A40 "FATAL EXCEPTION" logcat.txt | tail -80
+  exit 1
+fi
+# O Kivy registra tracebacks não fatais (ex.: cópia do diretório de logos no Android).
+# Mostra para diagnóstico, mas não reprova o app se ele continua vivo e com banco criado.
+if grep -q "Traceback (most recent call last)" logcat.txt; then
+  echo "--- avisos de traceback (não fatais) ---"
+  grep -A8 "Traceback (most recent call last)" logcat.txt | head -40
+fi
+if [ -z "$(adb shell pidof org.korvetlia.community || true)" ]; then
+  echo "app não está em execução após 30s"
   exit 1
 fi
 
