@@ -2,14 +2,15 @@
 
 Configuração versionada em `buildozer.spec` (título, pacote `org.korvetlia.community`,
 orientação landscape, ícone oficial, arquiteturas `arm64-v8a, armeabi-v7a, x86_64`).
-Workflow: `.github/workflows/android.yml` (JDK 17 Temurin + deps de sistema do Buildozer).
+Workflow: `.github/workflows/android.yml` (container oficial `kivy/buildozer` **ou** runner
+Ubuntu com dependências do Buildozer — ver histórico abaixo).
 
 ```bash
 pip install buildozer "cython<3"
 buildozer android debug   # gera bin/*.apk (SDK/NDK baixados automaticamente)
 ```
 
-Artefato: APK de **debug** (assinado com a chave de debug gerada pelo p4a no CI — não é
+Artefato esperado: APK de **debug** (assinado com a chave de debug gerada pelo p4a no CI — não é
 chave de release nem certidão de publicação). Inspeção automatizada no workflow confere
 bibliotecas nativas no APK. **Não houve execução em emulador/dispositivo** nesta etapa:
 inicialização, ciclo de vida, permissões e persistência em aparelho real permanecem pendentes
@@ -18,16 +19,54 @@ de validação (o código já usa o armazenamento do app no Android via `android
 AAB: ainda não produzido (nenhum artefato AAB é anunciado). Para publicar na Play Store será
 necessária chave de upload do proprietário — nunca versionar keystores/credenciais.
 
+## Bloqueio atual (registrado em 2026-12-16, reavaliado em 2026-12-17)
 
-## Bloqueio atual (registrado em 2026-12-16)
+### Tentativas realizadas (evidências)
 
-Correções já aplicadas no CI: instalação do SDK/build-tools 34 (o preview 38.0.0rc1 não existe),
-`requirements` sem pinos (o p4a separa por vírgula) e fixação do p4a na release estável v2026.05.09.
+1. **p4a v2026.05.09 + NDK r28c (recomendado) + API 34 + runner Ubuntu** — falha ao compilar
+   as extensões do Kivy: o clang acabava incluindo `/usr/include/x86_64-linux-gnu/sys/cdefs.h`
+   do host, gerando `error: function-like macro '__GNUC_PREREQ' is not defined`. Causa: pacotes
+   `libsdl2-dev` (e dependentes) instalados no host vazavam `-I/usr/include/...` para o build
+   Android (run `49939230522`).
+2. **Remoção de `libsdl2-dev` + limpeza de `PKG_CONFIG_PATH`/`CPATH`/`C_INCLUDE_PATH`** — o
+   vazamento de headers do host foi eliminado, mas surgiram erros de resolução de pacotes
+   (`pyjnius==1.7.0`, `android`, `kivy==2.3.1`: "from versions: none") por isolamento da
+   cadeia p4a.
+3. **p4a v2024.01.21 + NDK r25b + API 33 (cadeia madura)** — mesmo erro de headers em parte
+   dos componentes; NDK 25b foi baixado corretamente, mas o p4a 2024.01.21 referencia versões
+   de pacotes indisponíveis no ambiente.
+4. **Container oficial `kivy/buildozer:latest` (Ubuntu 26.04, Python 3.14)** — SDK/NDK e
+   build-tools 34 provisionados com sucesso, mas:
+   - com pip moderno: `ImportError: cannot import name 'capture_logging' from 'pip._internal.utils.logging'`
+     (p4a usa API interna removida em pip≥23);
+   - com pip 22.3.1 (pinado): `AttributeError: module 'pkgutil' has no attribute 'ImpImporter'`
+     (pip 22 incompatível com Python 3.14);
+   - `odfpy`: "from versions: none" (isolamento/rede).
 
-O build ainda falha ao compilar as extensões do Kivy para Android: o clang (NDK r28c) acaba
-incluindo `/usr/include/x86_64-linux-gnu/sys/cdefs.h` do host, gerando
-`error: function-like macro '__GNUC_PREREQ' is not defined`. É uma incompatibilidade da cadeia
-p4a/NDK/CPython 3.14 usada pela receita `python3` atual, fora do escopo de correção deste
-repositório. Status: **bloqueado por dependência upstream**; nenhum APK é anunciado até existir
-build real. O workflow `android.yml` permanece pronto para ser reexecutado quando a cadeia
-upstream for compatível (ou quando uma combinação de versões for validada).
+### Conclusão
+
+O build Android está **bloqueado por dependências upstream** (p4a + pip + Python + NDK) que não
+possuem combinação de versões validada no ambiente de CI disponível. Nenhum APK/AAB é anunciado
+até existir build real. O workflow `android.yml` permanece pronto para ser reexecutado quando a
+cadeia upstream for compatível (ou quando uma combinação de versões for validada em ambiente
+controlado).
+
+### Run IDs relevantes
+
+- `49939230522` — host headers (NDK 25b)
+- `49941463776` — host headers (NDK 25b + env limpo)
+- `49944419252` — p4a v2026.05.09 (pyjnius/android/kivy not found)
+- `49949175031` — container (EOFError root)
+- `49949803249` — container (user inexistente)
+- `49950099010` — container (aidl not found)
+- `49950408950` — container (aidl not found, debug)
+- `49954299185` — container (aidl not found, accept license)
+- `49954579459` — container (sdkmanager debug)
+- `49955138636` — container (pip incompatível)
+- `49958234097` — container (pip 22.3.1 + Python 3.14 incompatível)
+
+### Próximos passos (dependem do proprietário/upstream)
+
+- Usar imagem/container com Python 3.11 (compatível com pip 22/23 e p4a maduro) e NDK r25b.
+- Ou aguardar p4a publicar receita compatível com Python 3.14 e pip≥24.
+- Validar o APK resultante em emulador/dispositivo real antes de anunciar suporte.
