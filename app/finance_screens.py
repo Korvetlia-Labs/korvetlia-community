@@ -11,7 +11,7 @@ from kivy.uix.boxlayout import BoxLayout
 from app.crm_screens import _row
 from app.screens import BaseScreen
 from app.theme import CURRENT
-from app.ui import ButtonRow, action_button, message_label, selector, wrap_label
+from app.ui import ButtonRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.money import format_brl
 
 SIGN = {
@@ -42,6 +42,14 @@ class StatementScreen(BaseScreen):
                 action_button("Atualizar", lambda *_: self._reload(), primary=True),
                 action_button("Conciliar selecionado", lambda *_: self._reconcile(True)),
                 action_button("Desconciliar", lambda *_: self._reconcile(False)),
+            )
+        )
+        self.ofx_inp = text_input("Caminho do extrato OFX…")
+        self.add(self.ofx_inp)
+        self.add(
+            ButtonRow(
+                action_button("Pré-visualizar OFX", lambda *_: self._preview_ofx()),
+                action_button("Importar OFX para esta conta", lambda *_: self._import_ofx(), primary=True),
             )
         )
         self.msg = message_label()
@@ -91,6 +99,28 @@ class StatementScreen(BaseScreen):
     def _select(self, mid, text):
         self.selected = mid
         self.msg.text = f"Selecionado: {text}"
+
+    def _preview_ofx(self):
+        try:
+            rep = self.app.services.import_export.preview_ofx(self.ofx_inp.text.strip())
+            self.msg.text = (
+                f"OFX: {rep['total']} transação(ões) · créditos {format_brl(rep['credits_cents'])} · "
+                f"débitos {format_brl(rep['debits_cents'])}"
+            )
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _import_ofx(self):
+        acc = self._account_id()
+        if not acc:
+            self.msg.text = "Nenhuma conta financeira cadastrada."
+            return
+        try:
+            rep = self.app.services.import_export.apply_ofx(self.ofx_inp.text.strip(), acc)
+            self.msg.text = f"OFX importado: {rep['inserted']} movimento(s); {rep['skipped_duplicates']} duplicado(s) ignorado(s)."
+            self._reload()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
 
     def _reconcile(self, flag):
         if not self.selected:

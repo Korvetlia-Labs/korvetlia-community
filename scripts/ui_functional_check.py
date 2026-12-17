@@ -230,6 +230,20 @@ class FuncApp(KorvetliaApp):
             check(self.services.finance.cash_movements()[0]["reconciled"] == 1, "concilia movimento")
             s._reconcile(False)
             check(self.services.finance.cash_movements()[0]["reconciled"] == 0, "desconcilia movimento")
+        ofx = TMP / "extrato.ofx"
+        ofx.write_text(
+            "<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>"
+            "<STMTTRN><TRNTYPE>CREDIT<DTPOSTED>20260110<TRNAMT>42.00<MEMO>Recebimento UI</STMTTRN>"
+            "</BANKTRANLIST></STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>",
+            encoding="utf-8",
+        )
+        s.ofx_inp.text = str(ofx)
+        s._preview_ofx()
+        check("1 transação" in s.msg.text, f"prévia OFX: {s.msg.text}")
+        s._import_ofx()
+        check("1 movimento" in s.msg.text, f"importa OFX: {s.msg.text}")
+        s._import_ofx()
+        check("0 movimento" in s.msg.text and "1 duplicado" in s.msg.text, f"OFX idempotente: {s.msg.text}")
 
     def step_purchases(self):
         print("\n[Compras]")
