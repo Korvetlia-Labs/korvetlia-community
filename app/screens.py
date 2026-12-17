@@ -424,6 +424,13 @@ class SettingsScreen(BaseScreen):
         self.add(section("Integridade do banco"))
         self.add(action_button("Verificar integridade", lambda *_: self._check()))
         self.add(self.msg)
+        try:
+            from importlib.metadata import version
+
+            versao = version("korvetlia-community")
+        except Exception:
+            versao = "dev"
+        self.add(wrap_label(f"Korvetlia Community {versao} · licença MIT · offline-first · pt-BR", size=sp(12), color=CURRENT["muted"]))
 
     def _dir(self):
         from pathlib import Path
