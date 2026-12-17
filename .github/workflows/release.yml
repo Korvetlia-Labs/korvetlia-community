@@ -44,7 +44,7 @@ jobs:
           KIVY_AUDIO: dummy
           SDL_VIDEODRIVER: dummy
         run: |
-          pyinstaller --noconfirm --onefile \
+          pyinstaller --noconfirm --onefile --exclude-module readline \
             --name korvetlia-community-linux-x86_64 \
             --paths . \
             --add-data "schema:schema" \

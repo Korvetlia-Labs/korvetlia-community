@@ -106,7 +106,7 @@ jobs:
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Windows" ]; then SEP=';'; else SEP=':'; fi
-          pyinstaller --noconfirm --onefile \
+          pyinstaller --noconfirm --onefile --exclude-module readline \
             --name korvetlia-community-${{ matrix.platform }} \
             --paths . \
             --add-data "schema${SEP}schema" \

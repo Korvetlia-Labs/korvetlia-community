@@ -59,7 +59,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install . pyinstaller
-          pyinstaller --noconfirm --onedir --windowed --name "Korvetlia Community" \
+          pyinstaller --noconfirm --onedir --windowed --exclude-module readline --name "Korvetlia Community" \
             --icon icon.icns --paths . \
             --add-data "schema:schema" --add-data "libraries:libraries" --add-data "assets:assets" \
             app/main.py

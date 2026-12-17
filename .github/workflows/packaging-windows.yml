@@ -43,7 +43,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install . pyinstaller
-          pyinstaller --noconfirm --onedir --name korvetlia-community --icon assets\brand\optimized\favicon.ico --paths . --add-data "schema;schema" --add-data "libraries;libraries" --add-data "assets;assets" app/main.py
+          pyinstaller --noconfirm --onedir --exclude-module readline --name korvetlia-community --icon assets\brand\optimized\favicon.ico --paths . --add-data "schema;schema" --add-data "libraries;libraries" --add-data "assets;assets" app/main.py
           mkdir dist\appdir
           xcopy /E /I dist\korvetlia-community dist\appdir\korvetlia-community
       - name: Smoke test do bundle (sem janela)
