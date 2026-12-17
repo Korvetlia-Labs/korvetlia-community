@@ -43,13 +43,19 @@ necessária chave de upload do proprietário — nunca versionar keystores/crede
      (pip 22 incompatível com Python 3.14);
    - `odfpy`: "from versions: none" (isolamento/rede).
 
-### Conclusão
+### Conclusão (atualizada)
 
-O build Android está **bloqueado por dependências upstream** (p4a + pip + Python + NDK) que não
-possuem combinação de versões validada no ambiente de CI disponível. Nenhum APK/AAB é anunciado
-até existir build real. O workflow `android.yml` permanece pronto para ser reexecutado quando a
-cadeia upstream for compatível (ou quando uma combinação de versões for validada em ambiente
-controlado).
+O build Android **funciona** com a cadeia clássica. Evidência: run `50105144518` (2026-12-17),
+job `android` com sucesso, APK de debug de 61 MB contendo Python 3.11, SDL2, SQLite, as três
+arquiteturas (`arm64-v8a`, `armeabi-v7a`, `x86_64`), `main.pyc`, `app/*.pyc`, marca, bibliotecas
+e esquema. O APK é de **debug** (chave de debug), usado como evidência técnica.
+
+O smoke em emulador no mesmo workflow falhou por um defeito do próprio script de teste
+(variáveis de shell não persistem entre linhas do runner do emulador) e foi corrigido em
+`scripts/android_smoke.sh`; a validação em emulador é reexecutada junto da próxima release.
+
+A distribuição de produção (APK/AAB assinados) permanece dependente do keystore do proprietário
+(ver tabela de segredos acima) e de validação em dispositivo/emulador.
 
 ### Run IDs relevantes
 
