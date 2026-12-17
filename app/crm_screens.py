@@ -13,6 +13,7 @@ from app.theme import CURRENT
 from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.labels import unique_party_labels as _party_labels
 from core.domain.money import format_brl, parse_money_cents
+from core.i18n import choices, enum_label, normalize_choice
 
 SEM_CLIENTE = "(sem cliente)"
 
@@ -44,8 +45,8 @@ class ActivitiesScreen(BaseScreen):
         self.selected = None
         self.party_spin = _party_spinner(app)
         self.kind_spin = selector(
-            text="follow_up",
-            values=["call", "email", "meeting", "task", "note", "follow_up"],
+            text=enum_label("activity_kind", "follow_up"),
+            values=choices("activity_kind"),
             size_hint_y=None,
             height=dp(40),
         )
@@ -81,7 +82,10 @@ class ActivitiesScreen(BaseScreen):
         for a in activities:
             mark = "✓ " if a["done"] else "• "
             due = f" — vence {a['due_date']}" if a.get("due_date") else ""
-            text = f"{mark}[{a['kind']}] {a['title']} ({a.get('party_name') or 'sem cliente'}){due}"
+            text = (
+                f"{mark}[{enum_label('activity_kind', a['kind'])}] {a['title']}"
+                f" ({a.get('party_name') or 'sem cliente'}){due}"
+            )
             self.list_box.add_widget(action_button(text, partial(lambda *_x, aid=a["id"], t=text: self._select(aid, t))))
 
     def _select(self, aid, text):
@@ -92,7 +96,10 @@ class ActivitiesScreen(BaseScreen):
         try:
             party_id = self.party_spin._by_label.get(self.party_spin.text)
             self.app.services.crm.log_activity(
-                self.title_inp.text.strip(), party_id=party_id, kind=self.kind_spin.text, due_date=self.due_inp.text.strip()
+                self.title_inp.text.strip(),
+                party_id=party_id,
+                kind=normalize_choice("activity_kind", self.kind_spin.text, default="note"),
+                due_date=self.due_inp.text.strip(),
             )
             self.msg.text = "Atividade registrada."
             self.title_inp.text = ""
@@ -152,7 +159,8 @@ class ContractsScreen(BaseScreen):
         for c in contracts:
             text = (
                 f"{c['number']} — {c['title']} ({c.get('party_name') or 'sem cliente'}) — "
-                f"{format_brl(c['amount_cents'])} — {c['status']}" + (f" — até {c['end_date']}" if c.get("end_date") else "")
+                f"{format_brl(c['amount_cents'])} — {enum_label('contract_status', c['status'])}"
+                + (f" — até {c['end_date']}" if c.get("end_date") else "")
             )
             self.list_box.add_widget(action_button(text, partial(lambda *_x, cid=c["id"], t=text: self._select(cid, t))))
 
@@ -182,7 +190,7 @@ class ContractsScreen(BaseScreen):
             return
         try:
             self.app.services.contracts.update_status(self.selected, status)
-            self.msg.text = f"Status atualizado: {status}"
+            self.msg.text = f"Status atualizado: {enum_label('contract_status', status)}"
             self._reload()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"

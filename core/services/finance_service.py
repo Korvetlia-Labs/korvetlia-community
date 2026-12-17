@@ -16,6 +16,7 @@ from calendar import monthrange
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
+from core.domain.dates import validate_date_opt
 from core.domain.money import split_installments
 from core.repositories.database import Database, new_id
 
@@ -29,14 +30,15 @@ SIGN = {
     "opening": 1,
 }
 PREFIX = {"receivable": "REC", "payable": "PAG"}
+ACCOUNT_KINDS = ("bank", "cash", "credit", "investment", "other")
 
 
 def add_months(iso_date: str, months: int) -> str:
     """Soma meses a uma data AAAA-MM-DD, limitando o dia ao último do mês."""
-    try:
-        y, m, d = (int(x) for x in iso_date.split("-"))
-    except Exception as exc:
-        raise ValueError(f"data inválida (use AAAA-MM-DD): {iso_date}") from exc
+    clean = validate_date_opt(iso_date, "data")
+    if not clean:
+        raise ValueError("data inválida (use AAAA-MM-DD): vazia")
+    y, m, d = (int(x) for x in clean.split("-"))
     total = y * 12 + (m - 1) + months
     yy, mm = divmod(total, 12)
     return f"{yy:04d}-{mm + 1:02d}-{min(d, monthrange(yy, mm + 1)[1]):02d}"
@@ -49,13 +51,19 @@ class FinanceService:
 
     # -- contas e centros ------------------------------------------------------
     def create_account(self, name: str, kind: str = "bank", opening_balance_cents: int = 0) -> str:
-        if not name.strip():
+        if not str(name).strip():
             raise ValueError("nome da conta é obrigatório")
+        if kind not in ACCOUNT_KINDS:
+            raise ValueError(f"tipo de conta inválido (use {'|'.join(ACCOUNT_KINDS)})")
+        try:
+            opening = int(opening_balance_cents)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("saldo inicial deve ser inteiro em centavos") from exc
         aid = new_id()
         with self.conn:
             self.conn.execute(
                 "INSERT INTO financial_accounts(id,name,kind,opening_balance_cents) VALUES(?,?,?,?)",
-                (aid, name.strip(), kind, opening_balance_cents),
+                (aid, name.strip(), kind, opening),
             )
         return aid
 
@@ -78,9 +86,12 @@ class FinanceService:
         return sum(self.account_balance(a["id"]) for a in self.list_accounts())
 
     def create_cost_center(self, name: str) -> str:
+        clean = str(name).strip()
+        if not clean:
+            raise ValueError("nome do centro de custo é obrigatório")
         cid = new_id()
         with self.conn:
-            self.conn.execute("INSERT INTO cost_centers(id,name) VALUES(?,?)", (cid, name.strip()))
+            self.conn.execute("INSERT INTO cost_centers(id,name) VALUES(?,?)", (cid, clean))
         return cid
 
     # -- lançamentos -------------------------------------------------------------
@@ -107,6 +118,8 @@ class FinanceService:
             raise ValueError("direction deve ser receivable ou payable")
         if amount_cents <= 0:
             raise ValueError("valor deve ser > 0")
+        due_date = validate_date_opt(due_date, "vencimento")
+        competence_date = validate_date_opt(competence_date, "competência")
         if sale_id:
             exists = self.conn.execute("SELECT id FROM financial_entries WHERE sale_id=?", (sale_id,)).fetchone()
             if exists:
@@ -227,7 +240,11 @@ class FinanceService:
         remaining = e["amount_cents"] - e["paid_cents"]
         if amount_cents > remaining:
             raise ValueError(f"baixa maior que o saldo (restante: {remaining} centavos)")
-        occurred_date = occurred_date or date.today().isoformat()
+        if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=?", (account_id,)).fetchone():
+            raise ValueError("conta financeira não encontrada")
+        if payment_method_id and not self.conn.execute("SELECT 1 FROM payment_methods WHERE id=?", (payment_method_id,)).fetchone():
+            raise ValueError("forma de pagamento não encontrada")
+        occurred_date = validate_date_opt(occurred_date, "data da baixa") or date.today().isoformat()
         kind = "receipt" if e["direction"] == "receivable" else "payment"
         mid = new_id()
         with self.conn:
@@ -267,7 +284,7 @@ class FinanceService:
             raise ValueError("movimento já estornado")
         if m["kind"] not in ("receipt", "payment"):
             raise ValueError("somente recebimentos/pagamentos podem ser estornados")
-        occurred_date = occurred_date or date.today().isoformat()
+        occurred_date = validate_date_opt(occurred_date, "data do estorno") or date.today().isoformat()
         new_kind = "reversal_receipt" if m["kind"] == "receipt" else "reversal_payment"
         mid = new_id()
         with self.conn:
@@ -309,7 +326,10 @@ class FinanceService:
             raise ValueError("contas de origem e destino devem ser diferentes")
         if amount_cents <= 0:
             raise ValueError("valor deve ser > 0")
-        occurred_date = occurred_date or date.today().isoformat()
+        for account_id, label in ((from_account, "origem"), (to_account, "destino")):
+            if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=?", (account_id,)).fetchone():
+                raise ValueError(f"conta de {label} não encontrada")
+        occurred_date = validate_date_opt(occurred_date, "data da transferência") or date.today().isoformat()
         group = new_id()
         out_id, in_id = new_id(), new_id()
         with self.conn:
@@ -331,6 +351,8 @@ class FinanceService:
         e = self.get_entry(entry_id)
         if not e:
             raise ValueError("lançamento não encontrado")
+        if e.get("sale_id") or e.get("purchase_id"):
+            raise ValueError("lançamento vinculado a venda/compra deve ser cancelado pela própria venda/compra")
         if e["paid_cents"] > 0:
             raise ValueError("lançamento com baixas não pode ser cancelado; estorne as baixas primeiro")
         with self.conn:

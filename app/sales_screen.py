@@ -13,6 +13,7 @@ from app.theme import CURRENT
 from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.labels import unique_party_labels as _party_labels
 from core.domain.money import format_brl, parse_qty_milli
+from core.i18n import choices, enum_label, normalize_choice
 
 
 class SalesScreen(BaseScreen):
@@ -21,7 +22,9 @@ class SalesScreen(BaseScreen):
         self.selected_sale = None
         self.party_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
         self.prod_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
-        self.kind_spin = selector(text="sale", values=["sale", "quote", "order", "service_order"], size_hint_y=None, height=dp(40))
+        self.kind_spin = selector(
+            text=enum_label("sale_kind", "sale"), values=choices("sale_kind"), size_hint_y=None, height=dp(40)
+        )
         self.qty_inp = text_input("Quantidade (ex.: 2 ou 1,5)")
         self.due_inp = text_input("Vencimento do recebível ao confirmar (AAAA-MM-DD, opcional)")
         self.seller_spin = selector(text="(sem vendedor)", size_hint_y=None, height=dp(40))
@@ -41,6 +44,7 @@ class SalesScreen(BaseScreen):
                 action_button("Atualizar listas", lambda *_: self._reload_lists()),
                 action_button("Criar rascunho (1 item)", lambda *_: self._create(), primary=True),
                 action_button("Confirmar venda selecionada", lambda *_: self._confirm()),
+                action_button("Cancelar venda selecionada", lambda *_: self._cancel()),
             )
         )
         self.msg = message_label()
@@ -78,7 +82,10 @@ class SalesScreen(BaseScreen):
         if not sales:
             self.list_box.add_widget(wrap_label("Nenhuma venda/orçamento criado.", size=sp(13), color=CURRENT["muted"]))
         for s in sales:
-            txt = f"{s['number']} — {s['kind']} — {s.get('party_name') or ''} — {format_brl(s['total_cents'])} — {s['status']}"
+            txt = (
+                f"{s['number']} — {enum_label('sale_kind', s['kind'])} — {s.get('party_name') or ''} — "
+                f"{format_brl(s['total_cents'])} — {enum_label('sale_status', s['status'])}"
+            )
             self.list_box.add_widget(action_button(txt, partial(lambda *_a, sid=s["id"], t=txt: self._select(sid, t))))
 
     def _select(self, sid, text):
@@ -96,13 +103,25 @@ class SalesScreen(BaseScreen):
             pct_raw = (self.commission_inp.text or "0").replace(",", ".").strip()
             pct_x100 = int(round(float(pct_raw) * 100)) if pct_raw else 0
             sid = self.app.services.sales.create_sale(
-                self.kind_spin.text,
+                normalize_choice("sale_kind", self.kind_spin.text, default="sale"),
                 party_id,
                 [{"product_id": prod["id"], "qty_milli": qty, "unit_price_cents": prod["price_cents"]}],
                 seller_party_id=seller_id,
                 commission_pct_x100=pct_x100,
             )
             self.msg.text = f"Rascunho criado: {sid}. Selecione na lista e confirme."
+            self._reload_sales()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _cancel(self):
+        if not self.selected_sale:
+            self.msg.text = "Selecione uma venda na lista antes de cancelar."
+            return
+        try:
+            self.app.services.sales.cancel_sale(self.selected_sale)
+            self.msg.text = "Venda cancelada (estoque e recebível revertidos quando aplicável)."
+            self.selected_sale = None
             self._reload_sales()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"

@@ -7,6 +7,7 @@ Confirmar uma COMPRA entra estoque e gera UM pagável. Idempotente.
 
 from __future__ import annotations
 
+from core.domain.dates import validate_date_opt
 from core.repositories.database import Database, new_id
 from core.services.catalog_service import CatalogService
 
@@ -41,6 +42,7 @@ class SalesService:
             raise ValueError(f"kind inválido: {kind}")
         if not items:
             raise ValueError("venda/orçamento precisa de ao menos um item")
+        competence_date = validate_date_opt(competence_date, "competência")
         sid = new_id()
         total_items = 0
         prepared = []
@@ -116,6 +118,7 @@ class SalesService:
         sale = self.get_sale(sid)
         if not sale:
             raise ValueError("venda não encontrada")
+        due_date = validate_date_opt(due_date, "vencimento")
         if sale["status"] == "cancelled":
             raise ValueError("venda cancelada não pode ser confirmada")
         if sale["status"] in ("confirmed", "paid"):
@@ -206,6 +209,7 @@ class SalesService:
     ) -> str:
         if not items:
             raise ValueError("compra precisa de ao menos um item")
+        competence_date = validate_date_opt(competence_date, "competência")
         pid = new_id()
         total = 0
         prepared = []
@@ -258,6 +262,7 @@ class SalesService:
         pur = self.get_purchase(pid)
         if not pur:
             raise ValueError("compra não encontrada")
+        due_date = validate_date_opt(due_date, "vencimento")
         if pur["status"] == "confirmed":
             return None
         if pur["status"] == "cancelled":
@@ -284,6 +289,53 @@ class SalesService:
                 )
             self.db.audit("purchase", pid, "confirm", {"entry": entry_id})
         return entry_id
+
+    def cancel_purchase(self, pid: str) -> None:
+        """Cancela compra preservando histórico: estorna estoque e cancela o pagável sem baixas."""
+        pur = self.get_purchase(pid)
+        if not pur:
+            raise ValueError("compra não encontrada")
+        if pur["status"] == "cancelled":
+            return  # idempotente
+        entry = self.conn.execute("SELECT * FROM financial_entries WHERE purchase_id=?", (pid,)).fetchone()
+        if entry and entry["paid_cents"] > 0:
+            raise ValueError("compra com pagamentos não pode ser cancelada; estorne as baixas antes")
+        needed: dict[str, int] = {}
+        if pur["status"] == "confirmed":
+            for it in pur["items"]:
+                prod_id = it.get("product_id")
+                if prod_id:
+                    prod = self.catalog.get_product(prod_id)
+                    if prod and prod["kind"] == "product":
+                        needed[prod_id] = needed.get(prod_id, 0) + it["qty_milli"]
+            for prod_id, qty in needed.items():
+                prod = self.catalog.get_product(prod_id)
+                if prod["stock_milli"] < qty:
+                    raise ValueError(f"estoque insuficiente para estornar a compra de {prod['name']}")
+        with self.conn:
+            if pur["status"] == "confirmed":
+                for it in pur["items"]:
+                    prod_id = it.get("product_id")
+                    if prod_id:
+                        prod = self.catalog.get_product(prod_id)
+                        if prod and prod["kind"] == "product":
+                            self.catalog.adjust_stock(
+                                prod_id,
+                                "out",
+                                it["qty_milli"],
+                                prod["cost_cents"],
+                                "purchase_cancel",
+                                pid,
+                                notes="Estorno por cancelamento",
+                                commit=False,
+                            )
+            if entry:
+                self.conn.execute(
+                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                    (" [cancelada: compra cancelada]", entry["id"]),
+                )
+            self.conn.execute("UPDATE purchases SET status='cancelled' WHERE id=?", (pid,))
+            self.db.audit("purchase", pid, "cancel", {"entry_cancelled": bool(entry)})
 
     # -- comissão por vendedor ---------------------------------------------------
     def commission_cents_for_sale(self, sale_id: str) -> int:

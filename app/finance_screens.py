@@ -13,6 +13,7 @@ from app.screens import BaseScreen
 from app.theme import CURRENT
 from app.ui import ButtonRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.money import format_brl
+from core.i18n import enum_label
 
 SIGN = {
     "receipt": "+",
@@ -42,6 +43,7 @@ class StatementScreen(BaseScreen):
                 action_button("Atualizar", lambda *_: self._reload(), primary=True),
                 action_button("Conciliar selecionado", lambda *_: self._reconcile(True)),
                 action_button("Desconciliar", lambda *_: self._reconcile(False)),
+                action_button("Estornar movimento", lambda *_: self._reverse()),
             )
         )
         self.ofx_inp = text_input("Caminho do extrato OFX…")
@@ -92,7 +94,7 @@ class StatementScreen(BaseScreen):
             mark = "✓ conciliado" if m.get("reconciled") else "pendente"
             text = (
                 f"{m.get('occurred_date') or '—'} {SIGN.get(m['kind'], '')}{format_brl(m['amount_cents'])} "
-                f"[{m['kind']}] {m.get('description') or ''} ({mark})"
+                f"[{enum_label('movement_kind', m['kind'])}] {m.get('description') or ''} ({mark})"
             )
             self.list_box.add_widget(action_button(text, partial(lambda *_x, mid=m["id"], t=text: self._select(mid, t))))
 
@@ -129,6 +131,17 @@ class StatementScreen(BaseScreen):
         try:
             self.app.services.finance.reconcile_movement(self.selected, reconciled=flag)
             self.msg.text = "Movimento conciliado." if flag else "Conciliação removida."
+            self._reload()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+    def _reverse(self):
+        if not self.selected:
+            self.msg.text = "Selecione um movimento primeiro."
+            return
+        try:
+            self.app.services.finance.reverse_movement(self.selected, reason="Estorno pela tela")
+            self.msg.text = "Movimento estornado (histórico preservado)."
             self._reload()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"

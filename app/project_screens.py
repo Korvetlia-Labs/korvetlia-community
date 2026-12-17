@@ -13,6 +13,7 @@ from app.screens import BaseScreen
 from app.theme import CURRENT
 from app.ui import ButtonRow, action_button, message_label, text_input, wrap_label
 from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
+from core.i18n import enum_label
 
 
 class ProjectsScreen(BaseScreen):
@@ -65,7 +66,10 @@ class ProjectsScreen(BaseScreen):
         if not projects:
             self.list_box.add_widget(wrap_label("Nenhum projeto cadastrado.", size=sp(13), color=CURRENT["muted"]))
         for p in projects:
-            text = f"{p['number']} — {p['name']} ({p.get('party_name') or 'sem cliente'}) — {p['status']} — {format_brl(p['budget_cents'])}"
+            text = (
+                f"{p['number']} — {p['name']} ({p.get('party_name') or 'sem cliente'}) — "
+                f"{enum_label('project_status', p['status'])} — {format_brl(p['budget_cents'])}"
+            )
             self.list_box.add_widget(
                 action_button(text, partial(lambda *_x, pid=p["id"], t=text: self._select_project(pid, t)))
             )

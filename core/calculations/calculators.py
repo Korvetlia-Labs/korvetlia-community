@@ -7,7 +7,7 @@ informados como unidade percentual: 30 significa 30%.
 
 from __future__ import annotations
 
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from core.domain.money import CENT, split_installments, to_decimal
 
@@ -33,7 +33,10 @@ PCT = Decimal("0.0001")
 
 
 def _q(v: Decimal, exp: Decimal = CENT) -> Decimal:
-    return v.quantize(exp, rounding=ROUND_HALF_UP)
+    try:
+        return v.quantize(exp, rounding=ROUND_HALF_UP)
+    except (InvalidOperation, OverflowError) as exc:
+        raise ValueError("valor fora do limite representável") from exc
 
 
 def margin_pct(price, cost) -> Decimal:
@@ -105,13 +108,26 @@ def financing_payment(principal, rate_per_period_pct, periods) -> Decimal:
     p, r, n = to_decimal(principal), to_decimal(rate_per_period_pct) / 100, int(periods)
     if n < 1 or p < 0:
         raise ValueError("principal/períodos inválidos")
+    if r < 0:
+        raise ValueError("taxa de juros não pode ser negativa")
     if r == 0:
         return _q(p / n)
-    return _q(p * r / (1 - (1 + r) ** (-n)))
+    try:
+        factor = (1 + r) ** (-n)
+    except (OverflowError, InvalidOperation) as exc:
+        raise ValueError("parâmetros de financiamento fora do limite") from exc
+    try:
+        return _q(p * r / (1 - factor))
+    except ZeroDivisionError as exc:
+        raise ValueError("taxa de juros inválida") from exc
 
 
 def break_even_units(fixed_costs, price, variable_unit_cost) -> Decimal:
     f, p, v = to_decimal(fixed_costs), to_decimal(price), to_decimal(variable_unit_cost)
+    if f < 0:
+        raise ValueError("custos fixos não podem ser negativos")
+    if p < 0 or v < 0:
+        raise ValueError("preço/custo variável não podem ser negativos")
     contrib = p - v
     if contrib <= 0:
         raise ValueError("margem de contribuição deve ser > 0 (preço > custo variável)")

@@ -32,15 +32,21 @@ def _normalize_number(text: str) -> str:
 
 
 def to_decimal(value) -> Decimal:
+    if isinstance(value, bool):
+        return Decimal(int(value))
     if isinstance(value, Decimal):
-        return value
-    if isinstance(value, float):
+        d = value
+    elif isinstance(value, float):
         # str(float) evita artefatos binários na fronteira de entrada
-        return Decimal(str(value))
-    try:
-        return Decimal(str(value).strip().replace(" ", ""))
-    except (InvalidOperation, AttributeError) as exc:
-        raise ValueError(f"valor numérico inválido: {value!r}") from exc
+        d = Decimal(str(value))
+    else:
+        try:
+            d = Decimal(str(value).strip().replace(" ", ""))
+        except (InvalidOperation, AttributeError) as exc:
+            raise ValueError(f"valor numérico inválido: {value!r}") from exc
+    if not d.is_finite():
+        raise ValueError(f"valor numérico inválido (NaN/infinito): {value!r}")
+    return d
 
 
 def parse_money_cents(text) -> int:
@@ -50,7 +56,10 @@ def parse_money_cents(text) -> int:
     if isinstance(text, int):
         return text * 100
     s = str(text).strip().replace("R$", "").strip()
-    return int((to_decimal(_normalize_number(s)).quantize(CENT, rounding=ROUND_HALF_UP)) * 100)
+    try:
+        return int((to_decimal(_normalize_number(s)).quantize(CENT, rounding=ROUND_HALF_UP)) * 100)
+    except (InvalidOperation, OverflowError) as exc:
+        raise ValueError(f"valor monetário inválido: {text!r}") from exc
 
 
 def format_brl(cents: int) -> str:
@@ -68,7 +77,10 @@ def parse_qty_milli(text) -> int:
     if isinstance(text, int):
         return text * 1000
     s = str(text).strip()
-    return int((to_decimal(_normalize_number(s)) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    try:
+        return int((to_decimal(_normalize_number(s)) * 1000).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, OverflowError) as exc:
+        raise ValueError(f"quantidade inválida: {text!r}") from exc
 
 
 def format_qty(milli: int) -> str:

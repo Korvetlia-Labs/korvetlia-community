@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from core.domain.dates import validate_date_opt
 from core.repositories.database import Database, new_id
 
 STATUSES = ("active", "paused", "done", "cancelled")
@@ -20,6 +21,8 @@ class ProjectService:
             raise ValueError("nome do projeto é obrigatório")
         if budget_cents < 0:
             raise ValueError("orçamento não pode ser negativo")
+        start_date = validate_date_opt(start_date, "data de início")
+        end_date = validate_date_opt(end_date, "data de término")
         if start_date and end_date and end_date < start_date:
             raise ValueError("data de término anterior ao início")
         pid = new_id()
@@ -58,6 +61,8 @@ class ProjectService:
     def update_status(self, pid: str, status: str) -> None:
         if status not in STATUSES:
             raise ValueError(f"status inválido: {status} (use {'|'.join(STATUSES)})")
+        if not self.get_project(pid):
+            raise ValueError("projeto não encontrado")
         with self.conn:
             self.conn.execute("UPDATE projects SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, pid))
             self.db.audit("project", pid, "status", {"status": status})
@@ -67,6 +72,7 @@ class ProjectService:
             raise ValueError("projeto não encontrado")
         if not title.strip():
             raise ValueError("título da tarefa é obrigatório")
+        due_date = validate_date_opt(due_date, "vencimento")
         tid = new_id()
         with self.conn:
             self.conn.execute(
@@ -76,6 +82,8 @@ class ProjectService:
         return tid
 
     def complete_task(self, task_id: str) -> None:
+        if not self.conn.execute("SELECT 1 FROM project_tasks WHERE id=?", (task_id,)).fetchone():
+            raise ValueError("tarefa não encontrada")
         with self.conn:
             self.conn.execute("UPDATE project_tasks SET done=1 WHERE id=?", (task_id,))
 

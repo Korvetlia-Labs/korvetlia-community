@@ -81,6 +81,7 @@ class CatalogService:
         allowed = {
             "name",
             "sku",
+            "kind",
             "unit",
             "price_cents",
             "cost_cents",
@@ -92,6 +93,14 @@ class CatalogService:
         kw = {k: v for k, v in kw.items() if k in allowed}
         if not kw:
             return
+        current = self.get_product(pid)
+        if not current:
+            raise ValueError("produto não encontrado")
+        if "kind" in kw:
+            if kw["kind"] not in ("product", "service"):
+                raise ValueError("kind deve ser product ou service")
+            if kw["kind"] == "service" and current["kind"] != "service" and current["stock_milli"] != 0:
+                raise ValueError("zere o estoque antes de converter produto em serviço")
         for key in ("price_cents", "cost_cents", "min_stock_milli"):
             if key in kw and int(kw[key]) < 0:
                 raise ValueError(f"{key} não pode ser negativo")

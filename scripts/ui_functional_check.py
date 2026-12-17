@@ -156,7 +156,9 @@ class FuncApp(KorvetliaApp):
         s._confirm()
         check(self.services.sales.get_sale(sale["id"])["status"] == "confirmed", "confirma venda")
         check(self.services.catalog.get_by_sku("UI-1")["stock_milli"] == 2000, "baixa estoque")
-        self.services.sales.cancel_sale(sale["id"])
+        press(s, "Cancelar venda selecionada")
+        check(self.services.sales.get_sale(sale["id"])["status"] == "cancelled", "cancela venda pela tela")
+        check("cancelada" in s.msg.text, f"mensagem de cancelamento: {s.msg.text}")
         check(self.services.catalog.get_by_sku("UI-1")["stock_milli"] == 3000, "cancela e devolve estoque")
 
     def step_finance(self):
@@ -242,6 +244,13 @@ class FuncApp(KorvetliaApp):
             check(self.services.finance.cash_movements()[0]["reconciled"] == 1, "concilia movimento")
             s._reconcile(False)
             check(self.services.finance.cash_movements()[0]["reconciled"] == 0, "desconcilia movimento")
+            # estorno pela tela preserva o histórico e zera a baixa do lançamento
+            s._select(m["id"], "mov")
+            press(s, "Estornar movimento")
+            check("estornado" in s.msg.text, f"estorna movimento pela tela: {s.msg.text}")
+            entry = next(e for e in self.services.finance.list_entries(search="Conta UI"))
+            check(entry["paid_cents"] == 0 and entry["status"] == "pending", "estorno desfaz a baixa parcial")
+            s._reload()
         ofx = TMP / "extrato.ofx"
         ofx.write_text(
             "<OFX><BANKMSGSRSV1><STMTTRNRS><STMTRS><BANKTRANLIST>"
@@ -274,18 +283,23 @@ class FuncApp(KorvetliaApp):
         after = self.services.catalog.get_by_sku("UI-1")["stock_milli"]
         check(after == before + 2000, "compra confirmada dá entrada no estoque")
         check(any(e["purchase_id"] == pur["id"] for e in self.services.finance.list_entries()), "compra gera conta a pagar")
+        press(s, "Cancelar compra selecionada")
+        check(self.services.sales.get_purchase(pur["id"])["status"] == "cancelled", "cancela compra pela tela")
+        check(self.services.catalog.get_by_sku("UI-1")["stock_milli"] == before, "cancelar compra estorna o estoque")
+        payoff = next(e for e in self.services.finance.list_entries() if e.get("purchase_id") == pur["id"])
+        check(payoff["status"] == "cancelled", "cancelar compra cancela o pagável")
 
     def step_opportunities(self):
         print("\n[Oportunidades]")
         s = self.go("opportunities")
         s.title_inp.text = "Oportunidade UI"
         s.value_inp.text = "1.500,00"
-        s.stage_spin.text = "qualification"
+        s.stage_spin.text = "Qualificação"
         s._create()
         opp = [o for o in self.services.crm.list_opportunities() if o["title"] == "Oportunidade UI"][0]
         check(opp["value_cents"] == 150000, "cria oportunidade com valor")
         s._select(opp["id"], opp["title"])
-        s.move_spin.text = "proposal"
+        s.move_spin.text = "Proposta"
         s._move()
         check(self.services.crm.list_opportunities(stage="proposal"), "move etapa")
 

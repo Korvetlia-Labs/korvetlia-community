@@ -20,19 +20,49 @@ def new_id() -> str:
     return str(uuid.uuid4())
 
 
+def _private_file(path: str | Path, mode: int = 0o600) -> None:
+    """Cria o arquivo com permissão privada (se novo) e restringe existente em POSIX."""
+    if os.name != "posix" or str(path) == ":memory:":
+        return
+    p = Path(path)
+    try:
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            fd = os.open(str(p), os.O_CREAT | os.O_WRONLY, mode)
+            os.close(fd)
+        os.chmod(p, mode)
+    except OSError:
+        pass
+
+
 class Database:
     def __init__(self, path: str | Path = ":memory:"):
         self.path = str(path)
+        if self.path != ":memory:":
+            _private_file(self.path)
         self.conn = sqlite3.connect(self.path, check_same_thread=False)
         self.conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
-        if self.path != ":memory:" and os.name == "posix":  # dados locais privados por padrão
-            try:
-                os.chmod(self.path, 0o600)
-            except OSError:
-                pass
-        self.migrate()
+        try:
+            self.migrate()
+        except Exception:
+            self.conn.close()
+            raise
+        self._harden_files()
+
+    def _harden_files(self) -> None:
+        """Banco e arquivos auxiliares WAL/SHM existentes são dados locais privados (0600)."""
+        if self.path == ":memory:" or os.name != "posix":
+            return
+        _private_file(self.path)
+        for suffix in ("-wal", "-shm"):
+            aux = Path(self.path + suffix)
+            if aux.exists():
+                try:
+                    os.chmod(aux, 0o600)
+                except OSError:
+                    pass
 
     # -- migrações ---------------------------------------------------------
     def migrate(self) -> None:
@@ -42,7 +72,11 @@ class Database:
         else:
             row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
             applied = int(row[0]) if row else 0
-        if applied >= SCHEMA_VERSION:
+        if applied > SCHEMA_VERSION:
+            raise ValueError(
+                f"banco criado por versão mais nova do aplicativo (esquema {applied} > {SCHEMA_VERSION}); atualize o Korvetlia"
+            )
+        if applied == SCHEMA_VERSION:
             return
         files = sorted(MIGRATIONS_DIR.glob("*.sql")) if MIGRATIONS_DIR else []
         if files:
@@ -119,17 +153,14 @@ class Database:
     def backup(self, dest: str | Path) -> Path:
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
+        _private_file(dest)
         target = sqlite3.connect(str(dest))
         try:
             with target:
                 self.conn.backup(target)
         finally:
             target.close()
-        if os.name == "posix":
-            try:
-                os.chmod(dest, 0o600)
-            except OSError:
-                pass
+        _private_file(dest)
         return dest
 
     def restore(self, source: str | Path) -> None:
@@ -142,6 +173,9 @@ class Database:
             ok = tmp.execute("PRAGMA integrity_check").fetchone()[0]
             if ok != "ok":
                 raise ValueError(f"backup inválido: integrity_check={ok}")
+            fk = tmp.execute("PRAGMA foreign_key_check").fetchall()
+            if fk:
+                raise ValueError(f"backup inválido: foreign_key_check com {len(fk)} violação(ões)")
             has_meta = tmp.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='meta'").fetchone()
             if not has_meta:
                 raise ValueError("backup sem tabela meta")

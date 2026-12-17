@@ -11,9 +11,13 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
+import os
+import tempfile
 import zipfile
 from pathlib import Path
 
+from core.domain.dates import validate_date_opt
+from core.domain.sanitize import csv_safe
 from core.repositories.database import Database, new_id
 
 # entidade -> (tabela, colunas exportáveis/importáveis, chave de duplicidade)
@@ -46,13 +50,6 @@ ALIASES = {
 }
 
 
-def csv_safe(value):
-    """Neutraliza injeção de fórmula em CSV (OWASP: prefixar com ')."""
-    if isinstance(value, str) and value[:1] in ("=", "+", "-", "@", "\t", "\r"):
-        return "'" + value
-    return value
-
-
 class ImportExportService:
     def __init__(self, db: Database):
         self.db = db
@@ -81,24 +78,38 @@ class ImportExportService:
         return Path(dest)
 
     def export_backup_zip(self, dest: str | Path) -> Path:
-        """ZIP com o SQLite + manifesto (versão do esquema e SHA-256)."""
+        """ZIP com o SQLite + manifesto (versão do esquema e SHA-256).
+
+        Arquivos temporários privados (0600) no diretório de destino e troca
+        atômica (os.replace) para nunca deixar um backup parcial/corrompido.
+        """
         dest = Path(dest)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_suffix(".tmp.sqlite3")
-        self.db.backup(tmp)
+        fd, tmp_db = tempfile.mkstemp(prefix=".korvetlia-db-", suffix=".sqlite3", dir=str(dest.parent))
+        os.close(fd)
+        fd2, tmp_zip = tempfile.mkstemp(prefix=".korvetlia-bkp-", suffix=".zip", dir=str(dest.parent))
+        os.close(fd2)
         try:
-            data = tmp.read_bytes()
+            self.db.backup(tmp_db)
+            data = Path(tmp_db).read_bytes()
             manifest = {
                 "app": "korvetlia-community",
                 "schema_version": self.db.schema_version(),
                 "sha256": hashlib.sha256(data).hexdigest(),
                 "bytes": len(data),
             }
-            with zipfile.ZipFile(dest, "w", zipfile.ZIP_DEFLATED) as z:
+            with zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as z:
                 z.writestr("korvetlia-backup.sqlite3", data)
                 z.writestr("manifest.json", json.dumps(manifest, indent=2))
+            if os.name == "posix":
+                try:
+                    os.chmod(tmp_zip, 0o600)
+                except OSError:
+                    pass
+            os.replace(tmp_zip, dest)
         finally:
-            tmp.unlink(missing_ok=True)
+            Path(tmp_db).unlink(missing_ok=True)
+            Path(tmp_zip).unlink(missing_ok=True)
         return dest
 
     def restore_backup_zip(self, source: str | Path) -> dict:
@@ -116,17 +127,28 @@ class ImportExportService:
             manifest_raw = z.read("manifest.json")
             if len(manifest_raw) > 1024 * 1024:
                 raise ValueError("manifesto do backup maior que o esperado")
-            manifest = json.loads(manifest_raw)
-            if int(manifest.get("bytes") or 0) != info.file_size:
+            try:
+                manifest = json.loads(manifest_raw)
+            except (ValueError, UnicodeDecodeError) as exc:
+                raise ValueError("manifesto do backup não é JSON válido") from exc
+            if not isinstance(manifest, dict):
+                raise ValueError("manifesto do backup inválido (esperado objeto JSON)")
+            try:
+                declared_bytes = int(manifest.get("bytes") or 0)
+            except (TypeError, ValueError) as exc:
+                raise ValueError("manifesto do backup inválido (campo bytes)") from exc
+            if declared_bytes != info.file_size:
                 raise ValueError("manifesto não confere com o tamanho do banco no ZIP")
             data = z.read(info)
         if hashlib.sha256(data).hexdigest() != manifest.get("sha256"):
             raise ValueError("SHA-256 do backup não confere com o manifesto")
-        if len(data) > MAX_BACKUP_BYTES or int(manifest.get("bytes") or 0) != len(data):
+        if len(data) > MAX_BACKUP_BYTES or declared_bytes != len(data):
             raise ValueError("backup excede o limite de tamanho ou o manifesto não confere com os bytes")
-        tmp = Path(str(source) + ".restore.sqlite3")
-        tmp.write_bytes(data)
+        fd, tmp_name = tempfile.mkstemp(prefix=".korvetlia-restore-", suffix=".sqlite3", dir=str(source.parent))
+        tmp = Path(tmp_name)
         try:
+            with os.fdopen(fd, "wb") as fh:
+                fh.write(data)
             self.db.restore(tmp)
         finally:
             tmp.unlink(missing_ok=True)
@@ -155,9 +177,18 @@ class ImportExportService:
             raw = json.loads(path.read_text(encoding="utf-8-sig"))
             if isinstance(raw, dict) and "columns" in raw and "rows" in raw:
                 # envelope gerado por core.exports (exportação plana): volta a registros
-                raw = [dict(zip(raw["columns"], row)) for row in raw["rows"]]
+                if not isinstance(raw["columns"], list) or not isinstance(raw["rows"], list):
+                    raise ValueError("JSON envelope inválido (columns/rows devem ser listas)")
+                normalized = []
+                for row in raw["rows"]:
+                    if not isinstance(row, list):
+                        raise ValueError("JSON envelope inválido: linha não é uma lista")
+                    normalized.append(dict(zip(raw["columns"], row)))
+                raw = normalized
             if not isinstance(raw, list):
                 raise ValueError("JSON deve ser uma lista de registros")
+            if not all(isinstance(r, dict) for r in raw):
+                raise ValueError("JSON deve ser uma lista de objetos (registros)")
             return [self._normalize(r) for r in raw]
         if suffix == ".csv":
             with path.open(newline="", encoding="utf-8-sig") as fh:
@@ -169,13 +200,18 @@ class ImportExportService:
         raise ValueError(f"formato não suportado para importação direta: {suffix} (use CSV, JSON, ODS, XLSX ou XML)")
 
     def _xml_rows(self, path: Path) -> list[dict]:
-        """XML de registros (filhos da raiz = registros; netos = campos). DOCTYPE recusado (XXE)."""
+        """XML de registros (filhos da raiz = registros; netos = campos). DOCTYPE/ENTITY recusados (XXE)."""
         import xml.etree.ElementTree as ET
 
         data = path.read_bytes()
-        if b"<!DOCTYPE" in data:
-            raise ValueError("XML com DOCTYPE recusado (proteção contra XXE)")
-        root = ET.fromstring(data)
+        # remove NULs para detectar também XML em UTF-16/UTF-32; rejeita DTD/entidades
+        probe = data.replace(b"\x00", b"").upper()
+        if b"<!DOCTYPE" in probe or b"<!ENTITY" in probe:
+            raise ValueError("XML com DOCTYPE/ENTITY recusado (proteção contra XXE)")
+        try:
+            root = ET.fromstring(data)
+        except ET.ParseError as exc:
+            raise ValueError(f"XML inválido: {exc}") from exc
         rows = []
         for rec in root:
             row = {}
@@ -328,6 +364,8 @@ class ImportExportService:
 
     @staticmethod
     def _normalize(row: dict) -> dict:
+        if not isinstance(row, dict):
+            raise ValueError("registro inválido: esperado objeto com campos")
         out = {}
         for k, v in row.items():
             key = ALIASES.get(str(k).strip().lower(), str(k).strip().lower())
@@ -342,6 +380,8 @@ class ImportExportService:
             "products": {"kind": ("product", "service")},
             "categories": {"kind": ("party", "product", "financial")},
         }
+        if entity == "categories" and not str(r.get("kind", "")).strip():
+            return "kind é obrigatório para categories (party|product|financial)"
         for field, allowed in enums.get(entity, {}).items():
             value = str(r.get(field, "")).strip()
             if value and value not in allowed:
@@ -406,6 +446,11 @@ class ImportExportService:
         if dup_rows and not skip_duplicates:
             raise ValueError(f"importação abortada: {len(dup_rows)} duplicado(s)")
         inserted = 0
+        defaults = {
+            "parties": {"kind": "customer"},
+            "products": {"kind": "product", "unit": "un"},
+            "categories": {},
+        }[entity]
         with self.conn:
             for i, r in enumerate(rows, start=1):
                 if i in dup_rows:
@@ -415,6 +460,8 @@ class ImportExportService:
                     v = r.get(c, "")
                     if c in ("price_cents", "cost_cents", "stock_milli"):
                         v = int(v) if str(v).strip() not in ("", None) else 0
+                    elif c in defaults and str(v).strip() == "":
+                        v = defaults[c]
                     vals.append(v)
                 self.conn.execute(
                     f"INSERT INTO {entity}(id,{','.join(cols)}) VALUES({','.join('?' * (len(cols) + 1))})",
@@ -444,10 +491,14 @@ class ImportExportService:
             raw_amt = field("TRNAMT").replace(",", ".")
             if len(raw_date) != 8 or not raw_amt:
                 continue
-            cents = int((Decimal(raw_amt) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            try:
+                cents = int((Decimal(raw_amt) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+            except Exception:
+                continue
+            iso_date = validate_date_opt(f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}", "data do OFX")
             rows.append(
                 {
-                    "date": f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}",
+                    "date": iso_date,
                     "amount_cents": cents,
                     "description": field("MEMO") or field("NAME") or field("PAYEE"),
                     "type": field("TRNTYPE"),

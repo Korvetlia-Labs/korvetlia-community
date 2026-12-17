@@ -8,6 +8,8 @@ import json
 import unicodedata
 from pathlib import Path
 
+from core.domain.sanitize import csv_safe
+
 from .dataset import Dataset
 from .pdf import render_pdf
 
@@ -23,9 +25,9 @@ def slugify(text: str) -> str:
 def write_csv(dataset: Dataset, path: Path) -> Path:
     with path.open("w", newline="", encoding="utf-8-sig") as fh:
         writer = csv.writer(fh)
-        writer.writerow(dataset.columns)
+        writer.writerow([csv_safe(c) for c in dataset.columns])
         for row in dataset.rows:
-            writer.writerow(row)
+            writer.writerow([csv_safe(v) for v in row])
     return path
 
 
@@ -81,7 +83,12 @@ def write_xlsx(dataset: Dataset, path: Path) -> Path:
         c.alignment = Alignment(horizontal="center")
     for i, row in enumerate(dataset.rows, start=2):
         for j, value in enumerate(row, start=1):
-            ws.cell(row=i, column=j, value=value)
+            cell = ws.cell(row=i, column=j)
+            cell.value = value
+            if isinstance(value, str):
+                # openpyxl trataria "=..." como fórmula; força célula de texto
+                # (injeção de fórmula em dados importados de terceiros).
+                cell.data_type = "s"
     for j, name in enumerate(dataset.columns, start=1):
         longest = max([len(str(name))] + [len(str(r[j - 1])) for r in dataset.rows[:500]])
         ws.column_dimensions[get_column_letter(j)].width = min(max(longest + 2, 8), 44)

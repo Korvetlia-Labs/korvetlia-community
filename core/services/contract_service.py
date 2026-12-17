@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from core.domain.dates import validate_date_opt
 from core.repositories.database import Database, new_id
 
 STATUSES = ("active", "ended", "cancelled")
@@ -20,6 +21,8 @@ class ContractService:
             raise ValueError("título do contrato é obrigatório")
         if amount_cents < 0:
             raise ValueError("valor do contrato não pode ser negativo")
+        start_date = validate_date_opt(start_date, "data de início")
+        end_date = validate_date_opt(end_date, "data de término")
         if start_date and end_date and end_date < start_date:
             raise ValueError("data de término anterior ao início")
         cid = new_id()
@@ -55,6 +58,8 @@ class ContractService:
     def update_status(self, cid: str, status: str) -> None:
         if status not in STATUSES:
             raise ValueError(f"status inválido: {status} (use active|ended|cancelled)")
+        if not self.get_contract(cid):
+            raise ValueError("contrato não encontrado")
         with self.conn:
             self.conn.execute("UPDATE contracts SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, cid))
             self.db.audit("contract", cid, "status", {"status": status})

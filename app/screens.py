@@ -43,6 +43,7 @@ from core.calculations import (
     price_from_markup,
 )
 from core.domain.money import format_brl, format_qty, parse_money_cents, parse_qty_milli
+from core.i18n import choices, enum_label, normalize_choice
 
 
 class BaseScreen(BoxLayout):
@@ -516,10 +517,18 @@ class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
         self.msg = message_label()
-        self.theme_spinner = selector(text=app.theme_name, values=["light", "dark"], size_hint_y=None, height=dp(42))
+        self.theme_spinner = selector(
+            text=enum_label("theme", app.theme_name), values=choices("theme"), size_hint_y=None, height=dp(42)
+        )
         theme_row = FieldRow("Tema:", self.theme_spinner)
         self.add(theme_row)
-        self.add(action_button("Aplicar tema", lambda *_: app.apply_theme(self.theme_spinner.text), primary=True))
+        self.add(
+            action_button(
+                "Aplicar tema",
+                lambda *_: app.apply_theme(normalize_choice("theme", self.theme_spinner.text, default="light")),
+                primary=True,
+            )
+        )
         self.add(wrap_label(f"Banco de dados local: {app.db_path}", size=sp(13)))
         self.add(section("Exportação / backup"))
         self.path_inp = text_input(str(app.default_export_dir))
@@ -532,7 +541,7 @@ class SettingsScreen(BaseScreen):
             )
         )
         self.add(section("Importar dados (CSV, JSON, ODS, XLSX, XML)"))
-        self.import_entity = selector(text="parties", values=["parties", "products", "categories"])
+        self.import_entity = selector(text=choices("import_entity")[0], values=choices("import_entity"))
         self.import_path = text_input("Caminho completo do arquivo…")
         self.add(FieldRow("Entidade:", self.import_entity))
         self.add(self.import_path)
@@ -587,7 +596,8 @@ class SettingsScreen(BaseScreen):
 
     def _preview_import(self):
         try:
-            rep = self.app.services.import_export.preview_import(self.import_entity.text, self.import_path.text.strip())
+            entity = normalize_choice("import_entity", self.import_entity.text, default="parties")
+            rep = self.app.services.import_export.preview_import(entity, self.import_path.text.strip())
             self.msg.text = (
                 f"Prévia: {rep['total']} linha(s), {rep['valid']} válida(s), "
                 f"{len(rep['errors'])} erro(s), {len(rep['duplicates'])} duplicado(s)."
@@ -597,8 +607,9 @@ class SettingsScreen(BaseScreen):
 
     def _apply_import(self):
         try:
+            entity = normalize_choice("import_entity", self.import_entity.text, default="parties")
             rep = self.app.services.import_export.apply_import(
-                self.import_entity.text, self.import_path.text.strip(), skip_duplicates=True
+                entity, self.import_path.text.strip(), skip_duplicates=True
             )
             self.msg.text = f"Importado: {rep['inserted']} registro(s); {rep['skipped_duplicates']} duplicado(s) ignorado(s)."
         except Exception as exc:
@@ -654,17 +665,18 @@ class SettingsScreen(BaseScreen):
 def build_party_screen(app):
     def save(app_, v, eid):
         kw = {k: v[k] for k in ("document", "email", "phone", "city", "state", "origin", "tags", "notes") if v.get(k) is not None}
+        kind = normalize_choice("party_kind", v.get("kind"), default="customer")
         if eid:
-            app_.services.crm.update_party(eid, name=v["name"], kind=v.get("kind") or "customer", **kw)
+            app_.services.crm.update_party(eid, name=v["name"], kind=kind, **kw)
         else:
-            app_.services.crm.create_party(v["name"], kind=v.get("kind") or "customer", **kw)
+            app_.services.crm.create_party(v["name"], kind=kind, **kw)
 
     return FormListScreen(
         app,
         "CRM — Clientes, fornecedores, leads e empresas",
         [
             ("name", "Nome*", "Nome completo/razão social"),
-            ("kind", "Tipo", "customer|supplier|lead|company|person"),
+            ("kind", "Tipo", "Cliente, fornecedor, lead, empresa, pessoa ou parceiro"),
             ("document", "Documento", "CPF/CNPJ (texto)"),
             ("email", "E-mail", ""),
             ("phone", "Telefone", ""),
@@ -674,7 +686,10 @@ def build_party_screen(app):
             ("tags", "Etiquetas", "separadas por ,"),
             ("notes", "Observações", ""),
         ],
-        loader=lambda a, s: [{**r, "_id": r["id"]} for r in a.services.crm.list_parties(search=s)],
+        loader=lambda a, s: [
+            {**r, "_id": r["id"], "kind": enum_label("party_kind", r["kind"])}
+            for r in a.services.crm.list_parties(search=s)
+        ],
         saver=save,
         formatter=lambda r: f"{r['name']} — {r['kind']} — {r.get('document', '')} — {r.get('email', '')}",
         deleter=lambda a, pid: a.services.crm.archive_party(pid),
@@ -685,11 +700,13 @@ def build_product_screen(app):
     def save(app_, v, eid):
         price = parse_money_cents(v.get("price", "0"))
         cost = parse_money_cents(v.get("cost", "0"))
+        kind = normalize_choice("product_kind", v.get("kind"), default="product")
         if eid:
             app_.services.catalog.update_product(
                 eid,
                 name=v["name"],
                 sku=v["sku"],
+                kind=kind,
                 unit=v.get("unit") or "un",
                 price_cents=price,
                 cost_cents=cost,
@@ -704,11 +721,11 @@ def build_product_screen(app):
             app_.services.catalog.create_product(
                 v["sku"],
                 v["name"],
-                kind=(v.get("kind") or "product").strip() or "product",
+                kind=kind,
                 price_cents=price,
                 cost_cents=cost,
                 unit=v.get("unit") or "un",
-                stock_milli=parse_qty_milli(v.get("stock", "0") or "0") if (v.get("kind") or "product") == "product" else 0,
+                stock_milli=parse_qty_milli(v.get("stock", "0") or "0") if kind == "product" else 0,
                 min_stock_milli=parse_qty_milli(v.get("min_stock", "0") or "0"),
             )
 
@@ -718,7 +735,7 @@ def build_product_screen(app):
         [
             ("sku", "SKU*", "Código único"),
             ("name", "Nome*", ""),
-            ("kind", "Tipo", "product|service"),
+            ("kind", "Tipo", "Produto ou serviço"),
             ("unit", "Unidade", "un, h, kg…"),
             ("price", "Preço (R$)", "0,00"),
             ("cost", "Custo (R$)", "0,00"),
@@ -729,6 +746,7 @@ def build_product_screen(app):
             {
                 **r,
                 "_id": r["id"],
+                "kind": enum_label("product_kind", r["kind"]),
                 "price": format_brl(r["price_cents"]),
                 "cost": format_brl(r["cost_cents"]),
                 "stock": format_qty(r["stock_milli"]),
@@ -747,7 +765,7 @@ def build_finance_screen(app):
         if eid:
             raise ValueError("edição financeira é feita via baixa/estorno/cancelamento (histórico preservado)")
         app_.services.finance.create_entry(
-            v.get("direction") or "receivable",
+            normalize_choice("finance_direction", v.get("direction"), default="receivable"),
             parse_money_cents(v["amount"]),
             description=v.get("description", ""),
             due_date=v.get("due_date", ""),
@@ -804,19 +822,25 @@ def build_finance_screen(app):
         app,
         "Financeiro — contas a receber/pagar e caixa",
         [
-            ("direction", "Tipo", "receivable|payable"),
+            ("direction", "Tipo", "A receber ou A pagar"),
             ("description", "Descrição", ""),
             ("amount", "Valor (R$)", "0,00"),
             ("due_date", "Vencimento", "AAAA-MM-DD"),
         ],
         loader=lambda a, s: [
-            {**r, "_id": r["id"], "amount": format_brl(r["amount_cents"] - r["paid_cents"])}
+            {
+                **r,
+                "_id": r["id"],
+                "amount": format_brl(r["amount_cents"] - r["paid_cents"]),
+                "direction": enum_label("finance_direction", r["direction"]),
+            }
             for r in a.services.finance.list_entries(search=s)
         ],
         saver=save,
         formatter=lambda r: (
             f"{r['number']} — {r['direction']} — {r['description']}"
-            f" — {format_brl(r['amount_cents'])} (pago {format_brl(r['paid_cents'])}) — {r['status']}"
+            f" — {format_brl(r['amount_cents'])} (pago {format_brl(r['paid_cents'])})"
+            f" — {enum_label('finance_status', r['status'])}"
         ),
         extra_actions=[("Baixar valor do campo Valor", settle), ("Cancelar lançamento", cancel)],
         extra_widgets=[account_row, method_row],

@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from core.domain.dates import validate_date_opt
 from core.repositories.database import Database, new_id
 
 STAGES = ("qualification", "proposal", "negotiation", "won", "lost")
@@ -70,6 +71,8 @@ class CrmService:
         kw = {k: v for k, v in kw.items() if k in allowed}
         if not kw:
             return
+        if not self.get_party(party_id):
+            raise ValueError("parte não encontrada")
         if "kind" in kw and kw["kind"] not in PARTY_KINDS:
             raise ValueError(f"tipo de parte inválido: {kw['kind']} (use {'|'.join(PARTY_KINDS)})")
         if "name" in kw:
@@ -126,9 +129,14 @@ class CrmService:
 
     # -- categorias --------------------------------------------------------------
     def create_category(self, kind: str, name: str) -> str:
+        if kind not in ("party", "product", "financial"):
+            raise ValueError("tipo de categoria inválido (use party|product|financial)")
+        clean = str(name).strip()
+        if not clean:
+            raise ValueError("nome da categoria é obrigatório")
         cid = new_id()
         with self.conn:
-            self.conn.execute("INSERT INTO categories(id,kind,name) VALUES(?,?,?)", (cid, kind, name.strip()))
+            self.conn.execute("INSERT INTO categories(id,kind,name) VALUES(?,?,?)", (cid, kind, clean))
         return cid
 
     def list_categories(self, kind: str | None = None):
@@ -154,8 +162,12 @@ class CrmService:
             raise ValueError("valor da oportunidade não pode ser negativo")
         if not 0 <= probability <= 100:
             raise ValueError("probabilidade deve estar entre 0 e 100")
-        oid = new_id()
         status = "won" if stage == "won" else "lost" if stage == "lost" else "open"
+        provided_status = kw.pop("status", None)
+        if provided_status is not None and provided_status != status:
+            raise ValueError("status é derivado da etapa e não pode ser contraditório")
+        expected_close = validate_date_opt(kw.get("expected_close_date", ""), "previsão de fechamento")
+        oid = new_id()
         with self.conn:
             self.conn.execute(
                 """INSERT INTO opportunities(id,party_id,title,stage,value_cents,probability,
@@ -163,13 +175,13 @@ class CrmService:
                 (
                     oid,
                     party_id,
-                    title,
+                    title.strip(),
                     stage,
                     value_cents,
                     probability,
-                    kw.get("expected_close_date", ""),
+                    expected_close,
                     kw.get("source", ""),
-                    kw.get("status", status),
+                    status,
                     kw.get("notes", ""),
                 ),
             )
@@ -224,6 +236,7 @@ class CrmService:
             raise ValueError(f"tipo de atividade inválido: {kind} (use {'|'.join(ACTIVITY_KINDS)})")
         if not title.strip():
             raise ValueError("título da atividade é obrigatório")
+        due_date = validate_date_opt(due_date, "vencimento")
         aid = new_id()
         with self.conn:
             self.conn.execute(
@@ -245,6 +258,8 @@ class CrmService:
         return [dict(r) for r in self.conn.execute(sql, args)]
 
     def complete_activity(self, activity_id: str) -> None:
+        if not self.conn.execute("SELECT 1 FROM activities WHERE id=?", (activity_id,)).fetchone():
+            raise ValueError("atividade não encontrada")
         with self.conn:
             self.conn.execute("UPDATE activities SET done=1 WHERE id=?", (activity_id,))
             self.db.audit("activity", activity_id, "complete", {})

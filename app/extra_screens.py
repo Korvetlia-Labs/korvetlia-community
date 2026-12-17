@@ -14,6 +14,7 @@ from app.theme import CURRENT
 from app.ui import ButtonRow, FieldRow, action_button, message_label, selector, text_input, wrap_label
 from core.domain.labels import unique_party_labels as _party_labels
 from core.domain.money import format_brl, parse_money_cents, parse_qty_milli
+from core.i18n import choices, enum_label, normalize_choice
 
 
 class PurchasesScreen(BaseScreen):
@@ -36,6 +37,7 @@ class PurchasesScreen(BaseScreen):
             ButtonRow(
                 action_button("Criar compra (1 item)", lambda *_: self._create(), primary=True),
                 action_button("Confirmar selecionada", lambda *_: self._confirm()),
+                action_button("Cancelar compra selecionada", lambda *_: self._cancel()),
                 action_button("Atualizar listas", lambda *_: self._reload()),
             )
         )
@@ -67,7 +69,7 @@ class PurchasesScreen(BaseScreen):
         for pu in purchases:
             text = (
                 f"{pu['number']} — {pu.get('supplier_name') or 'sem fornecedor'} — "
-                f"{format_brl(pu['total_cents'])} — {pu['status']}"
+                f"{format_brl(pu['total_cents'])} — {enum_label('purchase_status', pu['status'])}"
             )
             self.list_box.add_widget(action_button(text, partial(lambda *_a, pid=pu["id"], t=text: self._select(pid, t))))
 
@@ -113,6 +115,18 @@ class PurchasesScreen(BaseScreen):
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
+    def _cancel(self):
+        if not self.selected:
+            self.msg.text = "Selecione uma compra na lista antes de cancelar."
+            return
+        try:
+            self.app.services.sales.cancel_purchase(self.selected)
+            self.msg.text = "Compra cancelada (estoque e pagável revertidos quando aplicável)."
+            self.selected = None
+            self._reload()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
 
 class OpportunitiesScreen(BaseScreen):
     """Pipeline de oportunidades do CRM."""
@@ -125,8 +139,9 @@ class OpportunitiesScreen(BaseScreen):
         self.party_spin = selector(text="(sem cliente)")
         self.title_inp = text_input("Título da oportunidade")
         self.value_inp = text_input("Valor (R$)")
-        self.stage_spin = selector(text=self.STAGES[0], values=self.STAGES)
-        self.move_spin = selector(text=self.STAGES[0], values=self.STAGES)
+        stage_labels = choices("opportunity_stage")
+        self.stage_spin = selector(text=stage_labels[0], values=stage_labels)
+        self.move_spin = selector(text=stage_labels[0], values=stage_labels)
         self.add(_row("Cliente:", self.party_spin))
         self.add(_row("Título:", self.title_inp))
         self.add(_row("Valor:", self.value_inp))
@@ -164,7 +179,8 @@ class OpportunitiesScreen(BaseScreen):
         for o in opps:
             text = (
                 f"{o['title']} — {o.get('party_name') or 'sem cliente'} — "
-                f"{format_brl(o['value_cents'])} — {o['stage']} ({o['status']})"
+                f"{format_brl(o['value_cents'])} — {enum_label('opportunity_stage', o['stage'])}"
+                f" ({enum_label('opportunity_status', o['status'])})"
             )
             self.list_box.add_widget(action_button(text, partial(lambda *_a, oid=o["id"], t=text: self._select(oid, t))))
 
@@ -179,7 +195,7 @@ class OpportunitiesScreen(BaseScreen):
                 self.title_inp.text.strip(),
                 party_id=party_id,
                 value_cents=parse_money_cents(self.value_inp.text or "0"),
-                stage=self.stage_spin.text,
+                stage=normalize_choice("opportunity_stage", self.stage_spin.text, default="qualification"),
             )
             self.selected = oid
             self.msg.text = "Oportunidade criada."
@@ -193,8 +209,9 @@ class OpportunitiesScreen(BaseScreen):
             self.msg.text = "Selecione uma oportunidade na lista primeiro."
             return
         try:
-            self.app.services.crm.move_opportunity(self.selected, self.move_spin.text)
-            self.msg.text = f"Etapa atualizada: {self.move_spin.text}"
+            stage = normalize_choice("opportunity_stage", self.move_spin.text, default="qualification")
+            self.app.services.crm.move_opportunity(self.selected, stage)
+            self.msg.text = f"Etapa atualizada: {enum_label('opportunity_stage', stage)}"
             self._reload()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
@@ -208,7 +225,7 @@ class AccountsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Contas financeiras e transferências", **kw)
         self.name_inp = text_input("Nome da nova conta (ex.: Caixa)")
-        self.kind_spin = selector(text=self.KINDS[0], values=self.KINDS)
+        self.kind_spin = selector(text=enum_label("account_kind", self.KINDS[0]), values=choices("account_kind"))
         self.opening_inp = text_input("Saldo inicial (R$)")
         self.add(FieldRow("Nome:", self.name_inp))
         self.add(FieldRow("Tipo:", self.kind_spin))
@@ -251,7 +268,10 @@ class AccountsScreen(BaseScreen):
             balance = self.app.services.finance.account_balance(a["id"])
             total += balance
             self.list_box.add_widget(
-                wrap_label(f"{a['name']} [{a['kind']}] — saldo {format_brl(balance)}", size=sp(14))
+                wrap_label(
+                    f"{a['name']} [{enum_label('account_kind', a['kind'])}] — saldo {format_brl(balance)}",
+                    size=sp(14),
+                )
             )
         self.list_box.add_widget(wrap_label(f"Total: {format_brl(total)}", bold=True, size=sp(14), color=CURRENT["primary_text"]))
 
@@ -259,7 +279,7 @@ class AccountsScreen(BaseScreen):
         try:
             self.app.services.finance.create_account(
                 self.name_inp.text.strip(),
-                kind=self.kind_spin.text,
+                kind=normalize_choice("account_kind", self.kind_spin.text, default="bank"),
                 opening_balance_cents=parse_money_cents(self.opening_inp.text or "0"),
             )
             self.msg.text = "Conta criada."
