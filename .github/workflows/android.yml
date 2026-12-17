@@ -85,7 +85,8 @@ jobs:
           trap 'rm -f release.keystore' EXIT
           # 1) APK de produção assinado
           sed -i '/^android.release_artifact/d' buildozer.spec
-          echo "android.release_artifact = apk" >> buildozer.spec
+          sed -i '/^version = /a android.release_artifact = apk' buildozer.spec
+          grep -q '^android.release_artifact = apk' buildozer.spec
           yes | buildozer android release
           APK=$(find bin -name '*-release.apk' | head -1)
           test -n "$APK"
