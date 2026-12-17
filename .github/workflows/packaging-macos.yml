@@ -64,7 +64,7 @@ jobs:
             --add-data "schema:schema" --add-data "libraries:libraries" --add-data "assets:assets" \
             app/main.py
           ls dist/
-          codesign --force --deep --sign - "dist/Korvetlia Community.app" || true
+          codesign --force --deep --sign - "dist/Korvetlia Community.app"
           codesign --verify --deep --strict "dist/Korvetlia Community.app" && echo "assinatura ad-hoc OK"
       - name: Smoke test do .app (binário interno, sem janela)
         run: |
@@ -133,8 +133,17 @@ jobs:
           unzip -q "$ARM_ZIP" -d work/arm
           unzip -q "$INTEL_ZIP" -d work/intel
           python3 packaging/macos/universal2_merge.py "work/arm/Korvetlia Community.app" "work/intel/Korvetlia Community.app" "work/universal/Korvetlia Community.app"
-          codesign --force --deep --sign - "work/universal/Korvetlia Community.app"
-          file "work/universal/Korvetlia Community.app/Contents/MacOS/Korvetlia Community"
+          # Assina cada Mach-O de dentro para fora e depois o bundle (sem --deep:
+          # o --deep tropeça em diretórios de metadados como *.dist-info).
+          APP="work/universal/Korvetlia Community.app"
+          find "$APP/Contents" -type f -print0 | while IFS= read -r -d '' f; do
+            if file -b "$f" | grep -q "Mach-O"; then
+              codesign --force --sign - "$f"
+            fi
+          done
+          codesign --force --sign - "$APP"
+          codesign --verify --strict "$APP" && echo "Universal2 assinado ad-hoc OK"
+          file "$APP/Contents/MacOS/Korvetlia Community"
           hdiutil create -volname "Korvetlia Community" -srcfolder "work/universal/Korvetlia Community.app" -ov -format UDZO \
             "korvetlia-community-${VERSION}-macos-universal2.dmg"
           mkdir -p pkgroot && cp -R "work/universal/Korvetlia Community.app" pkgroot/
