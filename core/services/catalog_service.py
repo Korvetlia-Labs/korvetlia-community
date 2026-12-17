@@ -30,6 +30,9 @@ class CatalogService:
         stock = 0 if kind == "service" else int(kw.get("stock_milli", 0))
         if stock < 0:
             raise ValueError("estoque inicial não pode ser negativo")
+        min_stock = int(kw.get("min_stock_milli", 0))
+        if min_stock < 0:
+            raise ValueError("estoque mínimo não pode ser negativo")
         pid = new_id()
         with self.conn:
             self.conn.execute(
@@ -45,7 +48,7 @@ class CatalogService:
                     price_cents,
                     cost_cents,
                     stock,
-                    kw.get("min_stock_milli", 0),
+                    min_stock,
                     kw.get("description", ""),
                 ),
             )
@@ -165,7 +168,8 @@ class CatalogService:
         return [
             dict(r)
             for r in self.conn.execute(
-                "SELECT * FROM products WHERE kind='product' AND active=1 AND stock_milli <= min_stock_milli ORDER BY name"
+                "SELECT * FROM products WHERE kind='product' AND active=1 "
+                "AND min_stock_milli > 0 AND stock_milli <= min_stock_milli ORDER BY name"
             )
         ]
 

@@ -24,6 +24,7 @@ os.environ["KORVETLIA_DB"] = str(TMP / "ui.db")
 from kivy.clock import Clock  # noqa: E402
 from kivy.core.window import Window  # noqa: E402
 from kivy.uix.button import Button  # noqa: E402
+from kivy.uix.label import Label  # noqa: E402
 from kivy.uix.popup import Popup  # noqa: E402
 from kivy.uix.textinput import TextInput  # noqa: E402
 
@@ -128,13 +129,19 @@ class FuncApp(KorvetliaApp):
         s.inputs["kind"].text = "product"
         s.inputs["price"].text = "10,50"
         s.inputs["stock"].text = "3"
+        s.inputs["min_stock"].text = "8"
         s._save()
         prod = self.services.catalog.get_by_sku("UI-1")
-        check(prod and prod["price_cents"] == 1050 and prod["stock_milli"] == 3000, "cria produto com preço/estoque")
-        s._select({**prod, "_id": prod["id"], "price": "10,50", "cost": "0,00"})
+        check(
+            prod and prod["price_cents"] == 1050 and prod["stock_milli"] == 3000 and prod["min_stock_milli"] == 8000,
+            "cria produto com preço/estoque/mínimo",
+        )
+        check([p["sku"] for p in self.services.catalog.low_stock()] == ["UI-1"], "produto abaixo do mínimo listado")
+        s._select({**prod, "_id": prod["id"], "price": "10,50", "cost": "0,00", "min_stock": "8"})
         s.inputs["price"].text = "12,00"
         s._save()
-        check(self.services.catalog.get_product(prod["id"])["price_cents"] == 1200, "edita preço")
+        updated = self.services.catalog.get_product(prod["id"])
+        check(updated["price_cents"] == 1200 and updated["min_stock_milli"] == 8000, "edita preço preservando estoque mínimo")
 
     def step_sales(self):
         print("\n[Vendas]")
@@ -218,6 +225,9 @@ class FuncApp(KorvetliaApp):
         s.count_inputs[pid].text = "7"
         s._apply()
         check(self.services.catalog.get_product(pid)["stock_milli"] == 7000, "aplica contagem física")
+        dash = self.go("dashboard")
+        check("Produtos em estoque baixo: 1" in dash.info.text, "painel conta estoque baixo")
+        check("UI-1" in s.low_label.text, "inventário lista produto em estoque baixo")
 
     def step_statement(self):
         print("\n[Extrato]")
@@ -310,47 +320,110 @@ class FuncApp(KorvetliaApp):
 
     def step_library(self):
         print("\n[Biblioteca]")
+        from app.markdown_view import MarkdownBody
+
         path = TMP / "exports"
         self.default_export_dir = path
+
+        def clean_popups():
+            for pop in [w for w in Window.children if isinstance(w, Popup)]:
+                pop.dismiss(animation=False)
+
+        def last_popup():
+            return next(w for w in Window.children if isinstance(w, Popup))
+
         for kind in ("templates", "kits"):
+            expected = 21 if kind == "templates" else 12
             s = self.go(kind)
+            s.search_inp.text = ""
+            s.cat.text = "Todas"
             s.refresh()
             items = self.services.library.list_items(kind)
-            check(len(items) > 0, f"{kind}: {len(items)} itens listados")
-            check(len([w for w in s.official_box.children if isinstance(w, Button)]) == len(items), f"{kind}: todos aparecem na tela")
-            item = items[0]
-            before = len(self.services.library.favorite_ids(kind))
-            s._fav(item)
-            check(len(self.services.library.favorite_ids(kind)) == before + 1, f"{kind}: favorita")
-            s._fav(item)
-            s._export_official(item)
-            check(any(path.iterdir()), f"{kind}: exporta .md oficial")
-            s._open_official(item)
-            popups = [w for w in Window.children if isinstance(w, Popup)]
-            check(bool(popups), f"{kind}: abre detalhe oficial")
-            for pop in popups:
-                pop.dismiss()
-            # ciclo do usuário: usar -> editar pela UI -> duplicar -> excluir
-            s._use(item)
-            users = self.services.library.list_user_templates(source_kind=kind)
-            check(len(users) == 1, f"{kind}: cria cópia editável")
-            s._edit_user(users[0])
-            popup = next(
-                w for w in Window.children if isinstance(w, Popup) and any(isinstance(x, TextInput) for x in walk(w))
+            check(len(items) == expected, f"{kind}: {len(items)} itens listados")
+            check(
+                len([w for w in s.official_box.children if isinstance(w, Button)]) == len(items),
+                f"{kind}: todos aparecem na tela",
             )
+            # busca por conteúdo pela interface
+            term = "Não confunda competência com caixa" if kind == "templates" else "Rotina do MEI"
+            s.search_inp.text = term
+            s.refresh()
+            shown = [w for w in s.official_box.children if isinstance(w, Button)]
+            check(len(shown) == 1, f"{kind}: busca por conteúdo filtra na tela")
+            s.search_inp.text = ""
+            s.cat.text = "Todas"
+            s.refresh()
+
+            item = items[0]
+            # pré-visualização renderizada (sem markdown cru) e ações reais do popup
+            s._open_official(item)
+            popup = last_popup()
+            check(any(isinstance(w, MarkdownBody) for w in walk(popup)), f"{kind}: pré-visualização renderizada")
+            check(
+                not any(isinstance(w, Label) and "| ---" in str(getattr(w, "text", "")) for w in walk(popup)),
+                f"{kind}: sem markdown cru na prévia",
+            )
+            before = len(self.services.library.favorite_ids(kind))
+            press(popup, "Favoritar")
+            check(len(self.services.library.favorite_ids(kind)) == before + 1, f"{kind}: favorita pelo popup")
+            clean_popups()
+
+            s._open_official(item)
+            press(last_popup(), "Exportar .md")
+            check(any(path.iterdir()), f"{kind}: exporta .md oficial")
+            clean_popups()
+
+            s._open_official(item)
+            press(last_popup(), "Usar")
+            users = self.services.library.list_user_templates(source_kind=kind)
+            check(len(users) == 1, f"{kind}: cria cópia editável pelo popup")
+            clean_popups()
+
+            # o filtro de categoria vale para o catálogo oficial e para "Meus"
+            other = next(c for c in s.cat.values if c not in ("Todas", item["category"]))
+            s.cat.text = other
+            s.refresh()
+            check(not [w for w in s.user_box.children if isinstance(w, Button)], f"{kind}: filtro de categoria em Meus funciona")
+            s.cat.text = item["category"]
+            s.refresh()
+            check(bool([w for w in s.user_box.children if isinstance(w, Button)]), f"{kind}: cópia aparece na categoria certa")
+            s.cat.text = "Todas"
+            s.refresh()
+
+            # editar pela UI (popup real) e salvar
+            user_btn = next(w for w in s.user_box.children if isinstance(w, Button))
+            user_btn.dispatch("on_press")
+            popup = last_popup()
             inputs = [w for w in walk(popup) if isinstance(w, TextInput)]
             next(w for w in inputs if not w.multiline).text = "Editado na UI"
             next(w for w in inputs if w.multiline).text = "# Editado na UI\n"
             press(popup, "Salvar")
             edited = self.services.library.list_user_templates(source_kind=kind)[0]
-            check(edited["name"] == "Editado na UI" and "Editado" in edited["content"], f"{kind}: edita pela UI")
-            s._duplicate_user(edited["id"])
-            check(len(self.services.library.list_user_templates(source_kind=kind)) == 2, f"{kind}: duplica")
-            s._export_user(edited["id"])
+            check(edited["name"] == "Editado na UI" and "Editado" in edited["content"], f"{kind}: edita e salva pela UI")
+            check(s.msg.text.endswith("salvo."), f"{kind}: mensagem de salvo ({s.msg.text})")
+            clean_popups()
+
+            # exportar cópia pela UI
+            user_btn = next(w for w in s.user_box.children if isinstance(w, Button))
+            user_btn.dispatch("on_press")
+            press(last_popup(), "Exportar .md")
             check(any(path.glob("editado-na-ui.md")), f"{kind}: exporta cópia")
-            for u in self.services.library.list_user_templates(source_kind=kind):
-                s._delete_user(u["id"])
-            check(not self.services.library.list_user_templates(source_kind=kind), f"{kind}: exclui")
+            clean_popups()
+
+            # duplicar cópia pela UI
+            user_btn = next(w for w in s.user_box.children if isinstance(w, Button))
+            user_btn.dispatch("on_press")
+            press(last_popup(), "Duplicar")
+            check(len(self.services.library.list_user_templates(source_kind=kind)) == 2, f"{kind}: duplica pela UI")
+            clean_popups()
+
+            # excluir todas as cópias pela UI
+            while self.services.library.list_user_templates(source_kind=kind):
+                user_btn = next(w for w in s.user_box.children if isinstance(w, Button))
+                user_btn.dispatch("on_press")
+                press(last_popup(), "Excluir")
+                clean_popups()
+            check(not self.services.library.list_user_templates(source_kind=kind), f"{kind}: exclui pela UI")
 
     def step_export(self):
         print("\n[Exportar dados]")

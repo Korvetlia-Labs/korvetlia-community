@@ -17,7 +17,7 @@
 |  |  |  |  |  |  |
 
 ## Notas e exemplo
-Locações são registradas como vendas (pedido/OS) com conta a receber vinculada; o bem NÃO sai de estoque se for patrimônio — use produto/serviço de locação conforme seu modelo.
+Registre cada locação como venda (tipo venda) para gerar a conta a receber; pedidos e OS servem como reserva/contrato e não geram recebível automático. O bem NÃO sai de estoque se for patrimônio — use produto/serviço de locação conforme seu modelo.
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

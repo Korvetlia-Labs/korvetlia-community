@@ -21,7 +21,7 @@
 | Unidades/mês no equilíbrio = fixos / contribuição |  |
 
 ## Notas e exemplo
-Confira com a calculadora 'Ponto de equilíbrio' do aplicativo (resultado em unidades).
+Confira com a calculadora “Ponto de equilíbrio” do aplicativo (resultado em unidades).
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

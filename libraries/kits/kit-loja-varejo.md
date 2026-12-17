@@ -19,7 +19,7 @@
 | Análise de margem/categorias | Mensal |
 
 ## Notas e exemplo
-Referências: tpl-estoque-inventario, tpl-ordem-compra, tpl-formacao-preco. Itens abaixo do mínimo: relatório de estoque baixo.
+Referências: tpl-estoque-inventario, tpl-ordem-compra, tpl-formacao-preco. Itens abaixo do mínimo: lista de estoque baixo na tela Inventário e contagem no Painel geral.
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

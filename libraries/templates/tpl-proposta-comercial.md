@@ -23,7 +23,7 @@
 | Próximos passos |  |
 
 ## Notas e exemplo
-Registre a proposta como orçamento (ORC) no aplicativo e vincule à oportunidade no CRM.
+Registre a proposta como orçamento (ORC) na tela Vendas do aplicativo e acompanhe a oportunidade correspondente em Oportunidades (CRM).
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

@@ -17,7 +17,7 @@
 | REC-0001 | Empresa X | 2026-01-10 | 1.000,00 | 400,00 | 600,00 | Parcial |
 
 ## Notas e exemplo
-Status sugeridos: Pendente, Parcial, Recebido, Vencido, Cancelado. No aplicativo, use Financeiro → Receber (parcial permitido).
+Status sugeridos: Pendente, Parcial, Recebido, Vencido, Cancelado. No aplicativo, use Financeiro (contas a receber; baixa parcial permitida).
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

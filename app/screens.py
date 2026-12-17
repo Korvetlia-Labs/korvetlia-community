@@ -18,9 +18,9 @@ from kivy.graphics import Color, Line, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.popup import Popup
-from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
+from app.markdown_view import MarkdownBody
 from app.theme import CURRENT, PRIMARY
 from app.ui import (
     BodyScroll,
@@ -130,6 +130,7 @@ class DashboardScreen(BaseScreen):
             f"Compras confirmadas (total): {format_brl(s['purchases_confirmed_cents'])}",
             f"Cadastros ativos: {s['parties_count']}   Produtos/serviços: {s['products_count']}",
             f"Oportunidades abertas: {s['open_opportunities']}",
+            f"Produtos em estoque baixo: {len(self.app.services.catalog.low_stock())}",
             "",
             "Projeção de caixa por vencimento:",
         ]
@@ -312,6 +313,8 @@ class LibraryScreen(BaseScreen):
     def __init__(self, app, kind, title, **kw):
         super().__init__(app, title, **kw)
         self.kind = kind
+        self._user_area = "Meus templates" if kind == "templates" else "Meus kits"
+        self._item_word = "Template" if kind == "templates" else "Kit"
         self.search_inp = text_input("Pesquisar por nome, descrição ou conteúdo…")
         self.search_inp.bind(on_text_validate=lambda *_: self.refresh())
         self.add(self.search_inp)
@@ -329,7 +332,7 @@ class LibraryScreen(BaseScreen):
         self.official_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.official_box.bind(minimum_height=self.official_box.setter("height"))
         self.add(self.official_box)
-        self.add(section("Meus templates (editáveis)"))
+        self.add(section(f"{self._user_area} (editáveis)"))
         self.user_box = BoxLayout(orientation="vertical", spacing=dp(4), size_hint_y=None)
         self.user_box.bind(minimum_height=self.user_box.setter("height"))
         self.add(self.user_box)
@@ -347,7 +350,7 @@ class LibraryScreen(BaseScreen):
         search = self.search_inp.text.strip()
         cat = None if self.cat.text == "Todas" else self.cat.text
         self._fill_official(search, cat)
-        self._fill_user(search)
+        self._fill_user(search, cat)
 
     def _fill_official(self, search, cat):
         self.official_box.clear_widgets()
@@ -366,9 +369,9 @@ class LibraryScreen(BaseScreen):
             if it.get("description"):
                 self.official_box.add_widget(wrap_label(it["description"], size=sp(12), color=CURRENT["muted"]))
 
-    def _fill_user(self, search):
+    def _fill_user(self, search, cat=None):
         self.user_box.clear_widgets()
-        items = self.app.services.library.list_user_templates(search=search, source_kind=self.kind)
+        items = self.app.services.library.list_user_templates(search=search, category=cat, source_kind=self.kind)
         if not items:
             self.user_box.add_widget(
                 wrap_label(
@@ -407,7 +410,7 @@ class LibraryScreen(BaseScreen):
         except Exception as exc:
             content = f"Erro: {exc}"
         scroll = BodyScroll()
-        scroll.body.add_widget(wrap_label(content, size=sp(13)))
+        scroll.body.add_widget(MarkdownBody(content))
 
         def actions(popup):
             return [
@@ -424,10 +427,11 @@ class LibraryScreen(BaseScreen):
         box = BoxLayout(orientation="vertical", spacing=dp(6))
         name_inp = text_input("Nome")
         name_inp.text = it["name"]
-        content_inp = TextInput(text=it["content"], multiline=True)
-        content_inp.background_color = CURRENT["surface"]
-        content_inp.foreground_color = CURRENT["text"]
-        content_inp.cursor_color = PRIMARY
+        content_inp = text_input("Conteúdo", multiline=True)
+        content_inp.text = it["content"]
+        content_inp.size_hint_y = 1
+        content_inp.height = dp(160)
+        content_inp.padding = (dp(6), dp(6))
         box.add_widget(name_inp)
         box.add_widget(content_inp)
 
@@ -435,7 +439,7 @@ class LibraryScreen(BaseScreen):
             def save():
                 try:
                     self.app.services.library.update_user_template(it["id"], name=name_inp.text, content=content_inp.text)
-                    self.msg.text = "Template salvo."
+                    self.msg.text = f"{self._item_word} salvo."
                     self.refresh()
                 except Exception as exc:
                     self.msg.text = f"Erro: {exc}"
@@ -454,7 +458,7 @@ class LibraryScreen(BaseScreen):
     def _use(self, it):
         try:
             uid = self.app.services.library.use_item(self.kind, it["id"])
-            self.msg.text = f"Cópia editável criada em “Meus templates” ({uid[:8]})."
+            self.msg.text = f"Cópia editável criada em “{self._user_area}” ({uid[:8]})."
             self.refresh()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
@@ -462,7 +466,7 @@ class LibraryScreen(BaseScreen):
     def _duplicate_official(self, it):
         try:
             self.app.services.library.use_item(self.kind, it["id"], name=f"{it['name']} (duplicado)")
-            self.msg.text = "Duplicado em “Meus templates”."
+            self.msg.text = f"Duplicado em “{self._user_area}”."
             self.refresh()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
@@ -478,7 +482,7 @@ class LibraryScreen(BaseScreen):
     def _delete_user(self, uid):
         try:
             self.app.services.library.delete_user_template(uid)
-            self.msg.text = "Template excluído."
+            self.msg.text = f"{self._item_word} excluído."
             self.refresh()
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
@@ -683,7 +687,13 @@ def build_product_screen(app):
         cost = parse_money_cents(v.get("cost", "0"))
         if eid:
             app_.services.catalog.update_product(
-                eid, name=v["name"], sku=v["sku"], unit=v.get("unit") or "un", price_cents=price, cost_cents=cost
+                eid,
+                name=v["name"],
+                sku=v["sku"],
+                unit=v.get("unit") or "un",
+                price_cents=price,
+                cost_cents=cost,
+                min_stock_milli=parse_qty_milli(v.get("min_stock", "0") or "0"),
             )
             prod = app_.services.catalog.get_product(eid)
             if prod and prod["kind"] == "product" and v.get("stock", "").strip():
@@ -698,7 +708,8 @@ def build_product_screen(app):
                 price_cents=price,
                 cost_cents=cost,
                 unit=v.get("unit") or "un",
-                stock_milli=parse_qty_milli(v.get("stock", "0")) if (v.get("kind") or "product") == "product" else 0,
+                stock_milli=parse_qty_milli(v.get("stock", "0") or "0") if (v.get("kind") or "product") == "product" else 0,
+                min_stock_milli=parse_qty_milli(v.get("min_stock", "0") or "0"),
             )
 
     return FormListScreen(
@@ -712,6 +723,7 @@ def build_product_screen(app):
             ("price", "Preço (R$)", "0,00"),
             ("cost", "Custo (R$)", "0,00"),
             ("stock", "Estoque atual", "0"),
+            ("min_stock", "Estoque mínimo", "alerta de estoque baixo (0 = sem alerta)"),
         ],
         loader=lambda a, s: [
             {
@@ -720,6 +732,7 @@ def build_product_screen(app):
                 "price": format_brl(r["price_cents"]),
                 "cost": format_brl(r["cost_cents"]),
                 "stock": format_qty(r["stock_milli"]),
+                "min_stock": format_qty(r["min_stock_milli"]),
             }
             for r in a.services.catalog.list_products(search=s)
         ],

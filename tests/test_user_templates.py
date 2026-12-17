@@ -88,3 +88,15 @@ def test_migration_v3_to_v4_preserves_data(tmp_path, monkeypatch):
     assert db.schema_version() == 4
     assert db.conn.execute("SELECT name FROM parties WHERE id='p1'").fetchone()[0] == "Cliente Antigo"
     assert db.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user_templates'").fetchone()
+
+
+def test_update_rejects_empty_content(env):
+    import pytest
+
+    uid = env.library.use_item("templates", "tpl-fluxo-caixa")
+    with pytest.raises(ValueError):
+        env.library.update_user_template(uid, content="   \n")
+    assert env.library.get_user_template(uid)["content"].startswith("# Fluxo de caixa")
+    # apenas renomear continua funcionando e preserva o conteúdo
+    env.library.update_user_template(uid, name="Meu fluxo")
+    assert env.library.get_user_template(uid)["content"].startswith("# Fluxo de caixa")

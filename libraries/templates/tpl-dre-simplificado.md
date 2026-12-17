@@ -14,15 +14,15 @@
 
 | Linha | Valor (R$) |
 |---|---|
-| Receita |  |  |
-| (-) Custos |  |  |
-| (=) Lucro bruto |  |  |
-| (-) Despesas operacionais |  |  |
-| (-) Impostos |  |  |
-| (=) Lucro líquido |  |  |
+| Receita |  |
+| (-) Custos |  |
+| (=) Lucro bruto |  |
+| (-) Despesas operacionais |  |
+| (-) Impostos |  |
+| (=) Lucro líquido |  |
 
 ## Notas e exemplo
-Se as linhas estiverem em colunas diferentes na sua planilha, mantenha a mesma ordem de cálculo.
+No aplicativo, acompanhe entradas e saídas no Painel geral; na planilha, use a aba `Modelo_DRE` para o cálculo gerencial.
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

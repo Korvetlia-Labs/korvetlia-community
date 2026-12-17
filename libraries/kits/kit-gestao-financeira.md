@@ -6,9 +6,9 @@
 
 ## Como utilizar
 
-1. Lance pagar/receber com competência e vencimento.
+1. Lance pagar/receber com vencimento e descrição.
 2. Baixe pagamentos/recebimentos (parciais ok) e transfira entre contas sem gerar receita/despesa.
-3. Feche o mês: conciliação, DRE simplificado, projeção 30/60/90 dias.
+3. Feche o mês: conciliação (Extrato), DRE simplificado (aba `Modelo_DRE`) e projeção de caixa por vencimento (Painel geral).
 
 ## Fechamento financeiro mensal
 

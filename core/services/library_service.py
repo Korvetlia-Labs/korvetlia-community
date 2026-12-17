@@ -4,10 +4,17 @@
 from __future__ import annotations
 
 import json
+import unicodedata
 from pathlib import Path
 
 from core.paths import data_path
 from core.repositories.database import Database, new_id
+
+
+def fold_text(text: str) -> str:
+    """Minúsculas sem acentos: busca "formacao" encontra "Formação"."""
+    norm = unicodedata.normalize("NFKD", str(text or ""))
+    return "".join(ch for ch in norm if not unicodedata.combining(ch)).lower()
 
 
 class LibraryService:
@@ -17,6 +24,7 @@ class LibraryService:
         self.db = db
         self.conn = db.conn
         self._cache: dict[str, list[dict]] = {}
+        self._content_cache: dict[tuple[str, str], str] = {}
 
     def _embedded(self):
         from core.embedded_data import LIBRARY_CATALOGS, LIBRARY_CONTENTS
@@ -37,13 +45,19 @@ class LibraryService:
 
     def list_items(self, kind: str, category: str | None = None, search: str = "", favorites_only: bool = False) -> list[dict]:
         favs = self.favorite_ids(kind)
+        term = fold_text(search.strip()) if search else ""
         items = []
         for it in self._load(kind):
             if category and it.get("category") != category:
                 continue
-            hay = " ".join([it.get("name", ""), it.get("description", ""), " ".join(it.get("tags", []))]).lower()
-            if search and search.lower() not in hay:
-                continue
+            if term:
+                try:
+                    content = self.get_content(kind, it["id"])
+                except Exception:  # item sem conteúdo legível não derruba a busca
+                    content = ""
+                hay = fold_text(" ".join([it.get("name", ""), it.get("description", ""), " ".join(it.get("tags", [])), content]))
+                if term not in hay:
+                    continue
             if favorites_only and it["id"] not in favs:
                 continue
             items.append({**it, "favorite": it["id"] in favs})
@@ -63,15 +77,21 @@ class LibraryService:
         it = self.get_item(kind, item_id)
         if not it:
             raise ValueError("item não encontrado na biblioteca")
+        key = (kind, item_id)
+        if key in self._content_cache:
+            return self._content_cache[key]
         fname = it.get("file", f"{item_id}.md")
         lib_root = data_path("libraries")
         path = lib_root / kind / fname if lib_root else None
         if path is not None and path.exists():
-            return path.read_text(encoding="utf-8")
-        _, contents = self._embedded()
-        if item_id in contents.get(kind, {}):
-            return contents[kind][item_id]
-        raise FileNotFoundError(path)
+            content = path.read_text(encoding="utf-8")
+        else:
+            _, contents = self._embedded()
+            if item_id not in contents.get(kind, {}):
+                raise FileNotFoundError(path)
+            content = contents[kind][item_id]
+        self._content_cache[key] = content
+        return content
 
     def export_item(self, kind: str, item_id: str, dest_dir: str | Path) -> Path:
         dest_dir = Path(dest_dir)
@@ -135,11 +155,12 @@ class LibraryService:
         if category:
             sql += " AND category=?"
             args.append(category)
-        if search:
-            sql += " AND (name LIKE ? OR content LIKE ?)"
-            args += [f"%{search}%"] * 2
         sql += " ORDER BY updated_at DESC, name"
-        return [dict(r) for r in self.conn.execute(sql, args)]
+        rows = [dict(r) for r in self.conn.execute(sql, args)]
+        if search:
+            term = fold_text(search.strip())
+            rows = [r for r in rows if term in fold_text(r["name"] + " " + r["content"])]
+        return rows
 
     def get_user_template(self, uid: str) -> dict | None:
         r = self.conn.execute("SELECT * FROM user_templates WHERE id=?", (uid,)).fetchone()
@@ -153,6 +174,8 @@ class LibraryService:
             return
         if "name" in fields and not str(fields["name"]).strip():
             raise ValueError("nome do template é obrigatório")
+        if "content" in fields and not str(fields["content"]).strip():
+            raise ValueError("conteúdo do template é obrigatório")
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.conn:
             self.conn.execute(

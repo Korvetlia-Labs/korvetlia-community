@@ -133,6 +133,8 @@ class InventoryScreen(BaseScreen):
         super().__init__(app, "Inventário guiado (contagem física)", **kw)
         self.msg = wrap_label("Conte fisicamente, preencha as contagens e aplique. Linhas vazias são ignoradas.", size=sp(13))
         self.add(self.msg)
+        self.low_label = wrap_label("", size=sp(13))
+        self.add(self.low_label)
         self.add(
             ButtonRow(
                 action_button("Recarregar produtos", lambda *_: self._reload()),
@@ -150,6 +152,13 @@ class InventoryScreen(BaseScreen):
     def _reload(self):
         self.box.clear_widgets()
         self.count_inputs = {}
+        low = self.app.services.catalog.low_stock()
+        if low:
+            self.low_label.text = "Estoque baixo (≤ mínimo): " + "; ".join(
+                f"{p['sku']} {p['name']} ({format_qty(p['stock_milli'])}/{format_qty(p['min_stock_milli'])})" for p in low
+            )
+        else:
+            self.low_label.text = "Nenhum produto abaixo ou no estoque mínimo."
         for prod in self.app.services.catalog.list_products(kind="product"):
             inp = text_input("contagem")
             self.count_inputs[prod["id"]] = inp

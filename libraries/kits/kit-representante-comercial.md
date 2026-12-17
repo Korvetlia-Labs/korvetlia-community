@@ -17,7 +17,7 @@
 |  |  |  |  |  |
 
 ## Notas e exemplo
-Decida e documente: comissão sobre venda faturada ou sobre valor efetivamente recebido. Referência: calculadora de comissões.
+Decida e documente: comissão sobre venda faturada ou sobre valor efetivamente recebido. No aplicativo, informe Vendedor e Comissão % na tela Vendas; na planilha, acompanhe a aba `Comissoes`.
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

@@ -17,7 +17,7 @@
 |  |  |  |  |  |  |
 
 ## Notas e exemplo
-Ao final, a diferença total deve ser zero. Nunca ''ajuste'' o saldo sem identificar a causa.
+Ao final, a diferença total deve ser zero. Nunca “ajuste” o saldo sem identificar a causa.
 
 ## Checklist de revisão
 - [ ] Substituir exemplos por dados reais

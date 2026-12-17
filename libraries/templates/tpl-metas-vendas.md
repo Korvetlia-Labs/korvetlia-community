@@ -7,15 +7,15 @@
 ## Como utilizar
 
 1. Defina poucas metas mensuráveis (receita, nº de vendas, conversão, ticket médio) com fonte de dados identificada.
-2. Acompanhe semanalmente no Painel do aplicativo ou na aba `Metas` da planilha.
+2. Acompanhe semanalmente no Painel geral do aplicativo ou na aba `Metas` da planilha.
 3. Ao fechar o período, calcule o desvio e registre a ação para o próximo período (com responsável e data).
 
 ## Metas comerciais
 
 | Indicador | Fórmula / fonte | Meta (mês) | Realizado | Desvio % | Ação corretiva |
 |---|---|---|---|---|---|
-| Receita (R$) | Dashboard: vendas confirmadas | 30000,00 | 27600,00 | -8,00% | Campanha de retorno a clientes antigos |
-| Nº de vendas | Dashboard: contagem | 120 | 110 | -8,33% | Revisar follow-ups parados |
+| Receita (R$) | Painel geral: vendas confirmadas | 30000,00 | 27600,00 | -8,00% | Campanha de retorno a clientes antigos |
+| Nº de vendas | Vendas confirmadas (contagem) | 120 | 110 | -8,33% | Revisar follow-ups parados |
 | Ticket médio (R$) | Receita ÷ nº de vendas | 250,00 | 250,91 | +0,36% | Manter abordagem atual |
 | Conversão (%) | CRM: ganhos ÷ (ganhos + perdidos) | 40% | 35% | -12,50% | Qualificar melhor as propostas |
 

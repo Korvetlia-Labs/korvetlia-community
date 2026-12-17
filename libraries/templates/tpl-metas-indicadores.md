@@ -7,14 +7,14 @@
 ## Como utilizar
 
 1. Defina meta, fórmula e fonte de dados de cada indicador.
-2. Meça mensalmente (dashboard do aplicativo).
+2. Meça mensalmente no Painel geral do aplicativo ou na planilha (aba `Metas`).
 3. Registre ação corretiva quando houver desvio relevante.
 
 ## Metas e indicadores
 
 | Indicador | Fórmula / fonte | Meta (mês) | Realizado | Desvio (%) | Ação corretiva |
 |---|---|---|---|---|---|
-| Receita (R$) | Dashboard: vendas confirmadas |  |  |  |  |
+| Receita (R$) | Painel geral: vendas confirmadas |  |  |  |  |
 | Conversão (%) | CRM: ganhos/(ganhos+perdidos) |  |  |  |  |
 
 ## Notas e exemplo

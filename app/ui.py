@@ -210,18 +210,60 @@ def section(text: str) -> Label:
     return wrap_label(text, bold=True, size=sp(15), color=CURRENT["primary_text"])
 
 
+class TopBoxLayout(BoxLayout):
+    """BoxLayout vertical que empilha os filhos a partir do TOPO.
+
+    O BoxLayout padrão empilha a partir da base; quando o conteúdo é menor que
+    a área visível, sobra um espaço vazio no topo (o conteúdo "afunda").
+    Aqui o primeiro widget adicionado fica no topo e filhos com size_hint_y
+    preenchido dividem o espaço restante.
+    """
+
+    def do_layout(self, *largs):
+        children = self.children
+        pl, pt, pr, pb = self.padding
+        if not children:
+            self.minimum_size = (pl + pr, pt + pb)
+            return
+        spacing = self.spacing
+        avail_w = max(0.0, self.width - pl - pr)
+        fixed_content = sum(c.height for c in children if c.size_hint_y is None)
+        min_w = max([c.width for c in children if c.size_hint_x is None] + [0]) + pl + pr
+        min_h = fixed_content + spacing * (len(children) - 1) + pt + pb
+        self.minimum_size = (min_w, min_h)
+        fixed = fixed_content + spacing * (len(children) - 1)
+        stretch = [c for c in children if c.size_hint_y is not None]
+        stretch_sum = sum(c.size_hint_y for c in stretch) or 1.0
+        extra = max(0.0, self.height - pt - pb - fixed)
+        y = self.y + self.height - pt
+        for child in reversed(children):
+            if child.size_hint_y is None:
+                h = child.height
+            else:
+                h = extra * child.size_hint_y / stretch_sum
+            if child.size_hint_x is None:
+                w = child.width
+            else:
+                w = avail_w * child.size_hint_x
+            child.size = (w, h)
+            y -= h
+            child.pos = (self.x + pl, y)
+            y -= spacing
+
+
 class BodyScroll(ScrollView):
     """Área de rolagem vertical única da tela (evita ScrollView aninhado).
 
-    O conteúdo ocupa no mínimo a altura visível: telas curtas ficam alinhadas
-    ao topo em vez de "flutuar" no rodapé (comportamento padrão do ScrollView).
+    O conteúdo ocupa no mínimo a altura visível e fica alinhado ao TOPO em
+    telas curtas (em vez de "flutuar" no rodapé, comportamento padrão do
+    ScrollView combinado com o empilhamento de baixo para cima do BoxLayout).
     """
 
     def __init__(self, **kw):
         kw.setdefault("size_hint", (1, 1))
         kw.setdefault("bar_width", dp(8))
         super().__init__(**kw)
-        self.body = BoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
+        self.body = TopBoxLayout(orientation="vertical", spacing=dp(8), size_hint_y=None)
         self.add_widget(self.body)
         self.body.bind(minimum_height=self._sync_height)
         self.bind(height=self._sync_height)

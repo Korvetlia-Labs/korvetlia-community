@@ -61,6 +61,10 @@ class DashboardService:
             "parties_count": self._sum("SELECT COUNT(*) FROM parties WHERE archived=0"),
             "products_count": self._sum("SELECT COUNT(*) FROM products WHERE active=1"),
             "open_opportunities": self._sum("SELECT COUNT(*) FROM opportunities WHERE status='open'"),
+            "low_stock_count": self._sum(
+                "SELECT COUNT(*) FROM products WHERE kind='product' AND active=1 "
+                "AND min_stock_milli > 0 AND stock_milli <= min_stock_milli"
+            ),
         }
 
     def cashflow_by_month(self, months_back: int = 6, today: str = "") -> list[dict]:

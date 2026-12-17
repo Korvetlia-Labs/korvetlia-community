@@ -8,7 +8,7 @@
 
 1. Cadastre cada item com SKU único e unidade de medida.
 2. Defina custo completo, preço (com margem) e descrição.
-3. Para produtos, fixe estoque mínimo para alertas.
+3. Para produtos, fixe estoque mínimo (acima de zero) para receber alertas de estoque baixo.
 
 ## Catálogo
 

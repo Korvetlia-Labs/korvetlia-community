@@ -9,7 +9,7 @@
 1. No início do mês, preencha as colunas Previsto (receitas e despesas por categoria).
 2. Durante o mês, lance o Realizado a partir do fluxo de caixa (competência) — nunca do saldo bancário.
 3. No fechamento, calcule o desvio (Realizado − Previsto) e registre a ação corretiva para o próximo mês.
-4. Leve os totais para a aba `Modelo_Orcamento` da planilha ou para o DRE simplificado.
+4. Para projetar o saldo acumulado mês a mês, use a aba `Modelo_Orcamento` da planilha; para o resultado gerencial, use a aba `Modelo_DRE`.
 
 ## Orçamento mensal
 
