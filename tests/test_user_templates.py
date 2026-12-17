@@ -61,3 +61,30 @@ def test_export_user_template_to_markdown(env, tmp_path):
     out = env.library.export_user_template(uid, tmp_path)
     assert out.exists() and out.suffix == ".md"
     assert "Kit para oficinas" in out.read_text(encoding="utf-8")
+
+
+def test_migration_v3_to_v4_preserves_data(tmp_path, monkeypatch):
+    """Um banco da v0.3.0 (esquema 3) abre na v0.4.0 com os dados intactos."""
+    import shutil
+    from pathlib import Path
+
+    import core.repositories.database as dbmod
+    from core.repositories.database import Database
+
+    real = Path(__file__).resolve().parents[1] / "schema" / "migrations"
+    old = tmp_path / "migrations"
+    old.mkdir()
+    for n in (1, 2, 3):
+        src = next(real.glob(f"{n:03d}_*.sql"))
+        shutil.copy(src, old / src.name)
+    monkeypatch.setattr(dbmod, "MIGRATIONS_DIR", old)
+    db = Database(tmp_path / "v3.db")
+    assert db.schema_version() == 3
+    db.conn.execute("INSERT INTO parties(id, kind, name) VALUES('p1','customer','Cliente Antigo')").lastrowid
+    db.conn.commit()
+    db.close()
+    monkeypatch.setattr(dbmod, "MIGRATIONS_DIR", real)
+    db = Database(tmp_path / "v3.db")
+    assert db.schema_version() == 4
+    assert db.conn.execute("SELECT name FROM parties WHERE id='p1'").fetchone()[0] == "Cliente Antigo"
+    assert db.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user_templates'").fetchone()
