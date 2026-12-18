@@ -124,28 +124,27 @@ class LibraryService:
         return dest
 
     @staticmethod
-    def _unique_path(dest: Path, stem: str, suffix: str = ".md") -> Path:
-        """Nunca sobrescreve: acrescenta -2, -3… quando o arquivo já existe."""
-        candidate = dest / f"{stem}{suffix}"
-        n = 2
-        while candidate.exists():
-            candidate = dest / f"{stem}-{n}{suffix}"
-            n += 1
-        return candidate
+    def _write_private(dest: Path, stem: str, content: str, suffix: str = ".md") -> Path:
+        """Grava UTF-8/LF em arquivo 0600 sem sobrescrever e sem corrida.
 
-    @staticmethod
-    def _write_private(path: Path, content: str) -> None:
-        """Grava UTF-8/LF em arquivo temporário 0600 e move atomicamente.
-
-        Falha no meio não deixa arquivo parcial: o temporário é sempre removido.
+        O conteúdo vai para um temporário privado e o nome final é reservado com
+        `os.link` (falha se já existir): duas exportações simultâneas do mesmo
+        nome recebem sufixos distintos. Falha no meio não deixa arquivo parcial.
         """
-        fd, tmp_name = tempfile.mkstemp(prefix=".export-", suffix=".tmp", dir=str(path.parent))
+        fd, tmp_name = tempfile.mkstemp(prefix=".export-", suffix=".tmp", dir=str(dest))
         try:
             with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
                 fh.write(content)
             if os.name == "posix":
                 os.chmod(tmp_name, 0o600)
-            os.replace(tmp_name, path)
+            n = 1
+            while True:
+                candidate = dest / f"{stem}{suffix}" if n == 1 else dest / f"{stem}-{n}{suffix}"
+                try:
+                    os.link(tmp_name, candidate)
+                    return candidate
+                except FileExistsError:
+                    n += 1
         finally:
             Path(tmp_name).unlink(missing_ok=True)
 
@@ -155,9 +154,7 @@ class LibraryService:
         if not it:
             raise ValueError("item não encontrado")
         stem = portable_filename(Path(it.get("file", f"{item_id}.md")).stem, fallback=item_id)
-        out = self._unique_path(dest, stem)
-        self._write_private(out, self.get_content(kind, item_id))
-        return out
+        return self._write_private(dest, stem, self.get_content(kind, item_id))
 
     # -- favoritos (persistidos) ---------------------------------------------
     def favorite_ids(self, kind: str) -> set[str]:
@@ -252,9 +249,7 @@ class LibraryService:
             raise ValueError("template do usuário não encontrado")
         dest = self._prepare_dir(dest_dir)
         stem = portable_filename(item["name"], fallback=uid[:8])
-        out = self._unique_path(dest, stem)
-        self._write_private(out, item["content"])
-        return out
+        return self._write_private(dest, stem, item["content"])
 
     def export_all(self, dest_dir: str | Path) -> dict[str, list[Path]]:
         """Exporta em lote TODOS os templates/kits oficiais e todas as cópias do usuário."""
@@ -264,12 +259,8 @@ class LibraryService:
             key = f"official_{kind}"
             for it in self._load(kind):
                 stem = portable_filename(Path(it.get("file", f"{it['id']}.md")).stem, fallback=it["id"])
-                out = self._unique_path(dest, stem)
-                self._write_private(out, self.get_content(kind, it["id"]))
-                report[key].append(out)
+                report[key].append(self._write_private(dest, stem, self.get_content(kind, it["id"])))
         for item in self.list_user_templates():
             stem = portable_filename(item["name"], fallback=item["id"][:8])
-            out = self._unique_path(dest, stem)
-            self._write_private(out, item["content"])
-            report["user_copies"].append(out)
+            report["user_copies"].append(self._write_private(dest, stem, item["content"]))
         return report

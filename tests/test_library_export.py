@@ -102,7 +102,7 @@ def test_export_error_is_clear_and_leaves_no_partial_file(env, tmp_path, monkeyp
     def failing_replace(src, dst):
         raise OSError("disco cheio")
 
-    monkeypatch.setattr(os, "replace", failing_replace)
+    monkeypatch.setattr(os, "link", failing_replace)
     with pytest.raises(OSError):
         env.library.export_item("templates", "tpl-fluxo-caixa", dest)
     monkeypatch.undo()
@@ -116,3 +116,26 @@ def test_exported_files_are_private(env, tmp_path):
         pytest.skip("permissões POSIX")
     path = env.library.export_item("templates", "tpl-fluxo-caixa", tmp_path)
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+def test_export_is_race_free_under_concurrency(env, tmp_path):
+    """Duas exportações simultâneas do mesmo item nunca sobrescrevem uma à outra."""
+    import threading
+
+    results, errors = [], []
+
+    def worker():
+        try:
+            results.append(env.library.export_item("templates", "tpl-conciliacao", tmp_path))
+        except Exception as exc:  # pragma: no cover - falha deve aparecer no teste
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    for th in threads:
+        th.start()
+    for th in threads:
+        th.join()
+    assert errors == []
+    assert len(results) == len(set(results)) == 8
+    contents = {p.read_text(encoding="utf-8") for p in results}
+    assert len(contents) == 1
