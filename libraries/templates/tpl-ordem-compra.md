@@ -12,9 +12,22 @@
 
 ## Pedido de compra
 
-| Item / SKU | Qtd | Custo unit. (R$) | Total (R$) | Prazo de entrega |
-|---|---|---|---|---|
-|  |  |  |  |  |
+| Campo | Conteúdo |
+|---|---|
+| Nº do pedido |  |
+| Data |  |
+| Comprador (seu negócio) |  |
+| Fornecedor |  |
+| Condições de pagamento |  |
+| Prazo de entrega |  |
+
+## Itens
+
+| Item / SKU | Qtd | Custo unit. (R$) | Total (R$) |
+|---|---|---|---|
+|  |  |  |  |
+
+Subtotal: R$ ______ · Frete: R$ ______ · Desconto: R$ ______ · **Total: R$ ______**
 
 ## Notas e exemplo
 Compras confirmadas no aplicativo geram conta a pagar e entrada de estoque (COM).

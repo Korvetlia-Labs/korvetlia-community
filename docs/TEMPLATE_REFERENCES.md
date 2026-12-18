@@ -48,3 +48,28 @@ copiado: a pesquisa serviu para comparar estrutura, escopo e maturidade.
 Critérios aplicados nesta segunda pesquisa: licença MIT comprovada pela API, relevância funcional,
 maturidade mínima (uso real ou estrutura clara) e ausência de dependência obrigatória de serviços
 externos. Repositórios marcados como MIT apenas no README, sem arquivo de licença, foram descartados.
+
+## Terceira pesquisa (2026-12-18) — benchmarking MIT para a v0.6.0
+
+Busca no GitHub com filtro `license:mit` e verificação da licença pela API oficial
+(`GET /repos/{owner}/{repo}` → `license.spdx_id`) na data. Repositórios com licença não-MIT ou
+`NOASSERTION` foram excluídos (ex.: InvoicePlane aparece como `NOASSERTION` e não foi usado).
+**Nenhum arquivo, texto, fórmula ou código foi copiado**: a análise serviu para comparar
+organização, profundidade e recursos, e as melhorias são implementações originais em pt-BR.
+
+| Projeto | URL | Licença (API) | Estrelas | O que foi analisado | Melhoria adotada (original) |
+|---|---|---|---|---|---|
+| actualbudget/actual | https://github.com/actualbudget/actual | MIT | 30,9k | App financeiro local-first: conciliação, regras de categorização, importação, relatórios, UX de contas | Confirmação de que conciliação/estorno/parciais (já existentes) são o padrão; nenhuma dependência nova |
+| kanboard/kanboard | https://github.com/kanboard/kanboard | MIT | 10,0k | Organização de projetos/tarefas, filtros e navegação | Revisão dos fluxos de Projetos/Tarefas (já cobertos por testes de UI) |
+| KivyMD/KivyMD | https://github.com/KivyMD/KivyMD | MIT | 2,5k | Componentes Material para Kivy (cards, diálogos, chips) | Avaliado e **não adotado**: manteria a dependência extra (regra do projeto de instalação mínima); componentes responsivos próprios seguem |
+| markdown-it/markdown-it-py | https://github.com/executablebooks/markdown-it-py | MIT | 1,4k | Semântica CommonMark de tabelas (pipes escapados, alinhamento) | Parser de tabela do preview agora respeita `\\|` escapado e separadores com espaços |
+| BookStackApp/BookStack | https://github.com/BookStackApp/BookStack | MIT | 19,2k | Organização de documentação: hierarquia, índices, descoberta | `libraries/README.md` com índice, licença, organização e guia de contribuição |
+| copier-org/copier | https://github.com/copier-org/copier | MIT | 3,8k | Templates como projetos versionados com metadados e validação | Metadados do catálogo já validados por teste (id, nome, tags, licença, público) |
+| embeddedartistry/templates | https://github.com/embeddedartistry/templates | MIT | 427 | Templates de documentos open source (README, CONTRIBUTING, SECURITY) | Estrutura de seções do README das bibliotecas |
+| sparksuite/simple-html-invoice-template | https://github.com/sparksuite/simple-html-invoice-template | MIT | 1,7k | Campos de fatura: número, datas, emitente/cliente, itens qtd × unitário, subtotal/impostos/total | `tpl-proposta-comercial` e `tpl-ordem-compra` ganharam tabelas de itens com totais e condições (texto próprio) |
+| silverbulletmd/silverbullet | https://github.com/silverbulletmd/silverbullet | MIT | 6,8k | Base de conhecimento em Markdown: navegação, edição, links | Editor de cópias segue Markdown puro; exportação em lote (.md) corrigida |
+| memos-app/memos (via PyPI/GitHub) | https://github.com/usememos/memos | MIT | — | Notas Markdown minimalistas | Nada adotado (escopo diferente) |
+
+Critérios de exclusão: licença ausente/`NOASSERTION`, licenças não-MIT, projetos arquivados sem
+conteúdo verificável e materiais pagos. Nenhuma atribuição de terceiros é necessária para o
+conteúdo do Community porque nada foi incorporado; os links acima são registros de pesquisa.

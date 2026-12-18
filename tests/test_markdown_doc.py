@@ -73,3 +73,10 @@ def test_markdown_from_real_template_has_readable_blocks(env):
     assert len(tables) == 1 and tables[0]["headers"] == ["Linha", "Valor (R$)"]
     assert len(tables[0]["rows"]) == 6
     assert all(len(r) == 2 for r in tables[0]["rows"])
+
+
+def test_table_cells_with_escaped_pipes():
+    md = "| Item | Obs |\n|---|---|\n| a \\| b | c |\n| d | e \\| f |\n"
+    table = parse_markdown(md)[0]
+    assert table["headers"] == ["Item", "Obs"]
+    assert table["rows"] == [["a | b", "c"], ["d", "e | f"]]

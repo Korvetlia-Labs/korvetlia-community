@@ -29,13 +29,35 @@ def clean_inline(text: str) -> str:
     return text.strip()
 
 
-def _cells(row: str) -> list[str]:
+def _split_row(row: str) -> list[str]:
+    r"""Divide por `|` não escapado; `\|` vira pipe literal (semântica CommonMark)."""
     stripped = row.strip()
     if stripped.startswith("|"):
         stripped = stripped[1:]
-    if stripped.endswith("|"):
+    if stripped.endswith("|") and not stripped.endswith("\\|"):
         stripped = stripped[:-1]
-    return [clean_inline(c) for c in stripped.split("|")]
+    cells: list[str] = []
+    current: list[str] = []
+    escaped = False
+    for ch in stripped:
+        if escaped:
+            current.append("|" if ch == "|" else ch)
+            escaped = False
+        elif ch == "\\":
+            escaped = True
+        elif ch == "|":
+            cells.append("".join(current))
+            current = []
+        else:
+            current.append(ch)
+    if escaped:
+        current.append("\\")
+    cells.append("".join(current))
+    return cells
+
+
+def _cells(row: str) -> list[str]:
+    return [clean_inline(c) for c in _split_row(row)]
 
 
 def _is_separator(cells: list[str]) -> bool:

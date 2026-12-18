@@ -14,13 +14,32 @@
 
 | Campo | Conteúdo |
 |---|---|
+| Nº da proposta |  |
+| Data de emissão |  |
+| Validade |  |
+| Emitente (seu negócio) |  |
 | Cliente / empresa |  |
 | Problema / objetivo |  |
 | Escopo e entregas |  |
-| Investimento (R$) |  |
-| Condições de pagamento |  |
-| Validade |  |
-| Próximos passos |  |
+| Itens fora do escopo |  |
+
+## Itens e investimento
+
+| Descrição do item/serviço | Qtd | Valor unitário (R$) | Total (R$) |
+|---|---|---|---|
+|  |  |  |  |
+
+Subtotal: R$ ______ · Desconto: R$ ______ · Impostos (quando aplicável): R$ ______ ·
+**Total: R$ ______**
+
+## Condições
+
+| Condição | Conteúdo |
+|---|---|
+| Forma de pagamento |  |
+| Prazo de execução |  |
+| Reajuste / multas |  |
+| Próximos passos (aceite) |  |
 
 ## Notas e exemplo
 Registre a proposta como orçamento (ORC) na tela Vendas do aplicativo e acompanhe a oportunidade correspondente em Oportunidades (CRM).
