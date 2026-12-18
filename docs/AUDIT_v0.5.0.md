@@ -82,13 +82,13 @@ LibreOffice, instalação limpa de wheel/sdist em venv separado, `pip-audit --st
 Detalhamento por etapa (BUILD/INSTALL/STARTUP/GUI/FUNCTIONAL/SIGNING/DISTRIBUTION) em
 `docs/PLATFORM_SUPPORT_MATRIX.md`; o resumo verificado é:
 
-- **Android (produção)**: run `50177669663` em `main` — job `android` compilou APK debug, APK
+- **Android (produção)**: runs `50177669663` (main) e `50183653594` (tag v0.5.0) — job `android` compilou APK debug, APK
   release assinado e AAB assinado; `apksigner verify --print-certs` apresentou SHA-256
   `dea08af1…27ed`, idêntico ao certificado do keystore do proprietário; `jarsigner -verify`
   validou o AAB (avisos esperados de certificado próprio self-signed). O job `emulator` instalou
   o **APK release**, abriu o app, testou rotação retrato/paisagem, confirmou processo vivo, banco
   `/data/data/org.korvetlia.community/files/korvetlia.db` e ausência de `FATAL EXCEPTION`.
-- **Windows ARM64 (nativo)**: run `50180959632` no runner `windows-11-arm` — vcpkg compilou
+- **Windows ARM64 (nativo)**: runs `50180959632` (main) e `50183653936` (tag v0.5.0) no runner `windows-11-arm` — vcpkg compilou
   SDL2/GLEW ARM64, Kivy 2.3.2 foi compilado com MSVC ARM64 e suas extensões `_window_sdl2`,
   `_text_sdl2`, `_img_sdl2` carregaram; `--check` nativo retornou
   `CHECK OK app=korvetlia-community schema=4 integrity=ok icon=True`; o ZIP (26 MB, 348 arquivos)
@@ -102,6 +102,25 @@ Detalhamento por etapa (BUILD/INSTALL/STARTUP/GUI/FUNCTIONAL/SIGNING/DISTRIBUTIO
   orientação de abertura do Gatekeeper sem desativar proteções em `docs/INSTALL.md`.
 - **iOS**: workflow gated; IPA instalável depende de credenciais Apple do proprietário; nenhum
   IPA fictício é gerado; alternativas gratuitas e limites legais em `docs/IOS_BUILD.md`.
+
+### Publicação e verificação independente
+
+- Release **v0.5.0** publicada em 2026-12-17 com **30 arquivos** (29 artefatos + `SHA256SUMS.txt`):
+  Linux x86_64/ARM64 (AppImage, DEB, RPM, TAR.GZ + executáveis onefile), Windows x64 (ZIP + EXE),
+  Windows ARM64 (ZIP nativo), macOS ARM64/Intel/Universal2 (DMG, PKG, ZIP), Android (APK release
+  assinado + AAB assinado), planilhas ODS/XLSX, wheel/sdist 0.5.0, `sbom.cdx.json` e
+  `SHA256SUMS.txt`. A v0.4.0 permanece com seus 27 assets e tags antigas intactas.
+- `verify-release.yml` (run `50188271053`) baixou todos os assets e conferiu
+  `OK: 29 assets, todos conferidos contra SHA256SUMS.txt`.
+- Site atualizado e publicado (deploy `50188602345`): página de download com 30 links
+  verificados (todos HTTP 200/302), documentação com INSTALL/AUDIT/BUILD e matriz v0.5.0.
+- Runs da tag (todos verdes): Release `50183653634`, Linux `50183653574`, Windows
+  x64 `50183653630`, macOS `50183653671`, Android `50183653594`, Windows ARM64 `50183653936`.
+- Validação local dos assets publicados: AppImage x86_64 abriu janela real e criou banco schema 4;
+  TAR.GZ `--check` OK; 0 arquivos `libtinfo`/`libreadline` no AppImage; DEB amd64/arm64 com
+  versão 0.5.0; executável ARM64 ELF aarch64; ZIP ARM64 com 348 arquivos e pyds
+  `cp312-win_arm64`; APK release com bibliotecas nativas `libSDL2*.so`; certificado do APK
+  confere com o keystore (`dea08af1…27ed`) e AAB `jar verified.`.
 
 ## 5. Pendências externas (com procedimento)
 

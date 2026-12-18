@@ -32,23 +32,23 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
 
 ## Plataformas (preencher com runs/evidências da tag)
 
-- [ ] Linux x86_64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
-- [ ] Linux ARM64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
-- [ ] Windows x64: BUILD / INSTALL(smoke) / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
-- [x] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / ZIP verificado (run 50180959632); DISTRIBUTION na release
-- [ ] macOS ARM64 / Intel / Universal2: BUILD / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
+- [x] Linux x86_64: BUILD / INSTALL / STARTUP / GUI(Xvfb + AppImage real local) / FUNCTIONAL / DISTRIBUTION (runs 50183653574/50183653634; verify 50188271053)
+- [x] Linux ARM64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION (run 50183653574)
+- [x] Windows x64: BUILD / INSTALL(smoke) / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION (run 50183653630)
+- [x] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / ZIP verificado (runs 50180959632 e 50183653936); DISTRIBUTION na v0.5.0
+- [x] macOS ARM64 / Intel / Universal2: BUILD / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION (run 50183653671)
 - [x] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner, SHA-256 confere com keystore) /
-      INSTALL(emulador) / STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) — run 50177669663;
-      DISTRIBUTION na release
-- [ ] iOS: declarado bloqueado por credenciais Apple (sem IPA fictício); alternativas gratuitas documentadas
+      INSTALL(emulador) / STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) — runs 50177669663 e 50183653594;
+      DISTRIBUTION (APK release + AAB publicados na v0.5.0)
+- [x] iOS: declarado bloqueado por credenciais Apple (sem IPA fictício); alternativas gratuitas documentadas
 
 ## Release e site
 
-- [ ] Tag `v0.5.0` criada e enviada (sem sobrescrever tags antigas)
-- [ ] Release publicada com todos os artefatos reais e `SHA256SUMS.txt` relativo
-- [ ] `verify-release.yml` verde (baixa todos os assets e confere todos os hashes)
-- [ ] Site atualizado (`releases.js`, página de download, documentação) e deploy verde
-- [ ] Links de download do site verificados (HTTP 200/302) e 27+ assets presentes
+- [x] Tag `v0.5.0` criada e enviada (commit `79c25d8`; tags antigas intactas; v0.4.0 com 27 assets preservada)
+- [x] Release publicada com 30 arquivos (29 artefatos + `SHA256SUMS.txt` relativo), incl. Android APK/AAB e Windows ARM64
+- [x] `verify-release.yml` verde (run 50188271053: `OK: 29 assets, todos conferidos contra SHA256SUMS.txt`)
+- [x] Site atualizado (`releases.js` v0.5.0, download, documentação) e deploy verde (run 50188602345)
+- [x] 30 links de download do site verificados (todos HTTP 200/302) e 30 arquivos na release
 
 ## Pendências externas (procedimento exato)
 
