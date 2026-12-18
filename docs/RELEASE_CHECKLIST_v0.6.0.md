@@ -41,14 +41,14 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
 - [x] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner, SHA-256 confere com keystore) /
       INSTALL(emulador) / STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) / DISTRIBUTION
       (run 50314215170)
-- [ ] iOS: IPA **não assinado** gerado pelo workflow, validado estruturalmente e publicado na release; instalação real documentada como dependente de assinatura Apple
+- [x] iOS: IPA **não assinado** gerado pelo workflow (run 50342024176), validado estruturalmente (Payload/*.app, Mach-O arm64, Info.plist, sem _CodeSignature/mobileprovision) e publicado na release; instalação real documentada como dependente de assinatura Apple
 
 ## Release e site
 
-- [ ] Tag `v0.6.0` criada e enviada (tags v0.1.0–v0.5.0 intactas)
-- [ ] Release publicada com todos os artefatos reais + `SHA256SUMS.txt` relativo (incl. IPA iOS não assinado)
-- [ ] `verify-release.yml` verde para a v0.6.0
-- [ ] Site atualizado (`releases.js` v0.6.0, download, documentação) e deploy verde
+- [x] Tag `v0.6.0` criada e enviada em `021ec58` (tags v0.1.0–v0.5.0 intactas; nenhum force push)
+- [x] Release publicada com 31 arquivos (30 artefatos + `SHA256SUMS.txt` relativo), incl. IPA iOS não assinado, Android APK/AAB e Windows ARM64
+- [ ] `verify-release.yml` verde para a v0.6.0 (run 50351360567)
+- [x] Site atualizado (`releases.js` v0.6.0 com IPA iOS, download, documentação) e deploy verde
 - [ ] Links de download do site v0.6.0 verificados (HTTP 200/302)
 
 ## Pendências externas (procedimento exato)
@@ -67,3 +67,16 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
    Authenticode/Developer ID/notarização ficam documentados como opcionais caso mudem de decisão.
 5. **Android SAF/share sheet**: seletor nativo de arquivos/compartilhamento não implementado
    nesta versão; exportação/backup usam pasta privada/caminhos. Documentado em `ANDROID_BUILD.md`.
+
+## Registro da automação (2026-12-18)
+
+- Workflow **Release** `50314215212` falhou na etapa de testes por ambiente headless (teste de
+  unidade importava Kivy sem display). Correção em `main`: teste sem Kivy + `KIVY_WINDOW=mock`
+  no CI/Release. A release v0.6.0 foi montada manualmente com os artefatos dos workflows da tag
+  e builds locais equivalentes (mesmo commit da tag para wheel/sdist/onefile; o IPA veio de
+  `main` após a correção do workflow iOS, com a mesma versão 0.6.0 e diferença apenas de dica de
+  UI/testes/docs em relação à tag).
+- iOS `50342024176`: toolchain kivy-ios compilada, projeto criado, `xcodebuild` ARM64 device
+  sem assinatura com `BUILD SUCCEEDED`, IPA empacotado e validado.
+- Erros corrigidos no caminho: dependências do kivy-ios em venv; template `create` atual;
+  execução no diretório do toolchain; `-derivedDataPath` para localizar o `.app`.
