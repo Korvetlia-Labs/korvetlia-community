@@ -82,7 +82,7 @@ jobs:
           cd /tmp/kivy-ios/korvetliacommunity-ios
           [ -n "$BUNDLE_ID" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Info.plist || true
           xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
-            -destination 'generic/platform=iOS' \
+            -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build" \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
             PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
@@ -107,7 +107,7 @@ jobs:
           set -e
           cd /tmp/kivy-ios/korvetliacommunity-ios
           xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
-            -destination 'generic/platform=iOS' \
+            -destination 'generic/platform=iOS' -derivedDataPath "$PWD/build" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build || { echo "BUILD FALHOU — ver docs/IOS_BUILD.md (bloqueios de toolchain/projeto)"; exit 1; }
           find . -name "*.app" -maxdepth 8
