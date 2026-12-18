@@ -34,6 +34,11 @@ jobs:
       - name: Lint (ruff)
         run: ruff check .
       - name: Testes (pytest)
+        env:
+          # runner sem display: Kivy em modo mock (testes de unidade não abrem janela)
+          KIVY_WINDOW: mock
+          KIVY_GL_BACKEND: mock
+          KIVY_AUDIO: dummy
         run: python -m pytest tests -q
       - name: Gerar planilha (ODS/XLSX)
         run: python scripts/generate_spreadsheet.py

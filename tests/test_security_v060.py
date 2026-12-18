@@ -53,10 +53,27 @@ def test_markdown_preview_does_not_execute_html_or_kivy_markup():
     assert [b["kind"] for b in blocks] == ["paragraph", "paragraph", "paragraph"]
     joined = " ".join(b["text"] for b in blocks)
     assert "<script>" in joined and "[b]" in joined  # exibido como texto, nunca interpretado
-    # o rótulo da interface não habilita markup do Kivy
-    from app.ui import wrap_label
+    # a renderização não habilita markup do Kivy nem avalia HTML (verificação estática,
+    # sem importar Kivy em teste de unidade headless)
+    import ast
 
-    assert wrap_label("x").markup is False
+    root = Path(__file__).resolve().parents[1]
+    for rel in ("app/markdown_view.py", "app/ui.py"):
+        tree = ast.parse((root / rel).read_text(encoding="utf-8"))
+        calls = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id in {"eval", "exec"}
+        ]
+        assert calls == [], rel
+        markup_true = [
+            kw
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call)
+            for kw in node.keywords
+            if kw.arg == "markup" and getattr(kw.value, "value", False) is True
+        ]
+        assert markup_true == [], rel
 
 
 def test_zip_slip_entry_never_escapes(tmp_path, env):
