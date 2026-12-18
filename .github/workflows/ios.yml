@@ -39,15 +39,16 @@ jobs:
           # dependências oficiais do kivy-ios (requirements.txt) + Cython para a recipe do Kivy
           python -m pip install -r requirements.txt "cython<4"
           python toolchain.py build python3 kivy sdl2 sdl2_image sdl2_ttf
-      - name: Montar projeto do app a partir do template
+      - name: Criar projeto Xcode do app (kivy-ios create)
         run: |
           set -e
-          mkdir -p iosapp
-          cp -R /tmp/kivy-ios/templates/ios/. iosapp/
-          mkdir -p iosapp/app-src
-          cp -R app core schema libraries assets iosapp/app-src/
-          cp main.py iosapp/app-src/main.py
-          find iosapp -maxdepth 2 | head -30
+          . /tmp/kivy-ios-venv/bin/activate
+          mkdir -p iosapp-src
+          cp -R app core schema libraries assets iosapp-src/
+          cp main.py iosapp-src/main.py
+          cd "$GITHUB_WORKSPACE"
+          python /tmp/kivy-ios/toolchain.py create KorvetliaCommunity iosapp-src
+          ls -d korvetliacommunity-ios korvetliacommunity-ios/*.xcodeproj
       # ---------------------------------------------------------------- assinado
       - name: Importar certificado e perfil (somente se os segredos existirem)
         if: env.IOS_SIGNING == 'true'
@@ -77,9 +78,9 @@ jobs:
           PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
         run: |
           set -e
-          cd iosapp
-          [ -n "$BUNDLE_ID" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" app/app_info.plist || true
-          xcodebuild -project *.xcodeproj -scheme app -configuration Release \
+          cd korvetliacommunity-ios
+          [ -n "$BUNDLE_ID" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Info.plist || true
+          xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
             -destination 'generic/platform=iOS' \
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual \
             CODE_SIGN_IDENTITY="$SIGN_IDENTITY" \
@@ -103,17 +104,17 @@ jobs:
         if: env.IOS_SIGNING != 'true'
         run: |
           set -e
-          cd iosapp
-          xcodebuild -project *.xcodeproj -scheme app -configuration Release \
+          cd korvetliacommunity-ios
+          xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
             build || { echo "BUILD FALHOU — ver docs/IOS_BUILD.md (bloqueios de toolchain/projeto)"; exit 1; }
-          find . -name "*.app" -maxdepth 6
+          find . -name "*.app" -maxdepth 8
       - name: Empacotar IPA não-assinado (NÃO instalável em dispositivo)
         if: env.IOS_SIGNING != 'true'
         run: |
           set -e
-          APP=$(find iosapp -name "*.app" -maxdepth 6 | head -1)
+          APP=$(find korvetliacommunity-ios -name "*.app" -maxdepth 8 | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qr "korvetlia-community-${VERSION}-ios-arm64-unsigned.ipa" Payload
