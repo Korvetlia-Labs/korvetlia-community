@@ -68,6 +68,8 @@ def close_popups():
 class AuditApp(KorvetliaApp):
     def build(self):
         root = super().build()
+        if os.environ.get("KORVETLIA_THEME"):
+            self.apply_theme(os.environ["KORVETLIA_THEME"])
         self.size_idx = 0
         Clock.schedule_once(self._next_size, 0.6)
         return root

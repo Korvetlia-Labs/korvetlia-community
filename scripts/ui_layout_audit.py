@@ -66,6 +66,8 @@ def main() -> int:
     class AuditApp(KorvetliaApp):
         def build(self):
             root = super().build()
+            if os.environ.get("KORVETLIA_THEME"):
+                self.apply_theme(os.environ["KORVETLIA_THEME"])
             self.combos = [(size, screen) for size in sizes for screen in NAV_IDS]
             Clock.schedule_once(self._next, 0.5)
             return root

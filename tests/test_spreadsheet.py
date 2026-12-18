@@ -95,3 +95,41 @@ def test_ods_recalculates_in_libreoffice(generated, tmp_path):
         if isinstance(c.value, str) and c.value.startswith("#")
     ]
     assert errors == []  # nenhuma célula de erro após o recálculo real
+
+    # paridade calculadora a calculadora: planilha recalculada == core.calculations
+    from core.calculations import (
+        apply_discount,
+        apply_surcharge,
+        break_even_units,
+        commission_amount,
+        compound_interest,
+        financing_payment,
+        margin_pct,
+        markup_pct,
+        price_from_margin,
+        price_from_markup,
+        simple_interest,
+    )
+
+    calc = wb["Calculadoras"]
+    a, b, c = (calc[f"{col}{row}"].value or 0 for row, col in [(2, "B"), (2, "C"), (2, "D")])
+    pairs = {
+        2: margin_pct(calc["B2"].value, calc["C2"].value),
+        3: markup_pct(calc["B3"].value, calc["C3"].value),
+        4: price_from_markup(calc["B4"].value, calc["C4"].value),
+        5: price_from_margin(calc["B5"].value, calc["C5"].value),
+        6: apply_discount(calc["B6"].value, calc["C6"].value),
+        7: simple_interest(calc["B7"].value, calc["C7"].value, calc["D7"].value),
+        8: compound_interest(calc["B8"].value, calc["C8"].value, calc["D8"].value),
+        9: break_even_units(calc["B9"].value, calc["C9"].value, calc["D9"].value),
+        10: apply_surcharge(calc["B10"].value, calc["C10"].value),
+        11: commission_amount(calc["B11"].value, calc["C11"].value),
+    }
+    for row, expected in pairs.items():
+        got = calc[f"E{row}"].value
+        # os exemplos da planilha têm entradas arredondadas (ex.: 66,67%); o resultado
+        # é comparado no mesmo arredondamento de exibição (2 casas).
+        assert round(float(got), 2) == pytest.approx(round(float(expected), 2)), (row, got, expected)
+    del a, b, c
+    pmt = financing_payment(12000, 2, 12)
+    assert pmt > 0

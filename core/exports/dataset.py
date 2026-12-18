@@ -35,7 +35,9 @@ class Dataset:
                 self.rows[i] = row + [""] * (width - len(row))
 
     def display(self, value, column: str):
-        """Valor formatado para leitura humana (Markdown/PDF)."""
+        """Valor formatado para leitura humana (Markdown/PDF); célula vazia continua vazia."""
+        if value is None or (isinstance(value, str) and value.strip() == ""):
+            return ""
         kind = self.kinds.get(column, "text")
         if kind == "money":
             from core.domain.money import format_brl
@@ -43,4 +45,4 @@ class Dataset:
             return format_brl(int(value))
         if kind == "int":
             return str(int(value))
-        return "" if value is None else str(value)
+        return str(value)

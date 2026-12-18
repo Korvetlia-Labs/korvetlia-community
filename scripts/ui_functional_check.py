@@ -91,6 +91,7 @@ class FuncApp(KorvetliaApp):
             self.step_library()
             self.step_settings()
             self.step_export()
+            self.step_theme_and_keys()
         except Exception as exc:
             import traceback
 
@@ -505,6 +506,51 @@ class FuncApp(KorvetliaApp):
         s._restore(str(backups[-1]))
         check("restaurado" in s.msg.text, f"restaura backup: {s.msg.text}")
         check(not any(p["name"] == "Cliente Importado" for p in self.services.crm.list_parties()), "restauração desfaz a importação")
+
+
+    def step_theme_and_keys(self):
+        print("\n[Tema e teclado]")
+        from kivy.uix.label import Label
+
+        from app.theme import CURRENT
+
+        self.apply_theme("dark")
+        check(CURRENT["bg"][0] < 0.2 and self.root.shell is not None, "aplica tema escuro")
+        dash = self.go("dashboard")
+        dash.refresh()
+        check(dash.info.text, "painel funciona no tema escuro")
+        self.apply_theme("light")
+        check(CURRENT["bg"][0] > 0.9, "volta ao tema claro")
+
+        def settle(frames=12):
+            for _ in range(frames):
+                Clock.tick()
+
+        # Esc fecha popup (desktop)
+        popup = Popup(title="teste", content=Label(text="x"))
+        popup.open()
+        Window.dispatch("on_key_down", 27, 0, "", [])
+        settle()
+        check(not [w for w in Window.children if isinstance(w, Popup)], "Esc fecha popup")
+
+        # botão voltar do Android: tela -> painel -> sair
+        import app.main as mainmod
+
+        real_is_desktop = mainmod.is_desktop
+        mainmod.is_desktop = lambda: False
+        stopped = []
+        real_stop = self.stop
+        self.stop = lambda *a, **k: stopped.append(True)
+        try:
+            self.go("settings")
+            Window.dispatch("on_key_down", 27, 0, "", [])
+            settle()
+            check(self.current_screen_id == "dashboard", "voltar no Android retorna ao painel")
+            Window.dispatch("on_key_down", 27, 0, "", [])
+            check(stopped == [True], "voltar no painel encerra o app")
+        finally:
+            self.stop = real_stop
+            mainmod.is_desktop = real_is_desktop
 
 
 if __name__ == "__main__":
