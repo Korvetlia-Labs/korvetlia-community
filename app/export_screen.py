@@ -36,7 +36,8 @@ class ExportScreen(BaseScreen):
         self.add(self.msg)
         self.add(
             wrap_label(
-                "Formatos: ODS e XLSX (planilhas), CSV e JSON (intercâmbio), Markdown e PDF (relatórios legíveis).",
+                "Formatos: ODS e XLSX (planilhas), CSV e JSON (intercâmbio), Markdown e PDF (relatórios legíveis). "
+                "Para exportar templates/kits como .md completos, use a Biblioteca → Exportar TODOS os .md.",
                 size=sp(12),
                 color=CURRENT["muted"],
             )

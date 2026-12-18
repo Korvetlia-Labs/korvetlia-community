@@ -49,6 +49,11 @@
   normais. A busca ignora acentos e o filtro de categoria vale para o catálogo e para as cópias.
 - A pré-visualização é renderizada (títulos, listas, checklists e tabelas em cartões), não mostra
   Markdown cru; o arquivo salvo/exportado permanece Markdown válido.
+- **Exportar para:** define a pasta de destino e **Exportar TODOS os .md** grava de uma vez os
+  21 templates, os 12 kits e todas as suas cópias. Nada é sobrescrito: arquivos repetidos recebem
+  sufixos (`-2`, `-3`…) e nomes com acentos/caracteres inválidos são normalizados.
+- No Android, a pasta padrão é privada do aplicativo: informe um caminho acessível ou use o
+  backup ZIP para levar os dados para fora do aparelho.
 - Os arquivos oficiais ficam em `libraries/` e nunca são alterados pelo aplicativo.
 
 ## Exportar dados
