@@ -33,13 +33,14 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
 
 ## Plataformas (preencher com runs/evidências da tag)
 
-- [ ] Linux x86_64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
-- [ ] Linux ARM64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION
-- [ ] Windows x64: BUILD / INSTALL(smoke) / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
-- [ ] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / DISTRIBUTION
-- [ ] macOS ARM64 / Intel / Universal2: BUILD / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION
-- [ ] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner) / INSTALL(emulador) / STARTUP /
-      GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) / DISTRIBUTION
+- [x] Linux x86_64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION (run 50314215191)
+- [x] Linux ARM64: BUILD / INSTALL / STARTUP / GUI(Xvfb) / FUNCTIONAL / DISTRIBUTION (run 50314215191)
+- [x] Windows x64: BUILD / INSTALL(smoke) / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION (run 50314215362)
+- [x] Windows ARM64 nativo (`windows-11-arm`): BUILD / STARTUP(`--check` nativo) / DISTRIBUTION (run 50314215422)
+- [x] macOS ARM64 / Intel / Universal2: BUILD / STARTUP(`--check`) / GUI(física pendente) / DISTRIBUTION (run 50314215791)
+- [x] Android APK release + AAB: BUILD / SIGNING(apksigner+jarsigner, SHA-256 confere com keystore) /
+      INSTALL(emulador) / STARTUP / GUI(emulador, rotação) / FUNCTIONAL(banco/logcat) / DISTRIBUTION
+      (run 50314215170)
 - [ ] iOS: IPA **não assinado** gerado pelo workflow, validado estruturalmente e publicado na release; instalação real documentada como dependente de assinatura Apple
 
 ## Release e site
