@@ -46,8 +46,9 @@ jobs:
           mkdir -p iosapp-src
           cp -R app core schema libraries assets iosapp-src/
           cp main.py iosapp-src/main.py
-          cd "$GITHUB_WORKSPACE"
-          python /tmp/kivy-ios/toolchain.py create KorvetliaCommunity iosapp-src
+          # Context/dist vivem no diretório onde o toolchain foi executado (o build acima).
+          cd /tmp/kivy-ios
+          python toolchain.py create KorvetliaCommunity "$GITHUB_WORKSPACE/iosapp-src"
           ls -d korvetliacommunity-ios korvetliacommunity-ios/*.xcodeproj
       # ---------------------------------------------------------------- assinado
       - name: Importar certificado e perfil (somente se os segredos existirem)
@@ -78,7 +79,7 @@ jobs:
           PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
         run: |
           set -e
-          cd korvetliacommunity-ios
+          cd /tmp/kivy-ios/korvetliacommunity-ios
           [ -n "$BUNDLE_ID" ] && /usr/libexec/PlistBuddy -c "Set :CFBundleIdentifier $BUNDLE_ID" Info.plist || true
           xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
             -destination 'generic/platform=iOS' \
@@ -104,7 +105,7 @@ jobs:
         if: env.IOS_SIGNING != 'true'
         run: |
           set -e
-          cd korvetliacommunity-ios
+          cd /tmp/kivy-ios/korvetliacommunity-ios
           xcodebuild -project korvetliacommunity.xcodeproj -scheme korvetliacommunity -configuration Release \
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
@@ -114,7 +115,7 @@ jobs:
         if: env.IOS_SIGNING != 'true'
         run: |
           set -e
-          APP=$(find korvetliacommunity-ios -name "*.app" -maxdepth 8 | head -1)
+          APP=$(find /tmp/kivy-ios/korvetliacommunity-ios -name "*.app" -maxdepth 8 | head -1)
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qr "korvetlia-community-${VERSION}-ios-arm64-unsigned.ipa" Payload
