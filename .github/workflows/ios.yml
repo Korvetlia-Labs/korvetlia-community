@@ -30,16 +30,24 @@ jobs:
           echo "VERSION=$V" >> "$GITHUB_ENV"
       - name: Preparar toolchain kivy-ios
         run: |
+          set -e
           git clone --depth 1 https://github.com/kivy/kivy-ios.git /tmp/kivy-ios
           cd /tmp/kivy-ios
-          python3 toolchain.py build python3 kivy sdl2 sdl2_image sdl2_ttf
+          python3 -m venv /tmp/kivy-ios-venv
+          . /tmp/kivy-ios-venv/bin/activate
+          python -m pip install --upgrade pip
+          # dependências oficiais do kivy-ios (requirements.txt) + Cython para a recipe do Kivy
+          python -m pip install -r requirements.txt "cython<4"
+          python toolchain.py build python3 kivy sdl2 sdl2_image sdl2_ttf
       - name: Montar projeto do app a partir do template
         run: |
           set -e
           mkdir -p iosapp
           cp -R /tmp/kivy-ios/templates/ios/. iosapp/
-          cp -R app core schema libraries assets iosapp/app-src/ 2>/dev/null || true
-          ls iosapp
+          mkdir -p iosapp/app-src
+          cp -R app core schema libraries assets iosapp/app-src/
+          cp main.py iosapp/app-src/main.py
+          find iosapp -maxdepth 2 | head -30
       # ---------------------------------------------------------------- assinado
       - name: Importar certificado e perfil (somente se os segredos existirem)
         if: env.IOS_SIGNING == 'true'
