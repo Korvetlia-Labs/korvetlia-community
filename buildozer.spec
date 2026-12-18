@@ -7,8 +7,8 @@ package.domain = org.korvetlia
 source.dir = .
 source.include_exts = py,png,jpg,kv,json,sql,md,html,css
 source.exclude_dirs = .venv,tests,dist,build,docs,packaging,scripts,.github,spreadsheet
-version = 0.5.0
-android.numeric_version = 500
+version = 0.6.0
+android.numeric_version = 600
 requirements = python3, kivy, openpyxl, odfpy
 # Todas as orientações (buildozer aceita landscape|portrait[|-reverse] separados por vírgula)
 orientation = landscape, portrait, landscape-reverse, portrait-reverse

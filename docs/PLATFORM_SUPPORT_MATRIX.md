@@ -1,11 +1,12 @@
-# Matriz de suporte multiplataforma — Korvetlia Community 0.5.0
+# Matriz de suporte multiplataforma — Korvetlia Community 0.6.0
 
 Classificação independente por etapa: **BUILD** (compilação/empacotamento real) · **INSTALL**
 (instalação/extração) · **STARTUP** (inicialização e criação do banco) · **GUI** (interface
 gráfica renderizada) · **FUNCTIONAL** (operações de negócio/recursos) · **SIGNING** (assinatura
 verificada) · **DISTRIBUTION** (artefato público com hash). Atualizada em 2026-12-17.
 
-Evidências da tag **v0.5.0** (commit `79c25d8`): Release `50183653634`, Packaging Linux
+Evidências da tag **v0.5.0** (commit `79c25d8`) — a v0.6.0 reutiliza a mesma infraestrutura de
+build; os runs da tag v0.6.0 são registrados neste documento após a publicação: Release `50183653634`, Packaging Linux
 `50183653574`, Packaging Windows `50183653630`, Packaging macOS `50183653671`, Android
 `50183653594` (build + emulador), Windows ARM64 `50183653936`, Verify release `50188271053`
 (29 assets + `SHA256SUMS.txt` conferidos), site deploy `50188602345` (30 links HTTP 200/302).

@@ -134,7 +134,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
-        version="0.5.0",
+        version="0.6.0",
         description="API opcional apenas para localhost. O app desktop não depende dela.",
     )
     app.state.db = db

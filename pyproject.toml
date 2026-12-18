@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "korvetlia-community"
-version = "0.5.0"
+version = "0.6.0"
 description = "Plataforma open source (MIT) de gestão empresarial: CRM, ERP, financeiro, calculadoras, templates, kits e planilha — offline-first."
 readme = "README.md"
 license = "MIT"  # SPDX (PEP 639)

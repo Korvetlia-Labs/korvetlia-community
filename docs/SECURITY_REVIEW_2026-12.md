@@ -84,3 +84,20 @@ workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`.
 - Rótulos/estorno/cancelamentos cobertos por teste funcional de UI (86 verificações, 0 falhas)
   e auditoria de layout de telas e popups (0 problemas).
 - `pip-audit --strict` sem vulnerabilidades no fecho de runtime; SBOM com licenças completas.
+
+## Quarta rodada — auditoria de segurança v0.6.0
+
+- Injeção SQL: campos e buscas com metacaracteres (`' OR 1=1 --`, `%`, `_`, UNION) permanecem dados;
+  nenhuma tabela é alterada (teste automatizado em CRM, catálogo, financeiro e biblioteca).
+- Injeção de fórmulas: CSV neutralizado (OWASP) e XLSX forçado a texto; teste inspeciona o XML.
+- XSS/markup: a pré-visualização de Markdown usa Labels sem `markup`; `<script>`/`[b]` aparecem
+  como texto.
+- XML: DOCTYPE/ENTITY recusados inclusive UTF-16; JSON sem desserialização insegura
+  (teste verifica ausência de pickle/marshal/eval/exec/yaml.load no core).
+- ZIP: entradas maliciosas (`../../escape.txt`, caminho absoluto) nunca são extraídas; backup
+  adulterado (hash) é recusado.
+- Nomes de arquivo exportados são sanitizados (ASCII, sem `..`/barras, sem nomes reservados).
+- Segredos: teste garante que nenhum keystore/certificado/chave privada está versionado.
+- Banco: permissões `0600` aplicadas mesmo quando o arquivo existente era `0666`; WAL/SHM e
+  temporários privados.
+- Dependências: `pip-audit --strict` sem vulnerabilidades no fecho de runtime do wheel.

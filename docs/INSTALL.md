@@ -1,4 +1,4 @@
-# Instalação, requisitos, atualização e recuperação — Korvetlia Community 0.5.0
+# Instalação, requisitos, atualização e recuperação — Korvetlia Community 0.6.0
 
 Todos os pacotes são gratuitos, MIT e offline-first. A release publica `SHA256SUMS.txt`
 (nomes relativos) e `sbom.cdx.json` (CycloneDX 1.5). Verifique sempre o hash antes de instalar.
@@ -32,13 +32,13 @@ privada `0600` (POSIX). `KORVETLIA_DB` sobrescreve o caminho.
 
 ## Linux
 
-- **AppImage**: `chmod +x korvetlia-community-0.5.0-linux-x86_64.AppImage && ./korvetlia-community-0.5.0-linux-x86_64.AppImage`.
+- **AppImage**: `chmod +x korvetlia-community-0.6.0-linux-x86_64.AppImage && ./korvetlia-community-0.6.0-linux-x86_64.AppImage`.
   Não precisa instalar; a correção de `libtinfo`/`readline` está preservada (guarda no workflow).
-- **DEB**: `sudo apt install ./korvetlia-community-0.5.0-linux-<arch>.deb` (instala em
+- **DEB**: `sudo apt install ./korvetlia-community-0.6.0-linux-<arch>.deb` (instala em
   `/opt/korvetlia-community`, link `/usr/bin/korvetlia-community`, menu e ícone).
   Desinstalar: `sudo apt remove korvetlia-community`. Atualizar: instale o pacote novo por cima;
   seus dados em `~/.local/share/korvetlia-community/` são preservados.
-- **RPM**: `sudo dnf install ./korvetlia-community-0.5.0-linux-<arch>.rpm` (ou `rpm -i`).
+- **RPM**: `sudo dnf install ./korvetlia-community-0.6.0-linux-<arch>.rpm` (ou `rpm -i`).
   Desinstalar: `sudo dnf remove korvetlia-community`.
 - **TAR.GZ**: extraia e execute `korvetlia-community/korvetlia-community`.
 - **Onefile**: `chmod +x korvetlia-community-linux-x86_64 && ./korvetlia-community-linux-x86_64`.
@@ -46,7 +46,7 @@ privada `0600` (POSIX). `KORVETLIA_DB` sobrescreve o caminho.
 ## Windows
 
 - **ZIP portátil**: extraia e execute `korvetlia-community\korvetlia-community.exe`.
-- **Instalador EXE**: execute `korvetlia-community-0.5.0-windows-x64-setup.exe` (Inno Setup);
+- **Instalador EXE**: execute `korvetlia-community-0.6.0-windows-x64-setup.exe` (Inno Setup);
   instala no perfil do usuário, cria atalhos e registra desinstalador em Aplicativos/Programas.
 - **Aviso do SmartScreen (sem Authenticode)**: se aparecer "O Windows protegeu o computador",
   clique em **Mais informações → Executar assim mesmo** (após conferir o SHA-256).
@@ -71,10 +71,10 @@ privada `0600` (POSIX). `KORVETLIA_DB` sobrescreve o caminho.
 ## Android
 
 - **APK release assinado (distribuição independente)**: ative "Instalar apps desconhecidos" para o
-  gerenciador de arquivos/navegador e instale `korvetlia-community-0.5.0-android-release.apk`.
+  gerenciador de arquivos/navegador e instale `korvetlia-community-0.6.0-android-release.apk`.
   Confira o SHA-256. A assinatura é uma chave de release própria do projeto (não é certificado
   comercial). Atualizações exigem a mesma chave (é a mesma do projeto).
-- **AAB**: `korvetlia-community-0.5.0-android.aab` é o formato para upload na Google Play
+- **AAB**: `korvetlia-community-0.6.0-android.aab` é o formato para upload na Google Play
   (procedimento em `ANDROID_BUILD.md`; nenhuma publicação é simulada).
 - **Dados**: banco em armazenamento privado do app (`korvetlia.db`). Exportações/backups vão para
   a pasta privada do app (`default_export_dir`) — não há seletor SAF/share sheet nativo nesta

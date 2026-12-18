@@ -3,6 +3,37 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.6.0] - 2026-12-18
+
+### Corrigido
+- **Exportação .md de templates e kits**: causa raiz dos relatos era o destino fixo na pasta de
+  dados do aplicativo (inacessível no Android), a sobrescrita silenciosa de arquivos com o mesmo
+  nome, nomes com acentos/caracteres inválidos e a ausência de exportação em lote. Agora há pasta
+  de destino escolhida na tela, **Exportar TODOS os .md** (21 templates + 12 kits + todas as
+  cópias do usuário), nomes portáveis e únicos (sufixos `-2`, `-3`…), gravação atômica em UTF-8/LF
+  com permissão `0600`, sem corrida entre exportações simultâneas, e mensagens de erro claras.
+- Célula monetária vazia não quebra mais a exportação em Markdown/PDF.
+- Pré-visualização de tabelas Markdown respeita pipes escapados (`\|`), como no CommonMark.
+
+### Adicionado
+- `libraries/README.md` com organização, uso e guia de contribuição das bibliotecas.
+- Tabelas de itens e totais em `tpl-proposta-comercial` e `tpl-ordem-compra`.
+- Testes de integridade: migração dos esquemas 1, 2 e 3 para o atual com dados preservados,
+  recuperação após encerramento abrupto (SIGKILL), restauração idêntica ao backup, restauração
+  de backup antigo com migração e valores extremos.
+- Testes de segurança: injeção SQL em campos e buscas, CSV malicioso, HTML/markup no Markdown,
+  zip slip, traversal em nomes de exportação, backup adulterado, ausência de material privado
+  versionado, permissões `0600`.
+- Auditoria de layout e de popups também em **tema escuro** e com densidade simulada 1,5.
+- Teste funcional de interface cobre troca de tema, fechamento de popup com Esc e botão voltar do
+  Android (tela → painel → sair).
+- Paridade calculadora a calculadora entre a planilha ODS recalculada no LibreOffice e
+  `core.calculations`.
+
+### Notas
+- Benchmarking MIT (10 projetos verificados pela API do GitHub) documentado em
+  `docs/TEMPLATE_REFERENCES.md`; nenhum material de terceiros foi incorporado.
+
 ## [0.5.0] - 2026-12-17
 
 ### Adicionado
