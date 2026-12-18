@@ -47,9 +47,9 @@ FUNCTIONAL / SIGNING / DISTRIBUTION) tem evidência própria na matriz e no rela
 
 - [x] Tag `v0.6.0` criada e enviada em `021ec58` (tags v0.1.0–v0.5.0 intactas; nenhum force push)
 - [x] Release publicada com 31 arquivos (30 artefatos + `SHA256SUMS.txt` relativo), incl. IPA iOS não assinado, Android APK/AAB e Windows ARM64
-- [ ] `verify-release.yml` verde para a v0.6.0 (run 50351360567)
+- [x] `verify-release.yml` verde para a v0.6.0 (run 50351360567: `OK: 30 assets, todos conferidos contra SHA256SUMS.txt`)
 - [x] Site atualizado (`releases.js` v0.6.0 com IPA iOS, download, documentação) e deploy verde
-- [ ] Links de download do site v0.6.0 verificados (HTTP 200/302)
+- [x] Links de download do site v0.6.0 verificados (31 links, todos HTTP 200/302)
 
 ## Pendências externas (procedimento exato)
 
