@@ -380,6 +380,7 @@ class FuncApp(KorvetliaApp):
             s.search_inp.text = ""
             s.cat.text = "Todas"
             s.refresh()
+            s.dest_inp.text = str(path)
 
             item = items[0]
             # pré-visualização renderizada (sem markdown cru) e ações reais do popup
@@ -451,6 +452,21 @@ class FuncApp(KorvetliaApp):
                 press(last_popup(), "Excluir")
                 clean_popups()
             check(not self.services.library.list_user_templates(source_kind=kind), f"{kind}: exclui pela UI")
+
+        # lote: todos os oficiais + cópia do usuário, conteúdo íntegro, sem sobrescrever
+        s = self.go("templates")
+        s.dest_inp.text = str(path / "lote")
+        self.services.library.use_item("templates", "tpl-fluxo-caixa", name="Cópia do lote")
+        s._export_all()
+        lote = path / "lote"
+        files = sorted(lote.glob("*.md"))
+        check(len(files) == 21 + 12 + 1, f"lote: {len(files)} arquivos .md")
+        check("Exportados 34 arquivos" in s.msg.text, f"lote: mensagem ({s.msg.text})")
+        dre = lote / "tpl-dre-simplificado.md"
+        oficial = self.services.library.get_content("templates", "tpl-dre-simplificado")
+        check(dre.read_text(encoding="utf-8") == oficial, "lote: conteúdo íntegro")
+        s._export_all()
+        check(len(list(lote.glob("*.md"))) == 68, "lote repetido não sobrescreve (sufixos)")
 
     def step_export(self):
         print("\n[Exportar dados]")

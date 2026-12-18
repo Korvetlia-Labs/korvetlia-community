@@ -347,6 +347,14 @@ class LibraryScreen(BaseScreen):
                 action_button("Limpar filtros", lambda *_: self._clear()),
             )
         )
+        self.dest_inp = text_input("Pasta de exportação (.md)")
+        self.dest_inp.text = str(app.default_export_dir)
+        self.add(FieldRow("Exportar para:", self.dest_inp))
+        self.add(
+            ButtonRow(
+                action_button("Exportar TODOS os .md (oficiais + meus)", lambda *_: self._export_all(), primary=True),
+            )
+        )
         self.msg = message_label()
         self.add(self.msg)
         self.add(section("Catálogo oficial"))
@@ -516,19 +524,35 @@ class LibraryScreen(BaseScreen):
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
+    def _dest(self) -> Path:
+        dest = Path(self.dest_inp.text.strip() or self.app.default_export_dir)
+        if dest.exists() and not dest.is_dir():
+            raise ValueError(f"destino não é um diretório: {dest}")
+        dest.mkdir(parents=True, exist_ok=True)
+        return dest
+
     def _export_official(self, it):
         try:
-            dest = Path(self.app.default_export_dir)
-            dest.mkdir(parents=True, exist_ok=True)
-            out = self.app.services.library.export_item(self.kind, it["id"], dest)
+            out = self.app.services.library.export_item(self.kind, it["id"], self._dest())
             self.msg.text = f"Exportado: {out}"
         except Exception as exc:
             self.msg.text = f"Erro ao exportar: {exc}"
 
     def _export_user(self, uid):
         try:
-            out = self.app.services.library.export_user_template(uid, self.app.default_export_dir)
+            out = self.app.services.library.export_user_template(uid, self._dest())
             self.msg.text = f"Exportado: {out}"
+        except Exception as exc:
+            self.msg.text = f"Erro ao exportar: {exc}"
+
+    def _export_all(self):
+        try:
+            report = self.app.services.library.export_all(self._dest())
+            total = sum(len(v) for v in report.values())
+            self.msg.text = (
+                f"Exportados {total} arquivos .md: {len(report['official_templates'])} templates, "
+                f"{len(report['official_kits'])} kits e {len(report['user_copies'])} cópia(s) sua(s) em {self._dest()}."
+            )
         except Exception as exc:
             self.msg.text = f"Erro ao exportar: {exc}"
 

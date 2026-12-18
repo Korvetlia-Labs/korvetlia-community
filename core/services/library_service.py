@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import os
+import tempfile
 import unicodedata
 from pathlib import Path
 
@@ -15,6 +17,25 @@ def fold_text(text: str) -> str:
     """Minúsculas sem acentos: busca "formacao" encontra "Formação"."""
     norm = unicodedata.normalize("NFKD", str(text or ""))
     return "".join(ch for ch in norm if not unicodedata.combining(ch)).lower()
+
+
+_WINDOWS_RESERVED = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
+_INVALID_FILENAME_CHARS = set('<>:"/\\|?*')
+
+
+def portable_filename(name: str, fallback: str = "arquivo", max_length: int = 120) -> str:
+    """Nome de arquivo seguro em Linux/Windows/macOS: ASCII, sem caracteres inválidos.
+
+    Mantém letras/dígitos (sem acento) e `-`/`_`; espaços e o restante viram `-`.
+    Evita nomes reservados do Windows e limita o comprimento do radical.
+    """
+    folded = fold_text(name)
+    stem = "".join(c if (c.isalnum() and c.isascii()) or c in "-_" else "-" for c in folded)
+    stem = "-".join(part for part in stem.split("-") if part) or fallback
+    if stem.upper() in _WINDOWS_RESERVED:
+        stem = f"{stem}-arquivo"
+    stem = stem[:max_length].strip("._-") or fallback
+    return stem
 
 
 class LibraryService:
@@ -93,14 +114,49 @@ class LibraryService:
         self._content_cache[key] = content
         return content
 
+    # -- exportação em Markdown -------------------------------------------------
+    @staticmethod
+    def _prepare_dir(dest_dir: str | Path) -> Path:
+        dest = Path(dest_dir)
+        if dest.exists() and not dest.is_dir():
+            raise ValueError(f"destino não é um diretório: {dest}")
+        dest.mkdir(parents=True, exist_ok=True)
+        return dest
+
+    @staticmethod
+    def _unique_path(dest: Path, stem: str, suffix: str = ".md") -> Path:
+        """Nunca sobrescreve: acrescenta -2, -3… quando o arquivo já existe."""
+        candidate = dest / f"{stem}{suffix}"
+        n = 2
+        while candidate.exists():
+            candidate = dest / f"{stem}-{n}{suffix}"
+            n += 1
+        return candidate
+
+    @staticmethod
+    def _write_private(path: Path, content: str) -> None:
+        """Grava UTF-8/LF em arquivo temporário 0600 e move atomicamente.
+
+        Falha no meio não deixa arquivo parcial: o temporário é sempre removido.
+        """
+        fd, tmp_name = tempfile.mkstemp(prefix=".export-", suffix=".tmp", dir=str(path.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(content)
+            if os.name == "posix":
+                os.chmod(tmp_name, 0o600)
+            os.replace(tmp_name, path)
+        finally:
+            Path(tmp_name).unlink(missing_ok=True)
+
     def export_item(self, kind: str, item_id: str, dest_dir: str | Path) -> Path:
-        dest_dir = Path(dest_dir)
-        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest = self._prepare_dir(dest_dir)
         it = self.get_item(kind, item_id)
         if not it:
             raise ValueError("item não encontrado")
-        out = dest_dir / Path(it.get("file", f"{item_id}.md")).name
-        out.write_text(self.get_content(kind, item_id), encoding="utf-8")
+        stem = portable_filename(Path(it.get("file", f"{item_id}.md")).stem, fallback=item_id)
+        out = self._unique_path(dest, stem)
+        self._write_private(out, self.get_content(kind, item_id))
         return out
 
     # -- favoritos (persistidos) ---------------------------------------------
@@ -194,9 +250,26 @@ class LibraryService:
         item = self.get_user_template(uid)
         if not item:
             raise ValueError("template do usuário não encontrado")
-        dest_dir = Path(dest_dir)
-        dest_dir.mkdir(parents=True, exist_ok=True)
-        slug = "".join(c if c.isalnum() or c in "-_" else "-" for c in item["name"].lower()).strip("-") or uid
-        out = dest_dir / f"{slug}.md"
-        out.write_text(item["content"], encoding="utf-8")
+        dest = self._prepare_dir(dest_dir)
+        stem = portable_filename(item["name"], fallback=uid[:8])
+        out = self._unique_path(dest, stem)
+        self._write_private(out, item["content"])
         return out
+
+    def export_all(self, dest_dir: str | Path) -> dict[str, list[Path]]:
+        """Exporta em lote TODOS os templates/kits oficiais e todas as cópias do usuário."""
+        dest = self._prepare_dir(dest_dir)
+        report: dict[str, list[Path]] = {"official_templates": [], "official_kits": [], "user_copies": []}
+        for kind in self.KINDS:
+            key = f"official_{kind}"
+            for it in self._load(kind):
+                stem = portable_filename(Path(it.get("file", f"{it['id']}.md")).stem, fallback=it["id"])
+                out = self._unique_path(dest, stem)
+                self._write_private(out, self.get_content(kind, it["id"]))
+                report[key].append(out)
+        for item in self.list_user_templates():
+            stem = portable_filename(item["name"], fallback=item["id"][:8])
+            out = self._unique_path(dest, stem)
+            self._write_private(out, item["content"])
+            report["user_copies"].append(out)
+        return report
