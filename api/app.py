@@ -10,6 +10,8 @@ sem telemetria e sem coleta de credenciais de terceiros.
 from __future__ import annotations
 
 import asyncio
+import base64
+import binascii
 import hmac
 import os
 import sqlite3
@@ -37,9 +39,11 @@ from core.services import (
     ContractService,
     CrmService,
     DashboardService,
+    DocumentService,
     FinanceService,
     LibraryService,
     ProjectService,
+    SalesService,
 )
 
 
@@ -55,6 +59,7 @@ class EntryIn(BaseModel):
     amount_cents: int
     description: str = ""
     due_date: str = ""
+    competence_date: str = ""
     party_id: str | None = None
 
 
@@ -103,6 +108,118 @@ class ProjectTaskIn(BaseModel):
     title: str
     due_date: str = ""
     assignee: str = ""
+    priority: str = "medium"
+    parent_task_id: str | None = None
+    notes: str = ""
+
+
+class ProjectTaskUpdateIn(BaseModel):
+    title: str | None = None
+    due_date: str | None = None
+    assignee: str | None = None
+    priority: str | None = None
+    notes: str | None = None
+
+
+class TaskDoneIn(BaseModel):
+    done: bool = True
+
+
+class SaleItemIn(BaseModel):
+    product_id: str | None = None
+    description: str = ""
+    qty_milli: int = 1000
+    unit_price_cents: int | None = None
+    discount_cents: int = 0
+
+
+class SaleIn(BaseModel):
+    kind: str = "sale"
+    party_id: str | None = None
+    items: list[SaleItemIn]
+    discount_cents: int = 0
+    competence_date: str = ""
+    notes: str = ""
+    seller_party_id: str | None = None
+    commission_pct_x100: int = 0
+
+
+class PurchaseItemIn(BaseModel):
+    product_id: str | None = None
+    description: str = ""
+    qty_milli: int = 1000
+    unit_cost_cents: int = 0
+
+
+class PurchaseIn(BaseModel):
+    supplier_party_id: str | None = None
+    items: list[PurchaseItemIn]
+    discount_cents: int = 0
+    competence_date: str = ""
+    notes: str = ""
+
+
+class ConfirmIn(BaseModel):
+    due_date: str = ""
+    account_id: str | None = None
+
+
+class ConvertIn(BaseModel):
+    target_kind: str
+
+
+class OpportunityIn(BaseModel):
+    title: str
+    party_id: str | None = None
+    value_cents: int = 0
+    stage: str = "qualification"
+    probability: int = 0
+    expected_close_date: str = ""
+    source: str = ""
+    notes: str = ""
+
+
+class MoveIn(BaseModel):
+    stage: str
+
+
+class LotIn(BaseModel):
+    product_id: str
+    lot_code: str = ""
+    qty_milli: int
+    expires_on: str = ""
+    location: str = ""
+    unit_cost_cents: int = 0
+
+
+class ConsumeLotIn(BaseModel):
+    qty_milli: int
+    notes: str = ""
+
+
+class DocumentIn(BaseModel):
+    entity_type: str = "other"
+    entity_id: str = ""
+    title: str
+    filename: str
+    content_base64: str
+    mime: str = ""
+    notes: str = ""
+
+
+class GoalIn(BaseModel):
+    period: str
+    target_cents: int
+    seller_party_id: str = ""
+
+
+class ClosingIn(BaseModel):
+    period: str
+    notes: str = ""
+
+
+class ReopenIn(BaseModel):
+    reason: str = ""
 
 
 class InventoryIn(BaseModel):
@@ -124,18 +241,21 @@ def create_app(db_path: str | None = None) -> FastAPI:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = Database(path)
     finance = FinanceService(db)
+    catalog = CatalogService(db)
     services: dict[str, Any] = {
         "crm": CrmService(db),
-        "catalog": CatalogService(db),
+        "catalog": catalog,
         "finance": finance,
+        "sales": SalesService(db, catalog, finance=finance),
         "dashboard": DashboardService(db, finance),
         "library": LibraryService(db),
         "contracts": ContractService(db),
         "projects": ProjectService(db),
+        "documents": DocumentService(db),
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
-        version="0.6.0",
+        version="0.7.0",
         description="API opcional apenas para localhost. O app desktop não depende dela.",
     )
     app.state.db = db
@@ -204,6 +324,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
                 body.amount_cents,
                 description=body.description,
                 due_date=body.due_date,
+                competence_date=body.competence_date,
                 party_id=body.party_id,
             )
         except ValueError as exc:
@@ -323,7 +444,15 @@ def create_app(db_path: str | None = None) -> FastAPI:
     @app.post("/projects/{project_id}/tasks", status_code=201)
     def add_project_task(project_id: str, body: ProjectTaskIn):
         try:
-            tid = services["projects"].add_task(project_id, body.title, due_date=body.due_date, assignee=body.assignee)
+            tid = services["projects"].add_task(
+                project_id,
+                body.title,
+                due_date=body.due_date,
+                assignee=body.assignee,
+                priority=body.priority,
+                parent_task_id=body.parent_task_id,
+                notes=body.notes,
+            )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"id": tid}
@@ -344,6 +473,266 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"charge_entry_id": cid}
+
+    # -- vendas, compras, pipeline, lotes, documentos, metas e fechamento -------
+    @app.get("/sales")
+    def sales_list(kind: str | None = None, status: str | None = None):
+        return services["sales"].list_sales(kind=kind, status=status)
+
+    @app.post("/sales", status_code=201)
+    def sales_create(body: SaleIn):
+        try:
+            sid = services["sales"].create_sale(
+                body.kind,
+                body.party_id,
+                [it.model_dump() for it in body.items],
+                discount_cents=body.discount_cents,
+                competence_date=body.competence_date,
+                notes=body.notes,
+                seller_party_id=body.seller_party_id,
+                commission_pct_x100=body.commission_pct_x100,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["sales"].get_sale(sid)
+
+    @app.post("/sales/{sale_id}/convert", status_code=201)
+    def sales_convert(sale_id: str, body: ConvertIn):
+        try:
+            new_id_value = services["sales"].convert_sale(sale_id, body.target_kind)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["sales"].get_sale(new_id_value)
+
+    @app.post("/sales/{sale_id}/confirm")
+    def sales_confirm(sale_id: str, body: ConfirmIn):
+        try:
+            entry_id = services["sales"].confirm_sale(sale_id, due_date=body.due_date, account_id=body.account_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": sale_id, "entry_id": entry_id}
+
+    @app.get("/purchases")
+    def purchases_list(status: str | None = None):
+        return services["sales"].list_purchases(status=status)
+
+    @app.post("/purchases", status_code=201)
+    def purchases_create(body: PurchaseIn):
+        try:
+            pid = services["sales"].create_purchase(
+                body.supplier_party_id,
+                [it.model_dump() for it in body.items],
+                discount_cents=body.discount_cents,
+                competence_date=body.competence_date,
+                notes=body.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["sales"].get_purchase(pid)
+
+    @app.post("/purchases/{purchase_id}/confirm")
+    def purchases_confirm(purchase_id: str, body: ConfirmIn):
+        try:
+            entry_id = services["sales"].confirm_purchase(purchase_id, due_date=body.due_date, account_id=body.account_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": purchase_id, "entry_id": entry_id}
+
+    @app.get("/opportunities")
+    def opportunities_list(status: str | None = None, stage: str | None = None):
+        return services["crm"].list_opportunities(status=status, stage=stage)
+
+    @app.post("/opportunities", status_code=201)
+    def opportunities_create(body: OpportunityIn):
+        try:
+            oid = services["crm"].create_opportunity(
+                body.title,
+                party_id=body.party_id,
+                value_cents=body.value_cents,
+                stage=body.stage,
+                probability=body.probability,
+                expected_close_date=body.expected_close_date,
+                source=body.source,
+                notes=body.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        row = db.conn.execute("SELECT * FROM opportunities WHERE id=?", (oid,)).fetchone()
+        return dict(row) if row else {"id": oid}
+
+    @app.post("/opportunities/{opp_id}/move")
+    def opportunities_move(opp_id: str, body: MoveIn):
+        try:
+            services["crm"].move_opportunity(opp_id, body.stage)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        row = db.conn.execute("SELECT * FROM opportunities WHERE id=?", (opp_id,)).fetchone()
+        return dict(row) if row else {"id": opp_id}
+
+    @app.get("/opportunities/{opp_id}/history")
+    def opportunities_history(opp_id: str):
+        try:
+            return services["crm"].opportunity_history(opp_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/stock/lots", status_code=201)
+    def stock_lot_create(body: LotIn):
+        try:
+            lot_id = services["catalog"].receive_lot(
+                body.product_id,
+                body.lot_code,
+                body.qty_milli,
+                expires_on=body.expires_on,
+                location=body.location,
+                unit_cost_cents=body.unit_cost_cents,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": lot_id}
+
+    @app.get("/stock/lots")
+    def stock_lots(product_id: str | None = None, only_available: bool = False):
+        return services["catalog"].list_lots(product_id=product_id, only_available=only_available)
+
+    @app.post("/stock/lots/{lot_id}/consume")
+    def stock_lot_consume(lot_id: str, body: ConsumeLotIn):
+        try:
+            services["catalog"].consume_lot(lot_id, body.qty_milli, notes=body.notes)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": lot_id, "consumed_milli": body.qty_milli}
+
+    @app.get("/stock/expiring")
+    def stock_expiring(today: str, days: int = 30):
+        try:
+            return services["catalog"].expiring_lots(today, within_days=days)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/documents")
+    def documents_list(entity_type: str | None = None, entity_id: str | None = None, search: str = ""):
+        return services["documents"].list_documents(entity_type=entity_type, entity_id=entity_id, search=search)
+
+    @app.post("/documents", status_code=201)
+    def documents_create(body: DocumentIn):
+        try:
+            content = base64.b64decode(body.content_base64, validate=True)
+        except (binascii.Error, ValueError) as exc:
+            raise HTTPException(422, "content_base64 inválido") from exc
+        try:
+            doc_id = services["documents"].add_document(
+                body.entity_type,
+                body.entity_id,
+                body.title,
+                body.filename,
+                content,
+                mime=body.mime,
+                notes=body.notes,
+            )
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["documents"].get_document(doc_id)
+
+    @app.get("/documents/{doc_id}")
+    def documents_get(doc_id: str, include_content: bool = False):
+        doc = services["documents"].get_document(doc_id, include_content=include_content)
+        if not doc:
+            raise HTTPException(404, "documento não encontrado")
+        if include_content and doc.get("content") is not None:
+            doc["content_base64"] = base64.b64encode(bytes(doc.pop("content"))).decode()
+        return doc
+
+    @app.delete("/documents/{doc_id}")
+    def documents_delete(doc_id: str):
+        try:
+            services["documents"].delete_document(doc_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"deleted": doc_id}
+
+    @app.get("/goals")
+    def goals_list(period: str | None = None):
+        try:
+            return services["sales"].list_goals(period)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/goals", status_code=201)
+    def goals_set(body: GoalIn):
+        try:
+            gid = services["sales"].set_goal(body.period, body.target_cents, seller_party_id=body.seller_party_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"id": gid, "period": body.period, "target_cents": body.target_cents, "seller_party_id": body.seller_party_id}
+
+    @app.get("/goals/progress")
+    def goals_progress(period: str, seller_party_id: str | None = None):
+        try:
+            return services["sales"].goal_progress(period, seller_party_id=seller_party_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.get("/finance/income-statement")
+    def finance_income_statement(start_date: str, end_date: str):
+        try:
+            return services["finance"].income_statement(start_date, end_date)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+
+    @app.post("/finance/closings", status_code=201)
+    def finance_closings_create(body: ClosingIn):
+        try:
+            services["finance"].close_period(body.period, notes=body.notes)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        row = db.conn.execute("SELECT * FROM financial_closings WHERE period=?", (body.period,)).fetchone()
+        return dict(row) if row else {"period": body.period}
+
+    @app.get("/finance/closings")
+    def finance_closings_list():
+        return services["finance"].list_closings()
+
+    @app.post("/finance/closings/{period}/reopen")
+    def finance_closings_reopen(period: str, body: ReopenIn):
+        try:
+            services["finance"].reopen_period(period, reason=body.reason)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"period": period, "reopened": True}
+
+    @app.put("/projects/{project_id}/tasks/{task_id}")
+    def project_task_update(project_id: str, task_id: str, body: ProjectTaskUpdateIn):
+        task = services["projects"].get_task(task_id)
+        if not task or task["project_id"] != project_id:
+            raise HTTPException(404, "tarefa não encontrada neste projeto")
+        try:
+            services["projects"].update_task(task_id, **body.model_dump(exclude_none=True))
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["projects"].get_task(task_id)
+
+    @app.post("/projects/{project_id}/tasks/{task_id}/complete")
+    def project_task_complete(project_id: str, task_id: str, body: TaskDoneIn):
+        task = services["projects"].get_task(task_id)
+        if not task or task["project_id"] != project_id:
+            raise HTTPException(404, "tarefa não encontrada neste projeto")
+        try:
+            services["projects"].complete_task(task_id, done=body.done)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return services["projects"].get_task(task_id)
+
+    @app.delete("/projects/{project_id}/tasks/{task_id}")
+    def project_task_delete(project_id: str, task_id: str):
+        task = services["projects"].get_task(task_id)
+        if not task or task["project_id"] != project_id:
+            raise HTTPException(404, "tarefa não encontrada neste projeto")
+        try:
+            services["projects"].delete_task(task_id)
+        except ValueError as exc:
+            raise HTTPException(422, str(exc)) from exc
+        return {"deleted": task_id}
 
     return app
 

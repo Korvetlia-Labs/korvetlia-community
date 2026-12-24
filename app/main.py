@@ -63,6 +63,7 @@ from core.services import (  # noqa: E402
     ContractService,
     CrmService,
     DashboardService,
+    DocumentService,
     FinanceService,
     ImportExportService,
     LibraryService,
@@ -155,6 +156,7 @@ class KorvetliaApp(App):
             import_export=ImportExportService(self.db),
             contracts=ContractService(self.db),
             projects=ProjectService(self.db),
+            documents=DocumentService(self.db),
         )
         self.theme_name = self.db.get_setting("theme", "light") or "light"
         self.locale_name = normalize_locale(self.db.get_setting("locale", "pt-BR"))

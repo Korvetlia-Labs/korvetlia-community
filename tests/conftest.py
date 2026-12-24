@@ -7,6 +7,7 @@ from core.services import (
     ContractService,
     CrmService,
     DashboardService,
+    DocumentService,
     FinanceService,
     ImportExportService,
     LibraryService,
@@ -27,6 +28,7 @@ class Env:
         self.import_export = ImportExportService(self.db)
         self.contracts = ContractService(self.db)
         self.projects = ProjectService(self.db)
+        self.documents = DocumentService(self.db)
         self.account = self.finance.list_accounts()[0]["id"]
 
 

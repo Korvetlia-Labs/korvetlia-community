@@ -389,3 +389,20 @@ def test_dashboard_expanded_metrics(env):
     assert summary["active_projects_count"] == 1
     assert summary["overdue_activities_count"] == 1
     assert summary["products_count"] >= 1 and pid
+
+
+def test_new_export_datasets(env):
+    from core.exports import available_datasets, build_dataset
+
+    env.documents.add_document("other", "", "Documento Export", "doc.txt", b"conteudo")
+    pid = env.catalog.create_product("EXP-LOT", "Lote Export", stock_milli=0)
+    env.catalog.receive_lot(pid, "L-EXP", 2000, expires_on="2026-06-01")
+    env.sales.set_goal("2026-02", 50000)
+    names = available_datasets()
+    for name in ("documents", "stock_lots", "sales_goals"):
+        assert name in names
+        ds = build_dataset(name, env)
+        assert ds.title and ds.columns and len(ds.rows) == 1, name
+        if name == "documents":
+            assert "content" not in ds.columns
+            assert "sha256" in ds.columns

@@ -122,11 +122,9 @@ class ProjectService:
         if "due_date" in kw:
             kw["due_date"] = validate_date_opt(kw["due_date"], "vencimento")
         sets = ", ".join(f"{k}=?" for k in kw)
+        sql = f"UPDATE project_tasks SET {sets} WHERE id=?"  # nosec B608
         with self.conn:
-            self.conn.execute(
-                f"UPDATE project_tasks SET {sets} WHERE id=?",
-                (*kw.values(), task_id),  # nosec B608
-            )
+            self.conn.execute(sql, (*kw.values(), task_id))
             self.db.audit("project_task", task_id, "update", {"fields": list(kw)})
 
     def complete_task(self, task_id: str, done: bool = True) -> None:

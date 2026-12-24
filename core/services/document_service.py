@@ -124,7 +124,7 @@ class DocumentService:
 
     def list_documents(self, entity_type: str | None = None, entity_id: str | None = None, search: str = "") -> list[dict]:
         """Lista metadados (sem o conteúdo binário) em ordem cronológica reversa."""
-        sql = "SELECT " + _META_COLS + " FROM documents WHERE 1=1"
+        sql = "SELECT " + _META_COLS + " FROM documents WHERE 1=1"  # nosec B608
         args: list = []
         if entity_type:
             sql += " AND entity_type=?"

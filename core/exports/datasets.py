@@ -89,6 +89,33 @@ def user_templates(services) -> Dataset:
     )
 
 
+def documents(services) -> Dataset:
+    return _from_rows(
+        "Documentos anexados (metadados)",
+        services.documents.list_documents(),
+        columns=["id", "entity_type", "entity_id", "title", "filename", "mime", "sha256", "size_bytes", "notes", "created_at"],
+        kinds={"size_bytes": "int"},
+    )
+
+
+def stock_lots(services) -> Dataset:
+    return _from_rows(
+        "Lotes de estoque e validade",
+        services.catalog.list_lots(),
+        columns=["id", "product_id", "sku", "product_name", "lot_code", "expires_on", "location", "qty_milli", "created_at"],
+        kinds={"qty_milli": "int"},
+    )
+
+
+def sales_goals(services) -> Dataset:
+    return _from_rows(
+        "Metas de vendas",
+        services.sales.list_goals(),
+        columns=["id", "period", "seller_party_id", "target_cents", "created_at", "updated_at"],
+        kinds={"target_cents": "money"},
+    )
+
+
 BUILDERS = {
     "parties": parties,
     "products": products,
@@ -102,6 +129,9 @@ BUILDERS = {
     "accounts": accounts,
     "cash_movements": cash_movements,
     "user_templates": user_templates,
+    "documents": documents,
+    "stock_lots": stock_lots,
+    "sales_goals": sales_goals,
 }
 
 LABELS = {
@@ -117,6 +147,9 @@ LABELS = {
     "accounts": "Contas financeiras",
     "cash_movements": "Movimentos de caixa",
     "user_templates": "Meus templates",
+    "documents": "Documentos (metadados)",
+    "stock_lots": "Lotes de estoque",
+    "sales_goals": "Metas de vendas",
 }
 
 
