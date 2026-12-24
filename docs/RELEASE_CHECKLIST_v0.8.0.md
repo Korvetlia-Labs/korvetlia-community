@@ -18,14 +18,14 @@
 - [x] `CHANGELOG.md`, `docs/ROADMAP.md`, `docs/CAPABILITY_MATRIX.md`, `docs/ARCHITECTURE.md`,
       `docs/DATA_MODEL.md`, `docs/API.md`, `docs/USER_GUIDE.md`, `docs/DEVELOPMENT_PROGRESS.md`
 - [x] Remoção de referências promocionais a produto proprietário em docs e website
-- [ ] Website com seção v0.8.0, downloads reais e notas (somente após artefatos validados)
+- [x] Website com v0.8.0, downloads reais, notas e 31 links verificados (deploy `51643283314`)
 
 ## Builds e distribuição (pendente)
 
-- [ ] Versão 0.8.0 em `pyproject.toml`, `buildozer.spec`, API e pacote
-- [ ] Workflows: CI, Linux x86_64/ARM64, Windows x64/ARM64, macOS, Android, iOS
-- [ ] Acompanhar todos os workflows até conclusão
-- [ ] Validar artefatos, checksums SHA-256 e SBOM
-- [ ] Publicar tag `v0.8.0` e release no GitHub
-- [ ] Atualizar website, validar links e acompanhar deploy do GitHub Pages
-- [ ] Verificação final de referências e documentação
+- [x] Versão 0.8.0 em `pyproject.toml`, `buildozer.spec`, API, pacote e Info.plist Apple
+- [x] Workflows: CI, Release, Linux x86_64/ARM64, Windows x64/ARM64, macOS (3 alvos), Android e iOS
+- [x] Todos os workflows acompanhados até conclusão (com falhas de fila/Info.plist corrigidas e registradas)
+- [x] Artefatos, checksums SHA-256 (30 entradas) e SBOM CycloneDX 0.8.0 validados localmente e no Verify release `51642721731`
+- [x] Tag anotada `v0.8.0` (commit `0da9be4`) e release publicada com 31 assets: https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.8.0
+- [x] Website atualizado (`96e0f4e`), deploy `51643283314` success, 31 links de download e páginas públicas OK
+- [x] Verificação final de referências e documentação; `DEVELOPMENT_PROGRESS.md` e matriz atualizados

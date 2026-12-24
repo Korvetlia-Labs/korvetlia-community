@@ -171,7 +171,7 @@
 
 ---
 
-## v0.8.0 — Expansão empresarial (EM DESENVOLVIMENTO — 2026-12-24)
+## v0.8.0 — Expansão empresarial (PUBLICADA — 2026-12-24)
 
 Prioridade P0–P4. Entregue nesta etapa (esquema 11, aditivo e retrocompatível):
 
@@ -190,10 +190,21 @@ Prioridade P0–P4. Entregue nesta etapa (esquema 11, aditivo e retrocompatível
 - [x] **P4 — Interface e marca:** tela empresarial funcional, logo oficial com tipografia e
   capturas reais atualizadas.
 - [x] **P4 — Exportação:** novos conjuntos no exportador universal ODS/XLSX/CSV/PDF/MD/JSON.
-- [ ] **P4 — Release:** builds multiplataforma, validação de artefatos, tag/release no GitHub
-  e publicação do website (pendente de validação completa; não declarar publicado antes).
+- [x] **P4 — Release:** builds multiplataforma validados, 31 assets, tag/release `v0.8.0`
+  publicada, Verify release `51642721731` aprovado e website publicado (`51643283314`).
 
-Próximos ciclos v0.8.x/v0.9 (especificados, não implementados):
+### Roadmap pós-v0.8.0 (próximo ciclo — especificado, não implementado)
+
+Oportunidades priorizadas para v0.9.0, preservando offline-first e schema incremental:
+- Formulários dinâmicos para campos personalizados em CRM/produto/contrato e filtros salvos.
+- Comissões configuráveis por vendedor/categoria/produto e estorno em cancelamento.
+- Ordens de serviço completas (checklists, materiais/peças, mão de obra e faturamento).
+- PDV local com abertura/fechamento de caixa, sangria/suprimento e múltiplos pagamentos.
+- Gestão patrimonial com depreciação gerencial e inventário de ativos.
+- Relatórios personalizáveis/painéis por perfil e pesquisa global.
+- Criptografia opcional de backups e mesclagem controlada de duplicados.
+
+Próximos ciclos (especificados, não implementados):
 
 - [ ] Comissões configuráveis por produto/categoria/vendedor e estorno em cancelamento.
 - [ ] PDV local com abertura/fechamento de caixa, sangria/suprimento e múltiplas formas.

@@ -1,4 +1,4 @@
-# Matriz de suporte multiplataforma — Korvetlia Community 0.6.0
+# Matriz de suporte multiplataforma — Korvetlia Community 0.8.0
 
 Classificação independente por etapa: **BUILD** (compilação/empacotamento real) · **INSTALL**
 (instalação/extração) · **STARTUP** (inicialização e criação do banco) · **GUI** (interface
@@ -64,6 +64,47 @@ Validação prévia em `main` (mesmo código):
 - **Planilha independente**: ODS (principal) + XLSX em qualquer sistema com LibreOffice/Excel.
 - **Assinatura comercial desktop**: Authenticode/Developer ID/notarização não são requisitos
   desta release por decisão do proprietário; integridade garantida por SHA-256 e SBOM.
+
+---
+
+## Matriz v0.8.0 (2026-12-24) — release publicada
+
+Evidências: tag anotada `v0.8.0` no commit `0da9be4`; release
+https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.8.0 com **31 assets**;
+Verify release `51642721731` **success** (todos os assets baixados e conferidos contra
+`SHA256SUMS.txt`; 30 entradas de hash). `SHA256SUMS.txt` SHA-256:
+`db651804900addf0177ac29591e133ca2d1189d53816a2667623819d063c6b03`.
+
+| Alvo | Workflow / run | Artefatos e arquitetura | Validação | Limitações |
+|---|---|---|---|---|
+| **Linux x86_64** | Release `51615558286`; Packaging Linux `51615558239` (job x86_64) — success | onefile `korvetlia-community-linux-x86_64`; AppImage, DEB, RPM, TAR.GZ | Smoke Xvfb e schema 11 no CI; localmente AppImage (extraído), onefile e TAR.GZ rodaram `--check` com `schema=11 integrity=ok`; `.deb` amd64 versão 0.8.0 | GUI física desktop não reexecutada |
+| **Linux ARM64** | Packaging Linux `51615558239` (job arm64, `ubuntu-24.04-arm`) — success | onefile `korvetlia-community-linux-arm64` ELF aarch64; AppImage, DEB arm64, RPM, TAR.GZ | Smoke Xvfb no runner ARM64; `dpkg-deb` arm64/0.8.0; ELF aarch64 verificado localmente | Sem desktop físico ARM |
+| **Windows x64** | Packaging Windows `51615558335` — success | ZIP portátil e instalador EXE (Inno Setup) | Smoke `--check` no runner Windows (schema 11); ZIP x64 verificado localmente (PE32+ x86-64, 395 arquivos) | Sem Authenticode; GUI física não validada |
+| **Windows ARM64** | Windows ARM64 `51615558357` (`windows-11-arm`) — success | ZIP nativo ARM64 | Build nativo SDL2/GLEW/Kivy ARM64; smoke `--check` nativo; PE32+ ARM64 e `.pyd` `win_arm64` verificados localmente | Sem Authenticode; GUI física não validada |
+| **macOS ARM64** | Packaging macOS `51632198971` (job arm64, `macos-15`, main `acae99a`) — success | DMG, PKG, ZIP; Mach-O arm64 | Smoke `--check` do `.app`; Info.plist `org.korvetlia.community` versão `0.8.0` build `800`; ZIP íntegro | Assinatura ad-hoc; sem desktop físico/notarização |
+| **macOS Intel x86_64** | Packaging macOS `51632198971` (job x86_64, `macos-15-intel`) — success | DMG, PKG, ZIP; Mach-O x86_64 | Smoke `--check`; Info.plist 0.8.0; ZIP íntegro | Assinatura ad-hoc; sem desktop físico/notarização |
+| **macOS Universal2** | Packaging macOS `51632198971` (job `universal2`) — success | DMG, PKG, ZIP; binário universal x86_64 + arm64 | `codesign --verify --strict` no CI; Info.plist 0.8.0; `file` confirma duas arquiteturas | Assinatura ad-hoc; sem notarização |
+| **Android** | Android `51615558169` — success (jobs `android` e `emulator`) | APK release assinado e AAB assinado | `apksigner` certificado SHA-256 `dea08af1…27ed`; `jar verified.`; instalação e smoke no emulador API 33 (banco schema 11, rotação, sem `FATAL EXCEPTION`) | Sem dispositivo físico; APK debug não publicado |
+| **iOS ARM64** | iOS `51639262662` (`macos-15`, main `a56f458`) — success | IPA ARM64 **não assinado** | Build Xcode device ARM64; `Info.plist` versão 0.8.0/build 800, bundle `org.korvetlia.community`; Mach-O arm64; sem `_CodeSignature` | **Não instalável**: exige certificado/perfil Apple do proprietário |
+
+### Correções e incidentes da janela de release
+
+- **Fila de runners macOS ARM64**: tentativas da tag (`51615558101`) e manuais
+  (`51623840849`, `51626743109`, `51629387958`) tiveram o job arm64 cancelado após ~15 min
+  na fila, sem iniciar. Causa: indisponibilidade/capacidade do runner hospedado, não do build.
+  Alternativa aplicada: nova execução manual em `main` (`51632198971`) com `macos-15`, concluída
+  com sucesso em arm64/x86_64/universal2. `macos-14` foi testado e está indisponível
+  (job cancelado sem steps).
+- **Metadados Apple**: `Info.plist` gerado pelo PyInstaller/kivy-ios não trazia a versão do
+  produto (macOS `0.0.0`; iOS `1.1`). Workflows atualizados em `main` para gravar bundle id
+  `org.korvetlia.community`, versão `0.8.0` e build `800`; artefatos finais reconstruídos e
+  verificados.
+- **iOS**: primeira tentativa com a etapa de versão falhou (`51633392685`) porque o arquivo
+  do template é `korvetliacommunity-Info.plist`; busca corrigida para `*Info.plist` e build
+  final `51639262662` aprovado.
+- **Relação com a tag**: os artefatos finais de macOS/iOS foram gerados em `main` com código
+  idêntico a `0da9be4`; a diferença é exclusivamente de workflows (`.github/workflows/`),
+  registrada nos commits `acae99a` e `a56f458`.
 
 ---
 

@@ -3,7 +3,7 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
-## [0.8.0] - em desenvolvimento (não publicado)
+## [0.8.0] - 2026-12-24 (publicado)
 
 ### Adicionado
 - **Esquema 11** (`011_enterprise_expansion.sql`, aditivo): campos personalizados
@@ -33,9 +33,16 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 - **Testes**: `tests/test_v080_expansion.py` cobre migração 10→11, campos personalizados,
   atendimento, automações/deduplicação, agenda, orçamento, API e uso da marca.
 
-### Pendente para publicar a v0.8.0
-- Builds multiplataforma no GitHub Actions, validação de artefatos/checksums, release notes,
-  tag, release e atualização/publicação do website após validação.
+### Publicação e distribuição
+- Tag anotada `v0.8.0` no commit `0da9be4`; 31 assets publicados em
+  https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.8.0
+  (Linux x86_64/ARM64, Windows x64/ARM64, macOS ARM64/Intel/Universal2, Android, iOS não
+  assinado, wheel/sdist, planilhas, SBOM CycloneDX v0.8.0 e `SHA256SUMS.txt`).
+- Workflows: Release `51615558286`, Linux `51615558239`, Windows `51615558335`,
+  Windows ARM64 `51615558357`, Android `51615558169`, macOS final `51632198971`,
+  iOS final `51639262662`, Verify release `51642721731` — todos `success`.
+- Website publicado com downloads reais da v0.8.0 e 31 links verificados
+  (deploy `51643283314`).
 
 ## [0.7.0] - 2026-12-24 (publicado)
 
