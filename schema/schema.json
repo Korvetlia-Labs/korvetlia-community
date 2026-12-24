@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Korvetlia Community canonical schema",
-  "version": 4,
+  "version": 5,
   "money": {
     "representation": "integer_cents",
     "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"
@@ -54,7 +54,8 @@
         "expected_close_date",
         "source",
         "status",
-        "notes"
+        "notes",
+        "(histórico de etapas em opportunity_history)"
       ]
     },
     "categories": {
@@ -95,7 +96,10 @@
         "stock_milli",
         "min_stock_milli",
         "active",
-        "description"
+        "description",
+        "max_stock_milli",
+        "location",
+        "barcode"
       ]
     },
     "stock_movements": {
@@ -122,7 +126,8 @@
         "total_cents",
         "notes",
         "seller_party_id",
-        "commission_pct_x100 (basis points: 300 = 3,00%)"
+        "commission_pct_x100 (basis points: 300 = 3,00%)",
+        "converted_to_id (conversão única de orçamento/pedido)"
       ]
     },
     "sale_items": {
@@ -264,7 +269,11 @@
         "title",
         "assignee",
         "due_date",
-        "done"
+        "done",
+        "priority (low|medium|high|urgent)",
+        "parent_task_id",
+        "completed_at",
+        "notes"
       ]
     },
     "user_templates": {
@@ -279,6 +288,64 @@
         "updated_at"
       ],
       "note": "cópia editável de um template/kit oficial; catálogo oficial permanece em libraries/ (somente leitura)"
+    },
+    "opportunity_history": {
+      "pk": "id (uuid)",
+      "fields": [
+        "opportunity_id",
+        "from_stage",
+        "to_stage",
+        "changed_at"
+      ]
+    },
+    "stock_lots": {
+      "pk": "id (uuid)",
+      "human_id": "lot_code",
+      "fields": [
+        "product_id",
+        "lot_code",
+        "expires_on",
+        "location",
+        "qty_milli",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "documents": {
+      "pk": "id (uuid)",
+      "fields": [
+        "entity_type",
+        "entity_id",
+        "title",
+        "filename",
+        "mime",
+        "sha256",
+        "size_bytes",
+        "content (BLOB)",
+        "notes",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Conteúdo binário permanece no SQLite (incluído em backup/restauração); limite de 25 MB por anexo."
+    },
+    "sales_goals": {
+      "pk": "id (uuid)",
+      "fields": [
+        "period (AAAA-MM)",
+        "seller_party_id",
+        "target_cents",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "UNIQUE(period, seller_party_id); string vazia representa meta geral da equipe."
+    },
+    "financial_closings": {
+      "pk": "period (AAAA-MM)",
+      "fields": [
+        "closed_at",
+        "notes"
+      ],
+      "note": "Bloqueia mutações de competência/caixa no mês fechado; reabertura auditada."
     }
   },
   "rules": [
@@ -291,6 +358,10 @@
     "Contratos têm número humano CTR-####, valor, vigência e status (active/ended/cancelled).",
     "Movimentos de caixa podem ser conciliados (reconciled) sem alterar saldos.",
     "Comissão de venda: seller_party_id + commission_pct_x100 (pontos-base) sobre o total confirmado.",
-    "Projetos têm tarefas com progresso; concluir tarefa não altera o status do projeto automaticamente."
+    "Projetos têm tarefas com progresso; concluir tarefa não altera o status do projeto automaticamente.",
+    "Conversão de orçamento/pedido é única (converted_to_id) e preserva o documento de origem.",
+    "Lotes de estoque compartilham transação com o movimento de estoque do produto.",
+    "Fechamento financeiro bloqueia competência/caixa do mês até reabertura auditada.",
+    "DRE gerencial usa competência e exclui cancelados; não substitui demonstrações contábeis oficiais."
   ]
 }

@@ -48,6 +48,35 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 | POST | `/stock/inventory` | Aplica contagem de inventário |
 | GET | `/library/{kind}` | Templates/kits (`kind` = `templates` ou `kits`) |
 | POST | `/calculators` | Calculadoras (`margin`, `markup`, `break_even`, `financing`, `discount`, `surcharge`, `commission`, `simple_interest`, `compound_interest`) |
+| GET | `/sales?kind=&status=` | Lista vendas, orçamentos, pedidos e OS |
+| POST | `/sales` | Cria venda/orçamento/pedido/OS com itens |
+| POST | `/sales/{id}/convert` | Converte (`{"target_kind": "order|sale|service_order"}`) |
+| POST | `/sales/{id}/confirm` | Confirma: baixa estoque e gera recebível |
+| GET | `/purchases?status=` | Lista compras |
+| POST | `/purchases` | Cria compra com itens |
+| POST | `/purchases/{id}/confirm` | Confirma: entra estoque e gera pagável |
+| GET | `/opportunities?status=&stage=` | Lista oportunidades |
+| POST | `/opportunities` | Cria oportunidade |
+| POST | `/opportunities/{id}/move` | Move etapa (`{"stage": "..."}`) |
+| GET | `/opportunities/{id}/history` | Histórico de etapas |
+| POST | `/stock/lots` | Recebe lote (`product_id`, `qty_milli`, `expires_on`, `location`, `lot_code`) |
+| GET | `/stock/lots?product_id=&only_available=` | Lista lotes |
+| POST | `/stock/lots/{id}/consume` | Consome quantidade do lote |
+| GET | `/stock/expiring?today=&days=` | Lotes vencidos/a vencer |
+| GET | `/documents?entity_type=&entity_id=&search=` | Metadados de anexos |
+| POST | `/documents` | Anexa (`content_base64`, título, entidade, `filename`) |
+| GET | `/documents/{id}?include_content=` | Metadados; com `include_content=true` retorna `content_base64` |
+| DELETE | `/documents/{id}` | Exclui anexo |
+| GET | `/goals?period=` | Lista metas |
+| POST | `/goals` | Define/atualiza meta (`period`, `target_cents`, `seller_party_id`) |
+| GET | `/goals/progress?period=&seller_party_id=` | Progresso da meta |
+| GET | `/finance/income-statement?start_date=&end_date=` | DRE gerencial por competência |
+| GET | `/finance/closings` | Lista períodos fechados |
+| POST | `/finance/closings` | Fecha período (`period` AAAA-MM) |
+| POST | `/finance/closings/{period}/reopen` | Reabre período (`reason`) |
+| PUT | `/projects/{pid}/tasks/{tid}` | Atualiza tarefa (título, prazo, responsável, prioridade, notas) |
+| POST | `/projects/{pid}/tasks/{tid}/complete` | Conclui/reabre (`{"done": true|false}`) |
+| DELETE | `/projects/{pid}/tasks/{tid}` | Exclui tarefa (subtarefas em cascata) |
 
 ## Exemplos
 

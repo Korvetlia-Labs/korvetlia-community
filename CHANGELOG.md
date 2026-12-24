@@ -3,6 +3,38 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
+## [0.7.0] - em desenvolvimento (não publicado)
+
+### Adicionado
+- **Esquema 5** (migração aditiva `005_crm_erp_expansion.sql`): histórico de etapas do pipeline,
+  lotes de estoque com validade/localização, documentos anexos no SQLite, metas de vendas,
+  fechamento financeiro, conversão única de orçamento/pedido, prioridade/subtarefas em tarefas,
+  campos de produto (máximo, localização, código de barras) e índices de desempenho.
+- **CRM**: histórico auditável de movimentação de oportunidades e previsão ponderada do pipeline.
+- **Estoque**: lotes com entrada/consumo transacionais, alertas de vencimento, estoque máximo,
+  localização, código de barras e valor gerencial do estoque.
+- **Documentos**: `DocumentService` com anexos por entidade (limite 25 MB, SHA-256, exportação
+  sem sobrescrita e permissão `0600`, exclusão auditada), tela própria e endpoints na API.
+- **Comercial/Financeiro**: metas de vendas por período/equipe/vendedor com progresso; DRE
+  gerencial por competência com quebra por categoria; fechamento/reabertura de período com
+  bloqueio efetivo de mutações e auditoria; conversão orçamento → pedido → venda/OS.
+- **Projetos**: prioridade, subtarefas em cascata, conclusão/reabertura com data, exclusão e
+  tarefas vencidas.
+- **API local**: vendas, compras, conversão/confirmação, oportunidades/histórico, lotes,
+  documentos (base64), metas, DRE, fechamento e atualização/conclusão/exclusão de tarefas.
+- **Exportação**: conjuntos `documents`, `stock_lots` e `sales_goals`.
+- **Interface**: tokens de design (espaçamento, tipografia, cores semânticas), componentes
+  `SectionHeader`, `KpiCard`, `Badge`, `Divider`, `EmptyState`, cartões com superfície/borda,
+  KPI cards no painel e telas de Relatórios gerenciais e Documentos.
+- **Qualidade**: `Database` com proxy thread-safe (`_LockedConnection`/`_LockedCursor` +
+  `RLock`) resolvendo a corrida de exportação concorrente; Ruff limpo, mypy sem erros,
+  Bandit sem achados e `pip-audit` sem vulnerabilidades conhecidas (evidências na sessão).
+
+### Corrigido
+- `test_export_is_race_free_under_concurrency`: causa raiz era o compartilhamento da conexão
+  SQLite entre threads sem serialização; agora todos os acessos são serializados e
+  `backup`/`restauração`/migração usam a conexão bruta sob o mesmo lock.
+
 ## [0.6.0] - 2026-12-18
 
 ### Corrigido

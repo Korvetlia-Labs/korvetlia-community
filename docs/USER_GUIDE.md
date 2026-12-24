@@ -143,3 +143,28 @@ colunas antes das tabelas (quebra fórmulas). Não há macros.
 | Baixa maior que o saldo | O valor não pode passar do restante do lançamento (parciais são somados) |
 | Não cancela lançamento | Estorne as baixas primeiro (o histórico é preservado de propósito) |
 | Saldo do Painel ≠ minha conta | Confira `opening` da conta e se transferências foram lançadas como transferência (não como pagamento+recebimento) |
+
+
+## Novidades da evolução v0.7.0 (esquema 5)
+
+- **Oportunidades:** cada movimentação de etapa fica registrada no histórico; o painel
+  comercial mostra previsão ponderada (valor × probabilidade) e taxa de conversão.
+- **Orçamentos/pedidos:** use a conversão para pedido, venda ou ordem de serviço; o documento
+  de origem guarda o vínculo e não pode ser convertido duas vezes. A conversão não altera o
+  orçamento original.
+- **Metas de vendas:** defina a meta do mês (AAAA-MM) para a equipe ou para um vendedor; o
+  progresso considera vendas confirmadas/pagas pela competência.
+- **Estoque:** cadastre estoque máximo, localização e código de barras no produto; receba
+  lotes com validade (alertas de vencimento) e consuma lotes com baixa automática do produto.
+- **Documentos:** anexe arquivos a clientes, contratos, vendas, compras, projetos ou produtos.
+  Os anexos ficam no banco local (entram no backup), são exportados sem sobrescrita e podem
+  ser excluídos com confirmação.
+- **Relatórios gerenciais:** gere o DRE gerencial por período de competência (receitas,
+  despesas, resultado, margem e categorias), acompanhe metas, pipeline e estoque.
+- **Fechamento financeiro:** feche um mês para bloquear lançamentos/baixas/estornos/transferências
+  naquele período; reabra com motivo registrado na auditoria. Baixas de lançamentos antigos com
+  caixa em mês aberto continuam permitidas (competência ≠ caixa).
+- **Projetos:** tarefas aceitam prioridade, subtarefas (excluídas em cascata) e conclusão/
+  reabertura com data.
+- **API local:** novos endpoints para vendas, compras, oportunidades, lotes, documentos, metas,
+  DRE, fechamento e tarefas — consulte [`docs/API.md`](API.md).

@@ -85,5 +85,20 @@
     "paused",
     "done",
     "cancelled"
+  ],
+  "task_priority": [
+    "low",
+    "medium",
+    "high",
+    "urgent"
+  ],
+  "document_entity": [
+    "party",
+    "contract",
+    "sale",
+    "purchase",
+    "project",
+    "product",
+    "other"
   ]
 }

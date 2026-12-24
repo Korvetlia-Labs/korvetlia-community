@@ -39,3 +39,123 @@
 - [ ] Connector Hub: integrações apenas com APIs oficiais, testes e documentação (nenhuma anunciada antes disso)
 - [ ] Outros locales somente se a comunidade solicitar e aprovar (produto inicialmente pt-BR)
 - [x] Exportação universal em ODS/XLSX/CSV/PDF/Markdown/JSON e importação OFX/XML/planilhas (implementadas e testadas)
+
+
+---
+
+## Sprints de evolução — v0.7.0+ (execução contínua)
+
+> Cada sprint entrega software testado e documentado. A ordem prioriza fundação e
+> integridade de dados antes de ampliar funcionalidades.
+
+### Sprint 1 — Estabilização e expansão estrutural (CONCLUÍDO — 2026-12-24)
+- **Objetivo:** eliminar a falha de concorrência SQLite, zerar dívida de lint/tipagem/segurança
+  estática e criar a base do esquema 5 (CRM/ERP/documentos/relatórios).
+- **Funcionalidades:** histórico de pipeline, lotes/validade/localização, documentos anexos,
+  metas de vendas, DRE gerencial, fechamento financeiro, conversão de orçamento, tarefas com
+  prioridade/subtarefas, KPIs do painel, telas Relatórios e Documentos, endpoints e datasets.
+- **Arquivos/módulos:** `core/repositories/database.py`, `core/services/{crm,catalog,document,
+  sales,finance,project,dashboard}_service.py`, `api/app.py`, `core/exports/datasets.py`,
+  `core/domain/dates.py`, `app/{theme,ui,screens,reports_screens,main}.py`, `schema/migrations/005_*`,
+  `schema/*.json`, `tests/test_expansion_v070.py`, `tests/test_api_expansion_v070.py`.
+- **Dependências:** nenhuma externa nova; Python 3.11+, SQLite, Kivy, FastAPI opcional.
+- **Alterações no banco:** migração aditiva 005 (novas tabelas/colunas/índices).
+- **Testes:** pytest integral (210), Ruff, mypy, Bandit, pip-audit, `app.main --check`.
+- **Critérios de aceitação:** todos os testes verdes; migrações antigas (1–4) preservam dados;
+  backup/restauração incluem anexos; `integrity_check == ok`. **Atendido.**
+- **Riscos:** lock global de conexão (gargalo em volumes altos); BLOB de documentos aumenta
+  backup — mitigado por limite de 25 MB e documentado.
+
+### Sprint 2 — Fundação administrativa e permissões (PRÓXIMO)
+- **Objetivo:** introduzir usuários locais, perfis/permissões, empresas/filiais/departamentos e
+  trilha de auditoria consultável, mantendo operação offline.
+- **Funcionalidades:** login local opcional (hash forte), papéis (admin/gestor/operador/leitura),
+  permissões por serviço/ação, escopo por empresa/filial, departamentos, tela de auditoria,
+  configurações da empresa.
+- **Arquivos/módulos:** `schema/migrations/006_admin_permissions.sql`, novo
+  `core/services/auth_service.py`, `core/services/audit_service.py`, ajustes em serviços para
+  checagem de permissão, `api/app.py` (sessão/token local), `app/settings*`.
+- **Dependências:** Sprint 1.
+- **Alterações no banco:** `companies`, `branches`, `departments`, `users`, `roles`,
+  `user_roles`, `permissions`, `role_permissions`, `company_id`/`branch_id` aditivos.
+- **Testes:** TDD de autorização por ação, senha nunca em texto puro, isolamento por empresa,
+  migração 5→6 preservando dados; testes de API 401/403.
+- **Critérios de aceitação:** sem login configurado o app segue local como hoje; com usuários,
+  ações não autorizadas são bloqueadas no serviço e na API; auditoria filtrável.
+- **Riscos:** complexidade de ON DELETE e migração de dados existentes (usar defaults seguros).
+
+### Sprint 3 — Compras e estoque avançado
+- **Objetivo:** cobrir cotações/aprovações de compra e múltiplos depósitos com transferências.
+- **Funcionalidades:** solicitação de compra, cotações por fornecedor, comparação, aprovação,
+  pedido, recebimento total/parcial, depósitos/locais, transferência entre depósitos, custo
+  médio ponderado; alertas de validade no painel.
+- **Arquivos/módulos:** migração `007_purchasing_warehouses.sql`, `sales_service` (compras),
+  `catalog_service`, novos `purchase_service`/`warehouse_service` se necessário, telas e API.
+- **Dependências:** Sprint 2 (permissões para aprovações).
+- **Alterações no banco:** `purchase_quotes`, `purchase_quote_items`, `warehouses`,
+  `warehouse_stock`, `stock_transfers`, colunas em `purchases`/`stock_movements`.
+- **Testes:** fluxo cotação→aprovação→pedido→recebimento parcial; saldo por depósito soma ao
+  total; transferência neutra; cancelamento com estorno; migração preservando estoque atual.
+- **Critérios de aceitação:** nenhuma quantidade de estoque diverge entre produto e depósitos;
+  auditoria em todas as transições; testes de concorrência em confirmações.
+- **Riscos:** custo médio exige consistência transacional rigorosa.
+
+### Sprint 4 — CRM comercial completo
+- **Objetivo:** fechar o ciclo lead → oportunidade → proposta → venda com preços e lembretes.
+- **Funcionalidades:** vínculo oportunidade ↔ orçamento, tabelas de preço, desconto por tabela,
+  proposta comercial em PDF dedicado, lembretes locais (due_date + notificação no app),
+  campos personalizados (JSON validado), segmentação por tags.
+- **Arquivos/módulos:** migração `008_crm_pricing.sql`, `crm_service`, `sales_service`,
+  `core/exports/pdf.py`, telas CRM/oportunidades e testes.
+- **Dependências:** Sprint 2; Sprint 1 (conversão e histórico).
+- **Alterações no banco:** `price_tables`, `price_table_items`, `custom_fields`, vínculo
+  `sales.opportunity_id`, `activities.remind_at`.
+- **Testes:** cálculo de preço por tabela, vínculo obrigatório opcional, PDF válido e sem
+  injeção de HTML, lembrete sem rede, campos customizados invalidados quando malformados.
+- **Critérios de aceitação:** conversão atualiza oportunidade e mantém rastreabilidade; nenhum
+  recurso depende de internet.
+- **Riscos:** escopo de PDF e custom fields pode crescer; limitar tipos suportados.
+
+### Sprint 5 — Financeiro avançado
+- **Objetivo:** ampliar baixas, conciliação e análise gerencial por dimensão.
+- **Funcionalidades:** baixa com desconto/juros/multa conciliando diferença, DRE por centro de
+  custo e filial, previsão financeira semanal/mensal, conciliação assistida por importação OFX,
+  fechamento com relatório de pendências.
+- **Arquivos/módulos:** migração `009_finance_advanced.sql`, `finance_service`,
+  `dashboard_service`, `import_export_service`, telas Relatórios/Extrato.
+- **Dependências:** Sprint 2 (centros de custo por empresa).
+- **Alterações no banco:** tabela `settlement_adjustments` ou colunas de desconto/juros em
+  `cash_movements`/`financial_entries` (aditivo), índices por centro de custo.
+- **Testes:** arredondamento Decimal, baixa que zera saldo com desconto, estorno preservando
+  ajustes, DRE por centro de custo somando ao total, fechamento com pendências.
+- **Critérios de aceitação:** somatórios fecham com invariantes existentes; relatórios
+  exportáveis em todos os formatos.
+- **Riscos:** regras fiscais/contábeis oficiais fora do escopo — manter rótulo "gerencial".
+
+### Sprint 6 — UX/UI integral e acessibilidade
+- **Objetivo:** aplicar o design system a todas as telas e validar acesso/uso.
+- **Funcionalidades:** cabeçalhos de página, estados vazios, badges de status, tabelas
+  consistentes, foco/contraste, alvos de toque, mensagens de feedback, capturas atualizadas.
+- **Arquivos/módulos:** `app/*_screens.py`, `app/ui.py`, `app/theme.py`,
+  `scripts/ui_functional_check.py`, `docs/screenshots/`.
+- **Dependências:** funcionalidades dos Sprints 2–5 para não redesenhar duas vezes.
+- **Alterações no banco:** nenhuma (apenas preferências de UI em `settings`).
+- **Testes:** script de UI em Xvfb (claro/escuro/densidades), verificação de contraste AA,
+  navegação por teclado, ausência de texto cortado.
+- **Critérios de aceitação:** todas as telas com hierarquia consistente e zero falhas no script
+  funcional; evidências em CI com display virtual.
+- **Riscos:** Kivy exige cuidado com altura/largura dinâmicas — manter componentes responsivos.
+
+### Sprint 7 — Website, empacotamento e release
+- **Objetivo:** publicar versão estável com site, pacotes e notas verificados.
+- **Funcionalidades:** site Astro atualizado (somente recursos implementados), downloads da
+  nova versão, changelog, SBOM, builds CI Linux/Windows/macOS/Android/iOS, checksums.
+- **Arquivos/módulos:** `korvetlia-community-website/src/**`, workflows `.github/workflows/**`,
+  `pyproject.toml`, `buildozer.spec`, documentação de instalação.
+- **Dependências:** Sprints 1–6 concluídos e builds CI verdes; Node.js para validar o site.
+- **Alterações no banco:** nenhuma.
+- **Testes:** `npm run build` e verificação de links; smoke dos artefatos empacotados em cada
+  plataforma; `verify-release.yml`.
+- **Critérios de aceitação:** release GitHub publicada apenas após todos os artefatos
+  confirmados; site sem promessas de recursos ausentes.
+- **Riscos:** certificados iOS e credenciais externas; registrar bloqueios sem parar o restante.

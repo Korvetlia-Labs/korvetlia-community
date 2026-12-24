@@ -10,7 +10,8 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 │ app/  (Kivy: telas, navegação, tema) — sem regra de negócio │
 ├────────────────────────────────────────────────────────────┤
 │ core/services/  casos de uso transacionais                  │
-│   Crm · Catalog (estoque) · Sales · Finance · Dashboard     │
+│   Crm · Catalog (estoque/lotes) · Sales (vendas/metas)      │
+│   Finance (DRE/fechamento) · Dashboard · Documents          │
 │   Library (catálogo + cópias do usuário) · Import/Export    │
 ├────────────────────────────────────────────────────────────┤
 │ core/exports/       Dataset + ODS · XLSX · CSV · PDF · MD · JSON
@@ -38,6 +39,13 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 - **Importação**: arquivos são não confiáveis — pré-visualização, validação, detecção de
   duplicados, aplicação transacional (tudo ou nada por erro de validação) e proteção
   anti-injeção de fórmulas em CSV.
+- **Concorrência**: uma conexão SQLite por `Database`, compartilhada com `RLock` via
+  `_LockedConnection`/`_LockedCursor`; operações nativas (`backup`, `executescript`) usam a
+  conexão bruta sob o mesmo lock. Transações compostas (`commit=False`) preservam atomicidade.
+- **Documentos**: anexos ficam no SQLite (BLOB, até 25 MB) para entrarem em backup/restauração;
+  exportação segura sem sobrescrita e permissão `0600`.
+- **Fechamento financeiro**: bloqueia mutações de competência/caixa no mês fechado; reabertura
+  auditada. DRE gerencial por competência (não é demonstração contábil oficial).
 - **Privacidade**: sem rede obrigatória, sem telemetria, sem conta. A API local é opcional
   e vinculada a `127.0.0.1` por padrão.
 - **Extensibilidade**: `integrations/` mantém registro vazio (Connector Hub) — nenhuma

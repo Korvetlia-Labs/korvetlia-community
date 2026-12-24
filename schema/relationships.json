@@ -1,13 +1,75 @@
 {
   "relationships": [
-    {"from": "contacts.party_id", "to": "parties.id", "on_delete": "cascade"},
-    {"from": "opportunities.party_id", "to": "parties.id"},
-    {"from": "sale_items.sale_id", "to": "sales.id", "on_delete": "cascade"},
-    {"from": "sale_items.product_id", "to": "products.id"},
-    {"from": "purchase_items.purchase_id", "to": "purchases.id", "on_delete": "cascade"},
-    {"from": "financial_entries.sale_id", "to": "sales.id"},
-    {"from": "financial_entries.purchase_id", "to": "purchases.id"},
-    {"from": "cash_movements.financial_entry_id", "to": "financial_entries.id"},
-    {"from": "stock_movements.product_id", "to": "products.id"}
+    {
+      "from": "contacts.party_id",
+      "to": "parties.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "opportunities.party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "sale_items.sale_id",
+      "to": "sales.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "sale_items.product_id",
+      "to": "products.id"
+    },
+    {
+      "from": "purchase_items.purchase_id",
+      "to": "purchases.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "financial_entries.sale_id",
+      "to": "sales.id"
+    },
+    {
+      "from": "financial_entries.purchase_id",
+      "to": "purchases.id"
+    },
+    {
+      "from": "cash_movements.financial_entry_id",
+      "to": "financial_entries.id"
+    },
+    {
+      "from": "stock_movements.product_id",
+      "to": "products.id"
+    },
+    {
+      "from": "opportunity_history.opportunity_id",
+      "to": "opportunities.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "stock_lots.product_id",
+      "to": "products.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "project_tasks.parent_task_id",
+      "to": "project_tasks.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "sales.seller_party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "sales.converted_to_id",
+      "to": "sales.id"
+    },
+    {
+      "from": "sales_goals.seller_party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "documents.entity_id",
+      "to": "polymorphic (party|contract|sale|purchase|project|product|other)",
+      "note": "validado na camada de serviço"
+    }
   ]
 }

@@ -24,16 +24,17 @@
 
 | Módulo | Capacidades |
 |---|---|
-| **CRM** | Clientes, fornecedores, leads, empresas e pessoas; contatos, origem, etiquetas; oportunidades com pipeline (qualificação → proposta → negociação → ganho/perdido) |
-| **ERP / comercial** | Produtos e serviços com SKU, custo e preço; orçamentos, pedidos, ordens de serviço e vendas; compras de fornecedores; histórico compartilhado |
-| **Estoque** | Entradas, saídas e ajustes auditáveis por produto; alerta de estoque mínimo; baixa automática ao confirmar venda, entrada ao confirmar compra |
-| **Financeiro** | Contas a pagar/receber, baixas parciais, parcelamentos, transferências entre contas (nunca receita/despesa), estornos que preservam o histórico, cancelamento com regra, fluxo de caixa por competência × caixa, projeção por vencimento e inadimplência |
+| **CRM** | Clientes, fornecedores, leads, empresas e pessoas; contatos, origem, etiquetas; oportunidades com pipeline (qualificação → proposta → negociação → ganho/perdido), **histórico de etapas e previsão ponderada**; atividades e follow-ups |
+| **ERP / comercial** | Produtos e serviços com SKU, custo e preço; orçamentos, pedidos, ordens de serviço e vendas com **conversão única comissão por vendedor e metas mensais**; compras de fornecedores; histórico compartilhado |
+| **Estoque** | Entradas, saídas e ajustes auditáveis por produto; **lotes com validade/localização, estoque mínimo/máximo, código de barras, alerta de vencimento e valorização gerencial**; baixa automática ao confirmar venda, entrada ao confirmar compra |
+| **Financeiro** | Contas a pagar/receber, baixas parciais, parcelamentos, transferências entre contas (nunca receita/despesa), estornos que preservam o histórico, cancelamento com regra, fluxo de caixa por competência × caixa, projeção por vencimento, inadimplência, **DRE gerencial por competência e fechamento/reabertura de período** |
 | **Calculadoras** | Margem **≠** markup, preço por margem/markup, desconto, acréscimo, comissão, juros simples/compostos, ponto de equilíbrio e financiamento (Price) — sempre com `Decimal`; lucro e projeção de caixa no Painel e na planilha |
-| **Painel e relatórios** | Saldos, aberto a receber/pagar, vencidos, recebido/pago no mês, fluxo mensal, vendas por cliente, despesas por categoria, melhores produtos — tudo de dados reais |
+| **Painel e relatórios** | Saldos, aberto a receber/pagar, vencidos, recebido/pago no mês, fluxo mensal, vendas por cliente, despesas por categoria, melhores produtos, **DRE por competência, metas, pipeline ponderado, valor do estoque** — tudo de dados reais |
 | **Biblioteca de templates** | Modelos originais utilizáveis (fluxo de caixa, DRE, inventário, propostas, conciliação…) com pesquisa por conteúdo (sem acento), filtros, favoritos, pré-visualização renderizada e **cópias editáveis** (“Meus templates”: usar, duplicar, editar, excluir, exportar) |
 | **Biblioteca de kits** | Kits operacionais originais por segmento (MEI, loja, oficina, agência, alimentação, locações, representante…) com rotina, checklist e referências cruzadas |
 | **Planilha independente** | ODS (principal, LibreOffice Calc) + XLSX, sem macros: Painel, Cadastros, CRM, Vendas, Compras, Estoque, Financeiro, Contas, Fluxo de Caixa e Calculadoras com fórmulas auditáveis |
-| **Dados** | SQLite local com migrações, backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
+| **Documentos** | Anexos locais por cliente/contrato/venda/compra/projeto/produto, com SHA-256, limite de 25 MB, exportação segura sem sobrescrita e exclusão auditada |
+| **Dados** | SQLite local com migrações (esquema 5), backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
 
 ![Painel geral do Korvetlia Community](docs/screenshots/dashboard.png)
 
@@ -83,8 +84,8 @@ uvicorn api.app:app --host 127.0.0.1 --port 8765   # API local opcional (não ob
 app/            Interface Kivy (sem regra de negócio)
 core/
   domain/       Dinheiro (centavos inteiros + Decimal) e quantidades
-  services/     CRM · Catálogo/estoque · Vendas/compras · Financeiro · Dashboard
-                Biblioteca · Importação/exportação/backup
+  services/     CRM · Catálogo/estoque/lotes · Vendas/compras/metas · Financeiro/DRE
+                Dashboard · Documentos · Biblioteca · Importação/exportação/backup
   calculations/ Fórmulas centralizadas (app e planilha usam as mesmas regras)
   repositories/ SQLite: migrações versionadas, integridade, backup
 schema/         Esquema canônico único (JSON + SQL) usado por app e planilha
@@ -104,7 +105,8 @@ e [`SECURITY.md`](SECURITY.md).
 ## Documentação
 
 - [Instalação por sistema](docs/INSTALL.md) · [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
-- [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
+- [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Auditoria v0.7.0 e roadmap](docs/AUDIT_v0.7.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
+- [Progresso do desenvolvimento](docs/DEVELOPMENT_PROGRESS.md) · [Paridade com o Suite](docs/SUITE_PARITY.md)
 - [Segurança e privacidade](docs/SECURITY_PRIVACY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribua

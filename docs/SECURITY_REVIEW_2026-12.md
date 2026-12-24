@@ -101,3 +101,23 @@ workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`.
 - Banco: permissões `0600` aplicadas mesmo quando o arquivo existente era `0666`; WAL/SHM e
   temporários privados.
 - Dependências: `pip-audit --strict` sem vulnerabilidades no fecho de runtime do wheel.
+
+
+## Quinta rodada — estabilização e expansão v0.7.0 (2026-12-24)
+
+- **Concorrência SQLite:** conexão compartilhada entre threads passou a ser serializada por
+  `RLock` com proxy `_LockedConnection`/`_LockedCursor`; backup/restauração/migração usam a
+  conexão bruta sob o mesmo lock. Teste de 8 threads concorrentes passa sem `InterfaceError`.
+- **Ferramentas executadas:** `bandit -r core api app` sem achados (SQL dinâmico usa colunas
+  de whitelist com `# nosec B608` justificado; parsing XML recusa `DOCTYPE`/`ENTITY` antes do
+  `ElementTree`; fallbacks opcionais documentados); `pip-audit` sem vulnerabilidades conhecidas.
+- **Documentos:** nomes de arquivo reduzidos a basename ASCII/portátil (sem traversal), limite
+  de 25 MB, conteúdo binário validado, SHA-256 registrado, exportação sem sobrescrita e com
+  permissão `0600` em POSIX, operações auditadas.
+- **Fechamento financeiro:** bloqueio aplicado no serviço para criação por competência e
+  baixas/estornos/transferências/conciliação por data de caixa; reabertura auditada.
+- **API local:** novos endpoints mantêm a serialização por lock, validação de entrada (Pydantic)
+  e erros 422 sem vazar stack trace; documentos trafegam em base64 validado.
+- **Riscos residuais:** autorização/permissões por usuário ainda ausentes (Sprint 2);
+  anexos em BLOB aumentam o tamanho do banco; API sem TLS por ser loopback (expor remotamente
+  exige proxy/TLS e token).
