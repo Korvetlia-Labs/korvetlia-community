@@ -78,5 +78,5 @@ Validação prévia em `main` (mesmo código):
 | macOS ARM64 | `macos-15` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O arm64 | `--check` no bundle; arquitetura Mach-O arm64 | Sem desktop físico; assinatura ad-hoc |
 | macOS Intel | `macos-15-intel` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O x86_64 | `--check` no bundle; arquitetura Mach-O x86_64 | Sem desktop físico; assinatura ad-hoc |
 | macOS Universal2 | `macos-15` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O universal2 (x86_64+arm64) | `codesign --verify --strict`; arquitetura universal2 verificada | Sem desktop físico; assinatura ad-hoc |
-| Android | `ubuntu-22.04` — Android `51597422853` | APK/AAB (em execução) | Em acompanhamento | Depende do resultado do run |
-| iOS | `macos-latest` — iOS `51597427474` | IPA (em execução) | Em acompanhamento | Instalação exige assinatura Apple; sem segredos Apple = IPA não assinado |
+| Android | `ubuntu-22.04` — Android `51597422853` | APK release assinado + AAB assinado (arm64-v8a/armeabi-v7a/x86_64) | Build + assinatura + instalação/smoke no emulador API 33 (job `emulator` success; logcat/capturas) | Sem dispositivo físico; sem seletor SAF nativo |
+| iOS | `macos-latest` — iOS `51597427474` | IPA ARM64 não assinado (23,7 MB) | Build Xcode device ARM64 sem assinatura; Mach-O arm64; sem `_CodeSignature`; IPA empacotado | Instalação exige assinatura Apple (sem segredos Apple) |

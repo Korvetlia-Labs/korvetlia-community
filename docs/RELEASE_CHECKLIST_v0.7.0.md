@@ -19,8 +19,8 @@
 - [x] Packaging Windows `51597409261`: x64 ZIP + instalador EXE **success**
 - [x] Windows ARM64 `51597418333`: ZIP nativo ARM64 **success**
 - [x] Packaging macOS `51597413759`: arm64, x86_64 e Universal2 (DMG/PKG/ZIP) **success**
-- [ ] Android `51597422853`: em execução
-- [ ] iOS `51597427474`: em execução
+- [x] Android `51597422853`: APK release + AAB assinados e emulador API 33 **success**
+- [x] iOS `51597427474`: IPA ARM64 não assinado gerado e validado estruturalmente (Mach-O arm64, sem _CodeSignature) **success**
 
 ## Artefatos e validação
 - [x] Wheel/sdist 0.7.0 gerados por `python -m build`
@@ -31,8 +31,8 @@
 - [x] Backup/restauração validados sobre banco do artefato
 - [x] Arquiteturas verificadas: ELF x86-64, ELF aarch64, PE x86-64, PE ARM64, Mach-O arm64/x86_64/universal2
 - [x] Planilhas ODS/XLSX regeneradas; SBOM CycloneDX gerado
-- [ ] Android APK/AAB anexados e validados
-- [ ] iOS IPA anexado e validado estruturalmente
+- [x] Android APK/AAB anexados e validados (zip íntegro, libs arm64-v8a, emulador/logcat)
+- [x] iOS IPA anexado e validado estruturalmente
 - [ ] `SHA256SUMS.txt` final gerado e verificado
 
 ## Release e site

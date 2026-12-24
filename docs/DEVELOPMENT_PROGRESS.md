@@ -167,7 +167,8 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   - Packaging Windows `51597409261` (x64)
   - Windows ARM64 `51597418333` (nativo)
   - Packaging macOS `51597413759` (arm64, x86_64, universal2)
-- Em execução: Android `51597422853`, iOS `51597427474`.
+- iOS `51597427474`: **success** (IPA ARM64 não assinado, Mach-O arm64, sem _CodeSignature).
+- Android `51597422853`: **success** (APK/AAB assinados + emulador API 33; artefatos baixados e validados).
 - Artefatos baixados/validados localmente: Linux x86_64 TAR.GZ/AppImage/onefile `--check`
   schema 10; migração v9→v10 com binário empacotado; backup/restauração; wheel/sdist em
   instalação isolada; arquiteturas ELF/PE/Mach-O verificadas; SBOM e planilhas regenerados.

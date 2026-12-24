@@ -30,13 +30,14 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install ".[dev,api]" build pyinstaller
+      - name: Instalar Xvfb (testes de widget/interface)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
       - name: Testes antes de publicar
         env:
-          # runner sem display: Kivy em modo mock (testes de unidade não abrem janela)
-          KIVY_WINDOW: mock
-          KIVY_GL_BACKEND: mock
           KIVY_AUDIO: dummy
-        run: python -m pytest tests -q
+        run: xvfb-run -a python -m pytest tests -q
       - name: Dependência do Kivy (libmtdev)
         run: |
           sudo apt-get update
