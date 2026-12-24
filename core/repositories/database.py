@@ -7,10 +7,80 @@ import hashlib
 import json
 import os
 import sqlite3
+import threading
 import uuid
+from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 from core.paths import data_path
+
+
+class _LockedCursor:
+    """Cursor cujas operações são serializadas pelo lock da conexão de origem."""
+
+    def __init__(self, cursor: sqlite3.Cursor, lock: threading.RLock):
+        self._cursor = cursor
+        self._lock = lock
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._cursor, name)
+        if callable(attr):
+
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                with self._lock:
+                    return attr(*args, **kwargs)
+
+            return wrapper
+        return attr
+
+    def __iter__(self) -> Iterator[sqlite3.Row | tuple]:
+        return self
+
+    def __next__(self) -> sqlite3.Row | tuple:
+        with self._lock:
+            return next(self._cursor)
+
+
+class _LockedConnection:
+    """Serializa o acesso a uma conexão SQLite compartilhada entre threads.
+
+    O proxy mantém a conexão bruta em ``_conn`` apenas para operações que o
+    módulo ``sqlite3`` exige nativamente (``backup`` e ``row_factory``).
+    """
+
+    def __init__(self, conn: sqlite3.Connection, lock: threading.RLock):
+        self._conn = conn
+        self._lock = lock
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._conn, name)
+        if callable(attr):
+
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                with self._lock:
+                    result = attr(*args, **kwargs)
+                    if isinstance(result, sqlite3.Cursor):
+                        return _LockedCursor(result, self._lock)
+                    return result
+
+            return wrapper
+        return attr
+
+    def __enter__(self) -> sqlite3.Connection:
+        self._lock.acquire()
+        try:
+            return self._conn.__enter__()
+        except BaseException:
+            self._lock.release()
+            raise
+
+    def __exit__(self, *exc: Any) -> Any:
+        try:
+            return self._conn.__exit__(*exc)
+        finally:
+            self._lock.release()
+
 
 MIGRATIONS_DIR = data_path("schema", "migrations")
 SCHEMA_VERSION = 4
@@ -40,8 +110,11 @@ class Database:
         self.path = str(path)
         if self.path != ":memory:":
             _private_file(self.path)
-        self.conn = sqlite3.connect(self.path, check_same_thread=False)
-        self.conn.row_factory = sqlite3.Row
+        self._lock = threading.RLock()
+        self.lock = self._lock
+        raw = sqlite3.connect(self.path, check_same_thread=False)
+        self.conn = _LockedConnection(raw, self._lock)
+        self.conn._conn.row_factory = sqlite3.Row
         self.conn.execute("PRAGMA foreign_keys = ON")
         self.conn.execute("PRAGMA journal_mode = WAL")
         try:
@@ -100,11 +173,11 @@ class Database:
         """
         snapshot = sqlite3.connect(":memory:")
         try:
-            self.conn.backup(snapshot)
+            self.conn._conn.backup(snapshot)
             try:
                 self.conn.executescript(script)
             except Exception:
-                snapshot.backup(self.conn)
+                snapshot.backup(self.conn._conn)
                 raise
         finally:
             snapshot.close()
@@ -156,8 +229,9 @@ class Database:
         _private_file(dest)
         target = sqlite3.connect(str(dest))
         try:
-            with target:
-                self.conn.backup(target)
+            with self.conn:
+                with target:
+                    self.conn._conn.backup(target)
         finally:
             target.close()
         _private_file(dest)
@@ -188,12 +262,13 @@ class Database:
         src = sqlite3.connect(str(source))
         try:
             if target is not None:
-                with target:
-                    src.backup(target)
-                target.close()
+                with self.conn:
+                    with target:
+                        src.backup(target)
+                    target.close()
             else:
                 with self.conn:
-                    src.backup(self.conn)
+                    src.backup(self.conn._conn)
         finally:
             src.close()
         self.migrate()  # backup de versão anterior: aplica migrações pendentes
