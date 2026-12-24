@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15-intel  # pool x86_64 disponível; Xcode cross-compila device ARM64
+    runs-on: macos-15  # runner arm64 oficial; build Apple Silicon mais rápido
     timeout-minutes: 150
     env:
       # `secrets` não pode ser usado em `if:`; resolve a presença dos segredos aqui.
@@ -50,7 +50,8 @@ jobs:
           cd /tmp/kivy-ios
           python toolchain.py create KorvetliaCommunity "$GITHUB_WORKSPACE/iosapp-src"
           ls -d korvetliacommunity-ios korvetliacommunity-ios/*.xcodeproj
-          IOS_PLIST="$(find korvetliacommunity-ios -name Info.plist | head -1)"
+          IOS_PLIST="$(find korvetliacommunity-ios -name '*Info.plist' | head -1)"
+          test -n "$IOS_PLIST" && test -f "$IOS_PLIST"
           set_plist() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$IOS_PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$IOS_PLIST"; }
           set_plist CFBundleIdentifier org.korvetlia.community
           set_plist CFBundleShortVersionString "$VERSION"
