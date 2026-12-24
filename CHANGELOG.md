@@ -52,6 +52,21 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 - **Testes:** 16 novos (serviços, migração 5→6, API, isolamento, permissões, auditoria),
   suíte total **226 passed**.
 
+### Sprint 3 — Compras avançadas e múltiplos depósitos
+- **Esquema 7** (`007_purchasing_warehouses.sql`): `warehouses`, `warehouse_stock` (backfill
+  do estoque existente), `stock_transfers`, `purchase_requests/items`,
+  `purchase_quotes/items`, `goods_receipts/items`.
+- **Múltiplos depósitos:** CRUD por empresa, saldo por depósito, transferências internas
+  neutras auditadas, consumo principal-primeiro sem negativo e custo médio ponderado em
+  entradas.
+- **Compras:** requisição (`PRQ-####`), cotações (`PCQ-####`), comparação por total/prazo
+  com melhores/vencidas, aprovação/seleção gerando pedido, recebimento parcial/total
+  (`GR-####`), progresso, estoque/depósito/custo médio e pagável único na conclusão.
+- **API local:** endpoints de depósitos, estoque por depósito, transferências e fluxo
+  completo de compras avançadas.
+- **Testes:** 10 novos; suíte total **236 passed**. UI dedicada de depósitos/compras
+  avançadas permanece no backlog (serviços e API funcionais).
+
 ### Corrigido
 - `test_export_is_race_free_under_concurrency`: causa raiz era o compartilhamento da conexão
   SQLite entre threads sem serialização; agora todos os acessos são serializados e

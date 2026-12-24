@@ -142,6 +142,61 @@
       "from": "*.company_id",
       "to": "companies.id",
       "note": "isolamento lógico validado nos serviços; default da migração 6"
+    },
+    {
+      "from": "warehouse_stock.warehouse_id",
+      "to": "warehouses.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "warehouse_stock.product_id",
+      "to": "products.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "stock_transfers.product_id",
+      "to": "products.id"
+    },
+    {
+      "from": "stock_transfers.from_warehouse_id",
+      "to": "warehouses.id"
+    },
+    {
+      "from": "stock_transfers.to_warehouse_id",
+      "to": "warehouses.id"
+    },
+    {
+      "from": "purchase_request_items.request_id",
+      "to": "purchase_requests.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "purchase_quotes.request_id",
+      "to": "purchase_requests.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "purchase_quotes.supplier_party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "purchase_quote_items.quote_id",
+      "to": "purchase_quotes.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "goods_receipts.purchase_id",
+      "to": "purchases.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "goods_receipt_items.receipt_id",
+      "to": "goods_receipts.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "goods_receipt_items.purchase_item_id",
+      "to": "purchase_items.id"
     }
   ]
 }

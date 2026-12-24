@@ -190,3 +190,21 @@ colunas antes das tabelas (quebra fórmulas). Não há macros.
   cadeia; a tabela é protegida contra alteração/exclusão acidental.
 - **API local:** com usuários, use `Authorization: Bearer <token>` obtido em `/auth/login`; os
   endpoints `/admin/*` exigem as permissões correspondentes. Veja [`docs/API.md`](API.md).
+
+
+## Sprint 3 — Múltiplos depósitos e compras avançadas (esquema 7)
+
+- **Depósitos:** a empresa nasce com "Depósito Principal". Cadastre outros locais (nome e
+  código únicos por empresa), consulte o saldo por depósito e faça transferências internas
+  (o total do produto não muda). Saídas consomem o depósito principal primeiro e depois os
+  demais; entradas podem indicar o depósito. Entradas com custo unitário atualizam o custo
+  médio ponderado do produto.
+- **Requisições e cotações:** crie uma requisição de compra (`PRQ-####`) com itens estimados,
+  submeta e aprove. Registre cotações de fornecedores (`PCQ-####`) com validade e prazo; a
+  comparação ordena por menor total e sinaliza a melhor e as vencidas.
+- **Pedido e recebimento parcial:** selecione uma cotação aprovada para gerar o pedido em
+  rascunho. Receba por notas (`GR-####`) em quantidades parciais (sem exceder o pedido); cada
+  nota dá entrada no estoque/depósito e atualiza o custo médio. Quando todos os itens são
+  recebidos, a compra é confirmada e um único pagável é criado.
+- **API local:** o fluxo completo está disponível em `/stock/warehouses`, `/stock/transfers`
+  e `/purchases/*` (veja [`docs/API.md`](API.md)).

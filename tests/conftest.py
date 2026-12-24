@@ -15,6 +15,7 @@ from core.services import (
     LibraryService,
     OrganizationService,
     ProjectService,
+    PurchaseService,
     SalesService,
 )
 
@@ -31,6 +32,7 @@ class Env:
         self.import_export = ImportExportService(self.db)
         self.contracts = ContractService(self.db)
         self.projects = ProjectService(self.db)
+        self.purchases = PurchaseService(self.db, self.catalog, finance=self.finance)
         self.documents = DocumentService(self.db)
         self.auth = AuthService(self.db)
         self.organization = OrganizationService(self.db)

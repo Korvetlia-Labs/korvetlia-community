@@ -53,6 +53,7 @@ from core.services import (
     LibraryService,
     OrganizationService,
     ProjectService,
+    PurchaseService,
     SalesService,
 )
 
@@ -372,6 +373,72 @@ class RolePermissionsIn(BaseModel):
     permissions: list[str]
 
 
+class WarehouseIn(BaseModel):
+    name: str
+    code: str = ""
+    address: str = ""
+    active: int = 1
+
+
+class WarehouseUpdateIn(BaseModel):
+    name: str | None = None
+    code: str | None = None
+    address: str | None = None
+    active: int | None = None
+
+
+class TransferIn(BaseModel):
+    product_id: str
+    from_warehouse_id: str
+    to_warehouse_id: str
+    qty_milli: int
+    notes: str = ""
+
+
+class PurchaseRequestItemIn(BaseModel):
+    product_id: str | None = None
+    description: str = ""
+    qty_milli: int
+    estimated_unit_cost_cents: int = 0
+
+
+class PurchaseRequestIn(BaseModel):
+    items: list[PurchaseRequestItemIn]
+    requester: str = ""
+    notes: str = ""
+    competence_date: str = ""
+
+
+class QuoteItemIn(BaseModel):
+    product_id: str | None = None
+    description: str = ""
+    qty_milli: int
+    unit_cost_cents: int = 0
+
+
+class QuoteIn(BaseModel):
+    supplier_party_id: str
+    items: list[QuoteItemIn]
+    valid_until: str = ""
+    delivery_days: int = 0
+    notes: str = ""
+
+
+class ReasonIn(BaseModel):
+    reason: str = ""
+
+
+class ReceiptItemIn(BaseModel):
+    purchase_item_id: str
+    qty_milli: int
+
+
+class ReceiveIn(BaseModel):
+    items: list[ReceiptItemIn]
+    received_date: str = ""
+    notes: str = ""
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     from core.paths import default_db_path
 
@@ -392,6 +459,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "contracts": ContractService(db),
         "projects": ProjectService(db),
         "documents": DocumentService(db),
+        "purchases": PurchaseService(db, catalog, finance=finance),
         "auth": auth,
         "organization": OrganizationService(db),
         "audit": AuditService(db),
@@ -1144,6 +1212,144 @@ def create_app(db_path: str | None = None) -> FastAPI:
     @app.get("/admin/audit/verify")
     def admin_audit_verify():
         return services["audit"].verify_chain()
+
+    # -- depósitos, transferências e compras avançadas (Sprint 3) ---------------
+    @app.get("/stock/warehouses")
+    def stock_warehouses(include_inactive: bool = False):
+        return services["catalog"].list_warehouses(include_inactive=include_inactive)
+
+    @app.post("/stock/warehouses", status_code=201)
+    def stock_warehouse_create(body: WarehouseIn):
+        wid = services["catalog"].create_warehouse(**body.model_dump())
+        return services["catalog"].get_warehouse(wid)
+
+    @app.get("/stock/warehouses/{warehouse_id}")
+    def stock_warehouse_get(warehouse_id: str):
+        row = services["catalog"].get_warehouse(warehouse_id)
+        if not row:
+            raise HTTPException(404, "depósito não encontrado")
+        return row
+
+    @app.put("/stock/warehouses/{warehouse_id}")
+    def stock_warehouse_update(warehouse_id: str, body: WarehouseUpdateIn):
+        services["catalog"].update_warehouse(warehouse_id, **body.model_dump(exclude_none=True))
+        row = services["catalog"].get_warehouse(warehouse_id)
+        if not row:
+            raise HTTPException(404, "depósito não encontrado")
+        return row
+
+    @app.get("/stock/warehouse-stock")
+    def stock_warehouse_stock(product_id: str | None = None, warehouse_id: str | None = None, only_available: bool = True):
+        return services["catalog"].warehouse_stock(product_id=product_id, warehouse_id=warehouse_id, only_available=only_available)
+
+    @app.get("/stock/transfers")
+    def stock_transfers(product_id: str | None = None, limit: int = 100):
+        return services["catalog"].list_transfers(product_id=product_id, limit=limit)
+
+    @app.post("/stock/transfers", status_code=201)
+    def stock_transfer_create(body: TransferIn):
+        tid = services["catalog"].transfer_stock(
+            body.product_id,
+            body.from_warehouse_id,
+            body.to_warehouse_id,
+            body.qty_milli,
+            notes=body.notes,
+        )
+        return {"id": tid}
+
+    @app.get("/purchases/requests")
+    def purchase_requests(status: str | None = None):
+        return services["purchases"].list_requests(status=status)
+
+    @app.post("/purchases/requests", status_code=201)
+    def purchase_request_create(body: PurchaseRequestIn):
+        rid = services["purchases"].create_request(
+            [it.model_dump() for it in body.items],
+            requester=body.requester,
+            notes=body.notes,
+            competence_date=body.competence_date,
+        )
+        return services["purchases"].get_request(rid)
+
+    @app.get("/purchases/requests/{request_id}")
+    def purchase_request_get(request_id: str):
+        row = services["purchases"].get_request(request_id)
+        if not row:
+            raise HTTPException(404, "requisição não encontrada")
+        return row
+
+    @app.post("/purchases/requests/{request_id}/submit")
+    def purchase_request_submit(request_id: str):
+        services["purchases"].submit_request(request_id)
+        return services["purchases"].get_request(request_id)
+
+    @app.post("/purchases/requests/{request_id}/approve")
+    def purchase_request_approve(request_id: str):
+        services["purchases"].approve_request(request_id)
+        return services["purchases"].get_request(request_id)
+
+    @app.post("/purchases/requests/{request_id}/reject")
+    def purchase_request_reject(request_id: str, body: ReasonIn | None = None):
+        services["purchases"].reject_request(request_id, reason=body.reason if body else "")
+        return services["purchases"].get_request(request_id)
+
+    @app.post("/purchases/requests/{request_id}/cancel")
+    def purchase_request_cancel(request_id: str, body: ReasonIn | None = None):
+        services["purchases"].cancel_request(request_id, reason=body.reason if body else "")
+        return services["purchases"].get_request(request_id)
+
+    @app.get("/purchases/requests/{request_id}/quotes")
+    def purchase_quotes(request_id: str):
+        row = services["purchases"].get_request(request_id)
+        if not row:
+            raise HTTPException(404, "requisição não encontrada")
+        return services["purchases"].list_quotes(request_id)
+
+    @app.post("/purchases/requests/{request_id}/quotes", status_code=201)
+    def purchase_quote_create(request_id: str, body: QuoteIn):
+        qid = services["purchases"].create_quote(
+            request_id,
+            body.supplier_party_id,
+            [it.model_dump() for it in body.items],
+            valid_until=body.valid_until,
+            delivery_days=body.delivery_days,
+            notes=body.notes,
+        )
+        return services["purchases"].get_quote(qid)
+
+    @app.get("/purchases/requests/{request_id}/quotes/compare")
+    def purchase_quotes_compare(request_id: str, today: str = ""):
+        return services["purchases"].compare_quotes(request_id, today=today)
+
+    @app.post("/purchases/quotes/{quote_id}/reject")
+    def purchase_quote_reject(quote_id: str, body: ReasonIn | None = None):
+        services["purchases"].reject_quote(quote_id, reason=body.reason if body else "")
+        return services["purchases"].get_quote(quote_id)
+
+    @app.post("/purchases/quotes/{quote_id}/select")
+    def purchase_quote_select(quote_id: str):
+        pid = services["purchases"].select_quote(quote_id)
+        return {"quote_id": quote_id, "purchase_id": pid}
+
+    @app.get("/purchases/{purchase_id}/progress")
+    def purchase_progress(purchase_id: str):
+        row = services["purchases"].receipt_progress(purchase_id)
+        if row is None:
+            raise HTTPException(404, "compra não encontrada")
+        return row
+
+    @app.get("/purchases/{purchase_id}/receipts")
+    def purchase_receipts(purchase_id: str):
+        return services["purchases"].list_receipts(purchase_id)
+
+    @app.post("/purchases/{purchase_id}/receive", status_code=201)
+    def purchase_receive(purchase_id: str, body: ReceiveIn):
+        return services["purchases"].receive_purchase(
+            purchase_id,
+            [it.model_dump() for it in body.items],
+            received_date=body.received_date,
+            notes=body.notes,
+        )
 
     return app
 

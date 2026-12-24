@@ -144,3 +144,18 @@ workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`.
 - **Riscos residuais:** `must_change_password` ainda não força tela dedicada na UI; dados no
   SQLite não são cifrados pela aplicação (depende do SO); unicidade global remanescente de
   SKU/conta/categoria; modo compatibilidade é intencional até o primeiro usuário.
+
+
+## Sétima rodada — Sprint 3: compras e depósitos (2026-12-24)
+
+- Novos fluxos protegidos por permissões `purchases:read/write` e `catalog:read/write`;
+  isolamento por `company_id` em depósitos, saldos, transferências, requisições, cotações,
+  notas de recebimento e produtos (validação de fornecedor/produto/depósito da empresa ativa).
+- Recebimento exige item pertencente ao pedido e bloqueia quantidade acima do pedido;
+  compra com recebimentos não pode ser cancelada e o fluxo legado de confirmação é bloqueado
+  enquanto houver recebimento parcial; pagável é criado uma única vez na conclusão.
+- Transferências internas validam origem/destino diferentes, ambos da mesma empresa e saldo
+  suficiente; todo estoque negativo é rejeitado na camada de serviço e no banco
+  (`CHECK(qty_milli >= 0)` em `warehouse_stock`).
+- `bandit` sem achados; `mypy` sem erros; 236 testes passando, incluindo isolamento e
+  autorização de leitura.

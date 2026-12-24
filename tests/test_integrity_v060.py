@@ -29,7 +29,7 @@ def _snapshot(path):
     return data
 
 
-@pytest.mark.parametrize("up_to", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("up_to", [1, 2, 3, 4, 5, 6])
 def test_migrations_from_every_older_schema_preserve_data(tmp_path, monkeypatch, up_to):
     """Bancos das v0.1.0–v0.4.0 (esquemas 1..3) abrem na versão atual sem perder dados."""
     import core.repositories.database as dbmod

@@ -39,6 +39,11 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 | `products.max_stock_milli` / `location` / `barcode` | Estoque máximo, localização e código de barras |
 | `companies`, `branches`, `departments`, `org_units` | Estrutura organizacional multiempresa (empresa ativa por sessão; filial/departamento/unidade hierárquica) |
 | `company_settings` | Configurações individuais chave/valor por empresa |
+| `warehouses`, `warehouse_stock` | Depósitos/locais por empresa e saldo por depósito × produto |
+| `stock_transfers` | Histórico de transferências internas entre depósitos (neutras no total) |
+| `purchase_requests` / `purchase_request_items` | Requisições de compra (`PRQ-####`) e itens estimados |
+| `purchase_quotes` / `purchase_quote_items` | Cotações de fornecedores (`PCQ-####`), comparação e vínculo ao pedido |
+| `goods_receipts` / `goods_receipt_items` | Notas de recebimento (`GR-####`) para recebimento parcial/total |
 | `roles`, `role_permissions` | Perfis de acesso e permissões `módulo:operação` (ou `*`/`módulo:*`) |
 | `users` | Usuários locais; senha em hash PBKDF2-HMAC-SHA256, bloqueio por tentativas, troca obrigatória |
 | `user_sessions` | Sessões locais; hash SHA-256 do token, expiração, empresa ativa e última atividade |
@@ -59,10 +64,13 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 11. Sem usuários, o sistema opera em modo compatibilidade; com usuários, serviços exigem sessão e permissão.
 12. Toda tabela de negócio é isolada por `company_id`; operações cruzadas entre empresas são rejeitadas.
 13. Auditoria é somente inserção (triggers) e encadeada por hash; qualquer alteração externa é detectável.
+14. Saldo por depósito (`warehouse_stock`) soma ao estoque total do produto; transferências internas são neutras.
+15. Entradas com custo > 0 atualizam o custo médio ponderado do produto.
+16. Recebimento parcial/total de compra gera um único pagável apenas quando o pedido é concluído.
 
 ## Migrações e backup
 
 Migrações numeradas em `schema/migrations/` aplicadas automaticamente na abertura
-(`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa). Backup = cópia
+(`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa); migração 7: depósitos/transferências, requisições/cotações de compra e notas de recebimento parcial). Backup = cópia
 consistente do SQLite (`sqlite3.Connection.backup`) + manifesto SHA-256 em ZIP;
 restauração valida integridade, versão e hash antes de substituir; backups da v1 são migrados automaticamente após a restauração.

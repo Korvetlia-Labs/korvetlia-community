@@ -105,6 +105,19 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 | GET | `/admin/permissions` | Catálogo de permissões válidas |
 | GET | `/admin/audit` | Consulta auditoria com filtros (empresa ativa) |
 | GET | `/admin/audit/verify` | Verifica cadeia de hashes da auditoria |
+| GET/POST | `/stock/warehouses` | Lista/cria depósitos (locais de estoque) |
+| GET/PUT | `/stock/warehouses/{id}` | Consulta/atualiza depósito |
+| GET | `/stock/warehouse-stock?product_id=&warehouse_id=&only_available=` | Saldo por depósito |
+| GET/POST | `/stock/transfers` | Histórico/criação de transferência interna entre depósitos |
+| GET/POST | `/purchases/requests` | Lista/cria requisições de compra (`PRQ-####`) |
+| GET | `/purchases/requests/{id}` | Requisição com itens e total estimado |
+| POST | `/purchases/requests/{id}/submit|approve|reject|cancel` | Transições da requisição |
+| GET/POST | `/purchases/requests/{id}/quotes` | Lista/cria cotações de fornecedores (`PCQ-####`) |
+| GET | `/purchases/requests/{id}/quotes/compare?today=` | Comparação por total/prazo (`rank`, `is_best`, `expired`) |
+| POST | `/purchases/quotes/{id}/reject|select` | Rejeita ou seleciona cotação (gera pedido em rascunho) |
+| GET | `/purchases/{id}/progress` | Progresso de recebimento (`pending|partial|complete`) |
+| GET | `/purchases/{id}/receipts` | Notas de recebimento (`GR-####`) e itens |
+| POST | `/purchases/{id}/receive` | Recebimento parcial/total (estoque, depósito, custo médio e pagável na conclusão) |
 
 ## Exemplos
 

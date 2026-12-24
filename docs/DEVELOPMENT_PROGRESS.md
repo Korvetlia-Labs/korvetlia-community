@@ -1,6 +1,6 @@
 # Registro de progresso do desenvolvimento
 
-Atualizado em: **2026-12-24** (sessão contínua, branch `main`; Sprint 2 concluído).
+Atualizado em: **2026-12-24** (sessão contínua, branch `main`; Sprints 2 e 3 concluídos).
 Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Estado dos repositórios
@@ -96,6 +96,29 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   suíte completa **226 passed**; migrações 1→6 incluídas em `test_integrity_v060`.
 - Docs: `docs/SPRINT2_ADMIN.md`; evidências de Ruff/mypy/Bandit/pip-audit/app --check.
 
+### Sprint 3 — Compras avançadas e múltiplos depósitos (CONCLUÍDO — núcleo; UI dedicada pendente)
+- Migração `007_purchasing_warehouses.sql` (esquema 7): `warehouses`, `warehouse_stock`,
+  `stock_transfers`, `purchase_requests/items`, `purchase_quotes/items`, `goods_receipts/items`;
+  depósito principal semeado e backfill do estoque existente; novas empresas criam depósito
+  principal automaticamente; `schema/*.json` e `embedded_data.py` atualizados.
+- `CatalogService`: CRUD de depósitos (por empresa, permissões `catalog:*`), saldo por
+  depósito (`warehouse_stock`), transferências internas neutras auditadas, consumo
+  principal-primeiro sem negativo, alocação automática do estoque inicial/importado e
+  **custo médio ponderado** em entradas com custo > 0.
+- `PurchaseService`: requisição (`PRQ-####`, transições draft→submitted→approved/rejected/
+  cancelled), cotações por fornecedor (`PCQ-####`), comparação por total/prazo com `rank`,
+  `is_best` e `expired`, seleção gera pedido de compra (rascunho) e rejeita concorrentes,
+  recebimento parcial/total (`GR-####`) com progresso, estoque/depósito/custo médio e
+  pagável único na conclusão; bloqueios em `confirm_purchase`/`cancel_purchase` legados.
+- API: endpoints `/stock/warehouses`, `/stock/warehouse-stock`, `/stock/transfers`,
+  `/purchases/requests` (+submit/approve/reject/cancel/quotes/compare), `/purchases/quotes/
+  {id}/reject|select`, `/purchases/{id}/progress|receipts|receive`.
+- Testes novos: `tests/test_sprint3_purchasing.py` (8) e `tests/test_api_purchasing_sprint3.py`
+  (2); suíte completa **237 passed**; migrações 1→7 verificadas (parametrização inclui 6).
+- Docs: `docs/SPRINT3_PURCHASING.md`.
+- Pendências de UI: tela dedicada de depósitos/transferências e fluxo visual de
+  requisições/cotações/recebimento (serviços + API prontos).
+
 ## Decisões arquiteturais
 
 - **Thread safety:** lock `RLock` por `Database`, com proxy que embrulha cursores; operações
@@ -115,13 +138,13 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Testes executados (última verificação)
 
-- `python -m pytest -q` → **226 passed**
+- `python -m pytest -q` → **237 passed**
 - `ruff check .` → **All checks passed!**
-- `ruff format --check .` → **159 files already formatted**
+- `ruff format --check .` → **163 files already formatted**
 - `mypy core app api --ignore-missing-imports` → sem erros
 - `bandit -r core api app` → sem achados
 - `pip-audit --skip-editable` → sem vulnerabilidades conhecidas
-- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=6 integrity=ok icon=True`
+- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=7 integrity=ok icon=True`
 
 ## Bloqueios externos
 
@@ -133,13 +156,12 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - **Teste de UI com janela:** continua sem display X11/Xvfb; `LoginScreen`/`AdminScreen` foram
   validados por compilação/importação e testes de serviço/API, não por interação com janela.
 
-## Próximas tarefas (retomada imediata — Sprint 3)
+## Próximas tarefas (retomada imediata — Sprint 4 + UI do Sprint 3)
 
-1. Compras avançadas: solicitação, cotações por fornecedor, comparação, aprovação e
-   recebimento parcial; fluxo transacional e permissões `purchases:*`.
-2. Estoque multi-depósito: depósitos/locais, saldo por depósito, transferências internas,
-   custo médio ponderado e alertas; migração 007 aditiva e testes de conciliação de saldos.
-3. Interface e API para compras avançadas/depósitos, exclusão de empresa/filial apenas do
-   próprio contexto não-admin e evolução de `must_change_password` para tela obrigatória.
-4. Em seguida: Sprint 4 (CRM comercial), Sprint 5 (financeiro avançado), Sprint 6 (UX/UI e
-   acessibilidade), Sprint 7 (site, empacotamento e release).
+1. UI dedicada de depósitos/transferências e fluxo visual de requisições/cotações/
+   recebimento parcial (serviços/API do Sprint 3 já prontos).
+2. Sprint 4 — CRM comercial: vínculo oportunidade ↔ orçamento (`sales.opportunity_id`),
+   tabelas de preço, proposta comercial em PDF, lembretes locais e campos personalizados.
+3. Evoluir `must_change_password` para tela obrigatória no primeiro login.
+4. Em seguida: Sprint 5 (financeiro avançado), Sprint 6 (UX/UI e acessibilidade),
+   Sprint 7 (site, empacotamento e release).

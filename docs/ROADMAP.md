@@ -88,7 +88,7 @@
   `/admin`, LoginScreen/AdminScreen); 16 testes novos e 226 na suíte. Detalhes em
   [`docs/SPRINT2_ADMIN.md`](SPRINT2_ADMIN.md).
 
-### Sprint 3 — Compras e estoque avançado (PRÓXIMO)
+### Sprint 3 — Compras e estoque avançado (CONCLUÍDO — 2026-12-24; UI dedicada pendente)
 - **Objetivo:** cobrir cotações/aprovações de compra e múltiplos depósitos com transferências.
 - **Funcionalidades:** solicitação de compra, cotações por fornecedor, comparação, aprovação,
   pedido, recebimento total/parcial, depósitos/locais, transferência entre depósitos, custo
@@ -103,8 +103,12 @@
 - **Critérios de aceitação:** nenhuma quantidade de estoque diverge entre produto e depósitos;
   auditoria em todas as transições; testes de concorrência em confirmações.
 - **Riscos:** custo médio exige consistência transacional rigorosa.
+- **Resultado:** implementado o núcleo (migração 007, depósitos/transferências, custo médio
+  ponderado, requisições/cotações/comparação/seleção/recebimento parcial, endpoints e 10
+  testes novos); interface dedicada permanece no backlog de UI. Detalhes em
+  [`docs/SPRINT3_PURCHASING.md`](SPRINT3_PURCHASING.md).
 
-### Sprint 4 — CRM comercial completo
+### Sprint 4 — CRM comercial completo (PRÓXIMO)
 - **Objetivo:** fechar o ciclo lead → oportunidade → proposta → venda com preços e lembretes.
 - **Funcionalidades:** vínculo oportunidade ↔ orçamento, tabelas de preço, desconto por tabela,
   proposta comercial em PDF dedicado, lembretes locais (due_date + notificação no app),

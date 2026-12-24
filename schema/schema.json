@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Korvetlia Community canonical schema",
-  "version": 6,
+  "version": 7,
   "money": {
     "representation": "integer_cents",
     "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"
@@ -111,7 +111,8 @@
         "max_stock_milli",
         "location",
         "barcode",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "cost_cents (média ponderada atualizada em entradas)"
       ]
     },
     "stock_movements": {
@@ -495,6 +496,117 @@
         "created_at",
         "last_seen_at"
       ]
+    },
+    "warehouses": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "name",
+        "code",
+        "address",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "UNIQUE(company_id, name); code único por empresa quando informado; depósito principal por empresa."
+    },
+    "warehouse_stock": {
+      "pk": "warehouse_id + product_id",
+      "fields": [
+        "warehouse_id",
+        "product_id",
+        "company_id",
+        "qty_milli"
+      ],
+      "note": "Saldo por depósito; soma por produto mantém products.stock_milli."
+    },
+    "stock_transfers": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "product_id",
+        "from_warehouse_id",
+        "to_warehouse_id",
+        "qty_milli",
+        "notes",
+        "created_at"
+      ],
+      "note": "Transferência interna neutra no estoque total; histórico auditável."
+    },
+    "purchase_requests": {
+      "pk": "id (uuid)",
+      "human_id": "number (PRQ-####)",
+      "fields": [
+        "company_id",
+        "requester",
+        "notes",
+        "status (draft|submitted|approved|rejected|cancelled)",
+        "competence_date",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "purchase_request_items": {
+      "pk": "id (uuid)",
+      "fields": [
+        "request_id",
+        "product_id",
+        "description",
+        "qty_milli",
+        "estimated_unit_cost_cents",
+        "line_total_cents"
+      ]
+    },
+    "purchase_quotes": {
+      "pk": "id (uuid)",
+      "human_id": "number (PCQ-####)",
+      "fields": [
+        "company_id",
+        "request_id",
+        "supplier_party_id",
+        "status (draft|submitted|selected|rejected|cancelled)",
+        "total_cents",
+        "valid_until",
+        "delivery_days",
+        "notes",
+        "purchase_id",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "purchase_quote_items": {
+      "pk": "id (uuid)",
+      "fields": [
+        "quote_id",
+        "product_id",
+        "description",
+        "qty_milli",
+        "unit_cost_cents",
+        "line_total_cents"
+      ]
+    },
+    "goods_receipts": {
+      "pk": "id (uuid)",
+      "human_id": "number (GR-####)",
+      "fields": [
+        "company_id",
+        "purchase_id",
+        "received_date",
+        "notes",
+        "created_at"
+      ],
+      "note": "Recebimento parcial/total de compra; itens vinculados a purchase_items."
+    },
+    "goods_receipt_items": {
+      "pk": "id (uuid)",
+      "fields": [
+        "receipt_id",
+        "purchase_item_id",
+        "product_id",
+        "qty_milli",
+        "unit_cost_cents",
+        "line_total_cents"
+      ]
     }
   },
   "rules": [
@@ -516,6 +628,11 @@
     "Com usuários, toda operação protegida exige sessão local válida e permissão módulo:operação no perfil.",
     "Senhas usam PBKDF2-HMAC-SHA256 com salt aleatório; tentativas excessivas bloqueiam temporariamente a conta.",
     "Auditoria é somente inserção (triggers) e encadeada por hash; registra ator, empresa, entidade, ação e data/hora.",
-    "Dados de negócio são isolados por company_id; sessão define a empresa ativa e a troca exige permissão administrativa."
+    "Dados de negócio são isolados por company_id; sessão define a empresa ativa e a troca exige permissão administrativa.",
+    "Múltiplos depósitos: warehouse_stock mantém o saldo por depósito e a soma coincide com products.stock_milli.",
+    "Transferências internas entre depósitos são neutras no total e registradas em stock_transfers.",
+    "Custo médio ponderado é recalculado em entradas com custo unitário maior que zero.",
+    "Requisição precisa ser submetida e aprovada para que uma cotação selecionada gere pedido de compra.",
+    "Recebimento parcial atualiza estoque/depósito a cada nota e gera um único pagável quando o pedido é concluído."
   ]
 }

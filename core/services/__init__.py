@@ -11,6 +11,7 @@ from .import_export_service import ImportExportService
 from .library_service import LibraryService
 from .organization_service import OrganizationService
 from .project_service import ProjectService
+from .purchase_service import PurchaseService
 from .sales_service import SalesService
 
 __all__ = [
@@ -27,4 +28,5 @@ __all__ = [
     "AuthService",
     "OrganizationService",
     "AuditService",
+    "PurchaseService",
 ]

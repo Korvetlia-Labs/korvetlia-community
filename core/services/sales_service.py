@@ -301,6 +301,8 @@ class SalesService:
             return None
         if pur["status"] == "cancelled":
             raise ValueError("compra cancelada")
+        if self.conn.execute("SELECT 1 FROM goods_receipts WHERE purchase_id=? LIMIT 1", (pid,)).fetchone():
+            raise ValueError("compra possui recebimentos parciais; conclua pelo fluxo de recebimento")
         entry_id = None
         with self.conn:
             for it in pur["items"]:
@@ -332,6 +334,8 @@ class SalesService:
             raise ValueError("compra não encontrada")
         if pur["status"] == "cancelled":
             return  # idempotente
+        if self.conn.execute("SELECT 1 FROM goods_receipts WHERE purchase_id=? LIMIT 1", (pid,)).fetchone():
+            raise ValueError("compra com recebimentos não pode ser cancelada; preserve o histórico de recebimento")
         entry = self.conn.execute("SELECT * FROM financial_entries WHERE purchase_id=? AND company_id=?", (pid, self._cid())).fetchone()
         if entry and entry["paid_cents"] > 0:
             raise ValueError("compra com pagamentos não pode ser cancelada; estorne as baixas antes")

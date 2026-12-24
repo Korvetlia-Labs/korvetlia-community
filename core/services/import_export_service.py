@@ -492,10 +492,24 @@ class ImportExportService:
                     elif c in defaults and str(v).strip() == "":
                         v = defaults[c]
                     vals.append(v)
+                new_row_id = new_id()
                 self.conn.execute(  # nosec B608 - entity/cols de ENTITIES
                     f"INSERT INTO {entity}(id,{','.join(cols)},company_id) VALUES({','.join('?' * (len(cols) + 2))})",  # nosec B608
-                    (new_id(), *vals, self._cid()),
+                    (new_row_id, *vals, self._cid()),
                 )
+                if entity == "products":
+                    kind_val = vals[cols.index("kind")] if "kind" in cols else "product"
+                    stock_val = int(vals[cols.index("stock_milli")] or 0) if "stock_milli" in cols else 0
+                    if kind_val == "product" and stock_val > 0:
+                        from core.services.catalog_service import ensure_default_warehouse
+
+                        wh_id = ensure_default_warehouse(self.conn, self._cid())
+                        self.conn.execute(
+                            """INSERT INTO warehouse_stock(warehouse_id, product_id, company_id, qty_milli)
+                               VALUES(?,?,?,?) ON CONFLICT(warehouse_id, product_id)
+                               DO UPDATE SET qty_milli=qty_milli+excluded.qty_milli""",
+                            (wh_id, new_row_id, self._cid(), stock_val),
+                        )
                 inserted += 1
             self.db.audit(entity, "import", "import", {"inserted": inserted})
         return {"inserted": inserted, "skipped_duplicates": len(dup_rows)}

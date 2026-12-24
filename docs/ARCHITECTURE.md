@@ -14,6 +14,7 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 │   Finance (DRE/fechamento) · Dashboard · Documents          │
 │   Library (catálogo + cópias do usuário) · Import/Export    │
 │   Auth (login/sessões/RBAC) · Organization · Audit          │
+│   Purchase (requisições/cotações/recebimento parcial)       │
 ├────────────────────────────────────────────────────────────┤
 │ core/exports/       Dataset + ODS · XLSX · CSV · PDF · MD · JSON
 │ core/calculations/  fórmulas puras com Decimal              │
@@ -55,6 +56,10 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
   em `companies`/`branches`/`departments`/`org_units` e configurações por empresa.
 - **Auditoria**: `audit_log` somente inserção (triggers), com ator, empresa, data/hora e hash
   encadeado verificável por `AuditService.verify_chain()`.
+- **Compras e depósitos**: `warehouse_stock` mantém o saldo por depósito alinhado a
+  `products.stock_milli`; transferências são neutras e auditadas; custo médio ponderado é
+  recalculado em entradas; `PurchaseService` cobre requisição → cotação → aprovação →
+  seleção/pedido → recebimento parcial (`GR-####`) → conclusão com pagável único.
 - **Privacidade**: sem rede obrigatória, sem telemetria, sem conta. A API local é opcional
   e vinculada a `127.0.0.1` por padrão; com usuários, exige Bearer token de sessão (ou token
   estático administrativo explícito `KORVETLIA_API_TOKEN`).

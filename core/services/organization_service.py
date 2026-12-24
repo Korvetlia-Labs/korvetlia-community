@@ -53,6 +53,11 @@ class OrganizationService:
                     1 if active else 0,
                 ),
             )
+            # depósito principal da nova empresa (multi-depósito)
+            self.conn.execute(
+                "INSERT INTO warehouses(id, company_id, name, code) VALUES(?,?,?,?)",
+                (new_id(), cid, "Depósito Principal", "PRINCIPAL"),
+            )
             self.db.audit("company", cid, "create", {"name": clean})
         return cid
 

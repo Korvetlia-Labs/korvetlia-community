@@ -74,6 +74,7 @@ from core.services import (  # noqa: E402
     LibraryService,
     OrganizationService,
     ProjectService,
+    PurchaseService,
     SalesService,
 )
 
@@ -170,6 +171,7 @@ class KorvetliaApp(App):
             import_export=ImportExportService(self.db),
             contracts=ContractService(self.db),
             projects=ProjectService(self.db),
+            purchases=PurchaseService(self.db, catalog, finance=finance),
             documents=DocumentService(self.db),
         )
         self.theme_name = self.db.get_setting("theme", "light") or "light"
