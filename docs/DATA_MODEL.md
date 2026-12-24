@@ -37,7 +37,12 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 | `sales.seller_party_id` / `commission_pct_x100` | Vendedor e comissão em pontos-base (300 = 3,00%) sobre o total confirmado |
 | `sales.converted_to_id` | Conversão única de orçamento/pedido para venda/OS (documento de origem preservado) |
 | `products.max_stock_milli` / `location` / `barcode` | Estoque máximo, localização e código de barras |
-| `audit_log`, `library_favorites`, `user_templates`, `settings`, `meta` | Auditoria, favoritos, cópias editáveis de templates/kits, preferências (tema), versão do esquema |
+| `companies`, `branches`, `departments`, `org_units` | Estrutura organizacional multiempresa (empresa ativa por sessão; filial/departamento/unidade hierárquica) |
+| `company_settings` | Configurações individuais chave/valor por empresa |
+| `roles`, `role_permissions` | Perfis de acesso e permissões `módulo:operação` (ou `*`/`módulo:*`) |
+| `users` | Usuários locais; senha em hash PBKDF2-HMAC-SHA256, bloqueio por tentativas, troca obrigatória |
+| `user_sessions` | Sessões locais; hash SHA-256 do token, expiração, empresa ativa e última atividade |
+| `audit_log`, `library_favorites`, `user_templates`, `settings`, `meta` | Auditoria (ator/empresa/hash encadeado, somente inserção), favoritos, cópias editáveis de templates/kits, preferências (tema), versão do esquema |
 
 ## Regras financeiras (invariantes testadas)
 
@@ -51,10 +56,13 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 8. Lote e movimento de estoque do produto ocorrem na mesma transação.
 9. Período financeiro fechado bloqueia competência/competência e data de caixa até reabertura auditada.
 10. DRE gerencial usa competência, exclui cancelados e não substitui demonstrações contábeis oficiais.
+11. Sem usuários, o sistema opera em modo compatibilidade; com usuários, serviços exigem sessão e permissão.
+12. Toda tabela de negócio é isolada por `company_id`; operações cruzadas entre empresas são rejeitadas.
+13. Auditoria é somente inserção (triggers) e encadeada por hash; qualquer alteração externa é detectável.
 
 ## Migrações e backup
 
 Migrações numeradas em `schema/migrations/` aplicadas automaticamente na abertura
-(`PRAGMA user_version` lógico via tabela `meta`, versão atual **5**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices). Backup = cópia
+(`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa). Backup = cópia
 consistente do SQLite (`sqlite3.Connection.backup`) + manifesto SHA-256 em ZIP;
 restauração valida integridade, versão e hash antes de substituir; backups da v1 são migrados automaticamente após a restauração.

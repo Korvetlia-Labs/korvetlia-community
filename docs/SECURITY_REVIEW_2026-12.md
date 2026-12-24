@@ -121,3 +121,26 @@ workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`.
 - **Riscos residuais:** autorização/permissões por usuário ainda ausentes (Sprint 2);
   anexos em BLOB aumentam o tamanho do banco; API sem TLS por ser loopback (expor remotamente
   exige proxy/TLS e token).
+
+
+## Sexta rodada — Sprint 2: governança, senhas, sessões e isolamento (2026-12-24)
+
+- **Senhas:** PBKDF2-HMAC-SHA256 (210.000 iterações), salt aleatório de 16 bytes, comparação
+  em tempo constante, política mínima de 8 caracteres; hash nunca exposto em APIs/listagens.
+- **Força bruta:** bloqueio temporário após 5 falhas por 15 minutos, contagem por usuário,
+  mensagens genéricas e tempo nivelado para usuário inexistente/inativo.
+- **Sessões:** token aleatório de 256 bits devolvido uma vez; banco guarda só SHA-256;
+  expiração de 12 horas; desativação/reset/troca de senha revogam sessões; contexto de
+  ator/empresa em `ContextVar`; autorização verificada no serviço (`@requires`), não só em
+  UI/API; último administrador ativo protegido.
+- **Auditoria:** somente inserção via triggers SQLite; ator, empresa, data/hora e hash
+  encadeado; `verify_chain` detecta adulteração/remoção externa.
+- **Multiempresa:** `company_id` em tabelas de negócio, validações cruzadas em CRM, estoque,
+  vendas/compras, financeiro, projetos, contratos e documentos; importações/exportações
+  filtradas; troca de empresa ativa restrita a `*`/`admin:companies`.
+- **API:** Bearer de sessão obrigatório quando há usuários; 401/403/422; rotas públicas
+  mínimas (`/health`, login, bootstrap inicial, docs); token estático existente mantido como
+  bypass administrativo explícito.
+- **Riscos residuais:** `must_change_password` ainda não força tela dedicada na UI; dados no
+  SQLite não são cifrados pela aplicação (depende do SO); unicidade global remanescente de
+  SKU/conta/categoria; modo compatibilidade é intencional até o primeiro usuário.

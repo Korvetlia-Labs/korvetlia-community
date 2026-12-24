@@ -13,6 +13,7 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 │   Crm · Catalog (estoque/lotes) · Sales (vendas/metas)      │
 │   Finance (DRE/fechamento) · Dashboard · Documents          │
 │   Library (catálogo + cópias do usuário) · Import/Export    │
+│   Auth (login/sessões/RBAC) · Organization · Audit          │
 ├────────────────────────────────────────────────────────────┤
 │ core/exports/       Dataset + ODS · XLSX · CSV · PDF · MD · JSON
 │ core/calculations/  fórmulas puras com Decimal              │
@@ -46,8 +47,17 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
   exportação segura sem sobrescrita e permissão `0600`.
 - **Fechamento financeiro**: bloqueia mutações de competência/caixa no mês fechado; reabertura
   auditada. DRE gerencial por competência (não é demonstração contábil oficial).
+- **Segurança local**: senhas em PBKDF2-HMAC-SHA256 com salt; sessões com token hash e
+  expiração; permissões `módulo:operação` verificadas no serviço (`@requires`); sem usuários
+  cadastrados o sistema opera em modo compatibilidade para não bloquear instalações antigas.
+- **Multiempresa**: `company_id` nas tabelas de negócio + empresa ativa no contexto da sessão
+  (`ContextVar`); operações cruzadas entre empresas são rejeitadas. Estrutura organizacional
+  em `companies`/`branches`/`departments`/`org_units` e configurações por empresa.
+- **Auditoria**: `audit_log` somente inserção (triggers), com ator, empresa, data/hora e hash
+  encadeado verificável por `AuditService.verify_chain()`.
 - **Privacidade**: sem rede obrigatória, sem telemetria, sem conta. A API local é opcional
-  e vinculada a `127.0.0.1` por padrão.
+  e vinculada a `127.0.0.1` por padrão; com usuários, exige Bearer token de sessão (ou token
+  estático administrativo explícito `KORVETLIA_API_TOKEN`).
 - **Extensibilidade**: `integrations/` mantém registro vazio (Connector Hub) — nenhuma
   integração é anunciada sem implementação testada.
 

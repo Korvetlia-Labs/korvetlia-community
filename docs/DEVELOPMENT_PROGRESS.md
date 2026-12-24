@@ -1,6 +1,6 @@
 # Registro de progresso do desenvolvimento
 
-Atualizado em: **2026-12-24** (sessão contínua, branch `main`).
+Atualizado em: **2026-12-24** (sessão contínua, branch `main`; Sprint 2 concluído).
 Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Estado dos repositórios
@@ -12,10 +12,13 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   - `feat(core): expansão v0.7 — histórico de pipeline, lotes, documentos, metas, DRE, fechamento e conversão de orçamento (schema 5)`
   - `feat(api/exports): endpoints locais e datasets ...`
   - `feat(ui): design system ... telas de Relatórios e Documentos`
-  - (esta sessão de documentação/versionamento gera commits adicionais)
-- `korvetlia-community-website`: atualizado nesta sessão (páginas inicial, funcionalidades,
-  documentação e download) refletindo apenas recursos implementados; build Astro validado com
-  Node v22.11.0 instalado localmente em `/tmp/opencode` (`npm ci` + `npm run build` → 6 páginas).
+  - `docs(v0.7.0): auditoria, matriz CRM+ERP, paridade Suite, roadmap, progresso ...`
+  - `feat(ui)/docs: conversão e metas em Vendas, prioridade/subtarefas em Projetos, ...`
+  - `feat(admin): Sprint 2 — empresas/filiais/departamentos/unidades, usuários, RBAC, sessões, auditoria encadeada, isolamento por empresa, API e UI` (`4d45a8c`)
+- `korvetlia-community-website`: atualizado nas sessões dos Sprints 1 e 2 (páginas inicial,
+  funcionalidades, documentação e download) refletindo apenas recursos implementados; build
+  Astro validado com Node v22.11.0 local em `/tmp/opencode` (`npm ci` + `npm run build` → 6
+  páginas) após o Sprint 2.
 - Identidade Git local: `Jonathan de Brito <258506052+JonaDeBritoLabs@users.noreply.github.com>`.
 
 ## Concluído
@@ -62,6 +65,37 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   de fora do repositório → `schema=5 integrity=ok` (ícone não resolvido por `PYTHONPATH`
   isolado, esperado fora do sysconfig).
 
+### Sprint 2 — Fundação administrativa, governança e permissões (CONCLUÍDO — 2026-12-24)
+- Migração aditiva `schema/migrations/006_admin_governance.sql` (esquema 6): `companies`,
+  `branches`, `departments`, `org_units`, `company_settings`, `roles`, `role_permissions`,
+  `users`, `user_sessions`; `company_id` nas tabelas de negócio; reconstrução preservando
+  dados de `cost_centers`/`sales_goals`/`financial_closings`; auditoria com ator/empresa/hash
+  e triggers de imutabilidade; índices de isolamento. `schema/*.json` e
+  `core/embedded_data.py` atualizados.
+- Segurança local (`core/domain/security.py`): PBKDF2-HMAC-SHA256 (210k iterações, salt
+  aleatório, comparação em tempo constante), política de senha, `ContextVar` de ator/empresa,
+  `require_permission` no serviço e `@requires` por módulo/operação, exceções 401/403.
+- `AuthService`: bootstrap do primeiro admin, usuários, papéis/permissões, sessões com token
+  hash SHA-256 e expiração, bloqueio após 5 tentativas por 15 min, ativação/desativação,
+  reset administrativo, troca de senha, revogação de sessões, troca de empresa ativa.
+- `OrganizationService`: empresas, filiais (código único por empresa), departamentos,
+  unidades hierárquicas sem ciclos, configurações por empresa; centro de custo integrado à
+  filial/departamento em `FinanceService`.
+- `AuditService`: consulta filtrada e verificação da cadeia de hashes; `Database.audit`
+  registra ator/empresa/data/hash e triggers bloqueiam UPDATE/DELETE.
+- Isolamento por empresa em CRM, Catálogo/Estoque, Vendas/Compras/Metas, Financeiro/DRE/
+  Fechamento, Projetos, Contratos, Documentos, Dashboard, Import/Export; Biblioteca protegida
+  por permissões. Validações cruzadas rejeitam entidades de outra empresa.
+- API: middleware de sessão Bearer quando há usuários (modo compatibilidade sem usuários),
+  endpoints `/auth/*`, `/admin/*` (empresas, estrutura, settings, usuários, papéis, sessões,
+  auditoria/verify), 401/403/422.
+- UI: `LoginScreen` (bloqueio quando há usuários), `AdminScreen` no menu Sistema (bootstrap,
+  empresa ativa, estrutura, usuários, perfis, auditoria, logout), tratamento de permissão no
+  painel/shell; navegação e rótulos pt-BR (`nav.admin`, `unit_kind`).
+- Testes novos: `tests/test_sprint2_admin.py` (10) e `tests/test_api_admin_sprint2.py` (4);
+  suíte completa **226 passed**; migrações 1→6 incluídas em `test_integrity_v060`.
+- Docs: `docs/SPRINT2_ADMIN.md`; evidências de Ruff/mypy/Bandit/pip-audit/app --check.
+
 ## Decisões arquiteturais
 
 - **Thread safety:** lock `RLock` por `Database`, com proxy que embrulha cursores; operações
@@ -81,13 +115,13 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Testes executados (última verificação)
 
-- `python -m pytest -q` → **210 passed**
+- `python -m pytest -q` → **226 passed**
 - `ruff check .` → **All checks passed!**
-- `ruff format --check .` → **149 files already formatted** (revalidar após docs)
+- `ruff format --check .` → **159 files already formatted**
 - `mypy core app api --ignore-missing-imports` → sem erros
 - `bandit -r core api app` → sem achados
 - `pip-audit --skip-editable` → sem vulnerabilidades conhecidas
-- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=5 integrity=ok icon=True`
+- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=6 integrity=ok icon=True`
 
 ## Bloqueios externos
 
@@ -96,14 +130,16 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - **Python 3.11–3.13:** apenas 3.14.4 disponível; versões suportadas não executadas localmente.
 - **Certificados iOS / empacotamento multiplataforma:** não gerados nesta sessão; release não
   publicada.
+- **Teste de UI com janela:** continua sem display X11/Xvfb; `LoginScreen`/`AdminScreen` foram
+  validados por compilação/importação e testes de serviço/API, não por interação com janela.
 
-## Próximas tarefas (retomada imediata — Sprint 2)
+## Próximas tarefas (retomada imediata — Sprint 3)
 
-1. Fundação administrativa: tabelas de empresas/filiais/departamentos, usuários locais com
-   hash de senha, perfis e permissões por ação; aplicar verificação de permissão nos serviços
-   críticos; tela de log de auditoria; testes de autorização.
-2. Compras: cotações, comparação, aprovação e recebimento parcial; múltiplos depósitos.
-3. CRM comercial: vínculo oportunidade ↔ orçamento, tabelas de preço, proposta PDF, lembretes.
-4. Financeiro: baixa com desconto/juros/multa; DRE por centro de custo.
-5. Empacotar e validar mudanças em CI (Linux/Windows/macOS/Android/iOS); somente então decidir
-   publicação de release 0.7.0. O site já foi atualizado e seu build validado localmente.
+1. Compras avançadas: solicitação, cotações por fornecedor, comparação, aprovação e
+   recebimento parcial; fluxo transacional e permissões `purchases:*`.
+2. Estoque multi-depósito: depósitos/locais, saldo por depósito, transferências internas,
+   custo médio ponderado e alertas; migração 007 aditiva e testes de conciliação de saldos.
+3. Interface e API para compras avançadas/depósitos, exclusão de empresa/filial apenas do
+   próprio contexto não-admin e evolução de `must_change_password` para tela obrigatória.
+4. Em seguida: Sprint 4 (CRM comercial), Sprint 5 (financeiro avançado), Sprint 6 (UX/UI e
+   acessibilidade), Sprint 7 (site, empacotamento e release).

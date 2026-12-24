@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Teste funcional de interface (requer display X11/Wayland).
 
-Exercita as 15 seções do aplicativo com ações reais sobre um banco temporário:
+Exercita as seções do aplicativo com ações reais sobre um banco temporário:
 cria/edita/arquiva registros, confirma venda e compra, baixa e concilia
 financeiro, conclui atividade/tarefa, calcula todas as calculadoras, favorita e
 exporta biblioteca, gera CSV/backup e verifica integridade. Nenhum dado real é

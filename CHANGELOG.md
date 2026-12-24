@@ -30,6 +30,28 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
   `RLock`) resolvendo a corrida de exportação concorrente; Ruff limpo, mypy sem erros,
   Bandit sem achados e `pip-audit` sem vulnerabilidades conhecidas (evidências na sessão).
 
+### Sprint 2 — Administração, governança e permissões
+- **Esquema 6** (`006_admin_governance.sql`): empresas, filiais, departamentos, unidades
+  organizacionais, configurações por empresa, perfis/permissões, usuários, sessões; `company_id`
+  nas tabelas de negócio; centros de custo/metas/fechamentos por empresa; auditoria com ator,
+  empresa, hash encadeado e triggers de somente inserção; índices de isolamento.
+- **Segurança local:** PBKDF2-HMAC-SHA256 com salt e comparação em tempo constante, bloqueio
+  após 5 tentativas (15 min), sessões com token hash e expiração, troca de senha, reset
+  administrativo, ativação/desativação, revogação de sessões e proteção do último admin.
+- **Autorização:** catálogo de permissões `módulo:operação`, perfis Administrador/Gestor/
+  Operador/Leitura, perfis personalizados, verificação nos serviços (`@requires`) e na API
+  (401/403); modo compatibilidade enquanto não houver usuários.
+- **Multiempresa:** isolamento por `company_id` em CRM, estoque, vendas/compras, financeiro,
+  projetos, contratos, documentos, dashboard, importação/exportação; validações cruzadas;
+  troca de empresa ativa auditada.
+- **Auditoria:** consulta com filtros e verificação de cadeia de hashes (`AuditService`).
+- **API local:** `/auth/*` (bootstrap, login, me, logout, switch-company, change-password) e
+  `/admin/*` (empresas, estrutura, configurações, usuários, papéis, sessões, auditoria).
+- **Interface:** tela de login local, tela Administração no menu Sistema, tratamento de
+  permissões no painel/shell e navegação pt-BR (`nav.admin`).
+- **Testes:** 16 novos (serviços, migração 5→6, API, isolamento, permissões, auditoria),
+  suíte total **226 passed**.
+
 ### Corrigido
 - `test_export_is_race_free_under_concurrency`: causa raiz era o compartilhamento da conexão
   SQLite entre threads sem serialização; agora todos os acessos são serializados e

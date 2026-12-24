@@ -66,7 +66,7 @@
 - **Riscos:** lock global de conexão (gargalo em volumes altos); BLOB de documentos aumenta
   backup — mitigado por limite de 25 MB e documentado.
 
-### Sprint 2 — Fundação administrativa e permissões (PRÓXIMO)
+### Sprint 2 — Fundação administrativa e permissões (CONCLUÍDO — 2026-12-24)
 - **Objetivo:** introduzir usuários locais, perfis/permissões, empresas/filiais/departamentos e
   trilha de auditoria consultável, mantendo operação offline.
 - **Funcionalidades:** login local opcional (hash forte), papéis (admin/gestor/operador/leitura),
@@ -83,8 +83,12 @@
 - **Critérios de aceitação:** sem login configurado o app segue local como hoje; com usuários,
   ações não autorizadas são bloqueadas no serviço e na API; auditoria filtrável.
 - **Riscos:** complexidade de ON DELETE e migração de dados existentes (usar defaults seguros).
+- **Resultado:** implementado (migração 006, `AuthService`, `OrganizationService`,
+  `AuditService`, RBAC em todos os serviços, isolamento por `company_id`, API `/auth` e
+  `/admin`, LoginScreen/AdminScreen); 16 testes novos e 226 na suíte. Detalhes em
+  [`docs/SPRINT2_ADMIN.md`](SPRINT2_ADMIN.md).
 
-### Sprint 3 — Compras e estoque avançado
+### Sprint 3 — Compras e estoque avançado (PRÓXIMO)
 - **Objetivo:** cobrir cotações/aprovações de compra e múltiplos depósitos com transferências.
 - **Funcionalidades:** solicitação de compra, cotações por fornecedor, comparação, aprovação,
   pedido, recebimento total/parcial, depósitos/locais, transferência entre depósitos, custo

@@ -34,7 +34,8 @@
 | **Biblioteca de kits** | Kits operacionais originais por segmento (MEI, loja, oficina, agência, alimentação, locações, representante…) com rotina, checklist e referências cruzadas |
 | **Planilha independente** | ODS (principal, LibreOffice Calc) + XLSX, sem macros: Painel, Cadastros, CRM, Vendas, Compras, Estoque, Financeiro, Contas, Fluxo de Caixa e Calculadoras com fórmulas auditáveis |
 | **Documentos** | Anexos locais por cliente/contrato/venda/compra/projeto/produto, com SHA-256, limite de 25 MB, exportação segura sem sobrescrita e exclusão auditada |
-| **Dados** | SQLite local com migrações (esquema 5), backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
+| **Administração** | Empresas, filiais, departamentos, unidades organizacionais, centros de custo e configurações por empresa; usuários locais com senha em PBKDF2, perfis/permissões por módulo/operação, bloqueio por tentativas, sessões locais, troca de empresa ativa e auditoria com ator e hash encadeado (somente inserção) |
+| **Dados** | SQLite local com migrações (esquema 6), backup/restauração validados (ZIP + SHA-256), importação CSV/JSON/ODS/XLSX/XML/OFX com pré-visualização e duplicidades, **exportação universal (ODS, XLSX, CSV, PDF, Markdown, JSON)** com proteção anti-injeção |
 
 ![Painel geral do Korvetlia Community](docs/screenshots/dashboard.png)
 
@@ -86,6 +87,7 @@ core/
   domain/       Dinheiro (centavos inteiros + Decimal) e quantidades
   services/     CRM · Catálogo/estoque/lotes · Vendas/compras/metas · Financeiro/DRE
                 Dashboard · Documentos · Biblioteca · Importação/exportação/backup
+                Auth/sessões/permissões · Organization · Audit
   calculations/ Fórmulas centralizadas (app e planilha usam as mesmas regras)
   repositories/ SQLite: migrações versionadas, integridade, backup
 schema/         Esquema canônico único (JSON + SQL) usado por app e planilha
@@ -106,7 +108,7 @@ e [`SECURITY.md`](SECURITY.md).
 
 - [Instalação por sistema](docs/INSTALL.md) · [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
 - [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Auditoria v0.7.0 e roadmap](docs/AUDIT_v0.7.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
-- [Progresso do desenvolvimento](docs/DEVELOPMENT_PROGRESS.md) · [Paridade com o Suite](docs/SUITE_PARITY.md)
+- [Progresso do desenvolvimento](docs/DEVELOPMENT_PROGRESS.md) · [Paridade com o Suite](docs/SUITE_PARITY.md) · [Sprint 2 — administração e permissões](docs/SPRINT2_ADMIN.md)
 - [Segurança e privacidade](docs/SECURITY_PRIVACY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribua

@@ -21,6 +21,12 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 - Token opcional: defina `KORVETLIA_API_TOKEN` e envie `X-Korvetlia-Token` em cada requisição
   (exceto `/health`).
 - As requisições são serializadas porque o SQLite local é uma conexão única.
+- **Com usuários cadastrados**, endpoints de negócio exigem `Authorization: Bearer <token>` obtido
+  em `/auth/login` (ou `X-Korvetlia-Session`); sem usuários, o modo compatibilidade mantém os
+  endpoints abertos como antes. `/health`, `/auth/login`, `/auth/bootstrap`, `/openapi.json`,
+  `/docs` e `/redoc` são públicos. Token estático `KORVETLIA_API_TOKEN` continua como bypass
+  administrativo explícito via `X-Korvetlia-Token`.
+- Códigos: `401` sessão ausente/expirada, `403` permissão negada, `422` validação/regra de negócio.
 
 ## Endpoints
 
@@ -77,6 +83,28 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 | PUT | `/projects/{pid}/tasks/{tid}` | Atualiza tarefa (título, prazo, responsável, prioridade, notas) |
 | POST | `/projects/{pid}/tasks/{tid}/complete` | Conclui/reabre (`{"done": true|false}`) |
 | DELETE | `/projects/{pid}/tasks/{tid}` | Exclui tarefa (subtarefas em cascata) |
+| POST | `/auth/bootstrap` | Cria o primeiro administrador (somente sem usuários) |
+| POST | `/auth/login` | Login local; retorna token de sessão (armazenado apenas como hash) |
+| GET | `/auth/me` | Usuário/sessão atual (permissões e empresa ativa) |
+| POST | `/auth/logout` | Encerra a sessão atual |
+| POST | `/auth/switch-company` | Troca a empresa ativa da sessão (`company_id`) |
+| POST | `/auth/change-password` | Troca a própria senha e revoga sessões |
+| GET/POST | `/admin/companies` | Lista/cria empresas |
+| GET/PUT | `/admin/companies/{id}` | Consulta/atualiza empresa |
+| GET/PUT/GET | `/admin/companies/{id}/settings[/{key}]` | Configurações individuais por empresa |
+| GET/POST | `/admin/companies/{id}/branches|departments|units` | Estrutura organizacional |
+| PUT | `/admin/branches/{id}`, `/admin/units/{id}` | Atualiza filial/unidade |
+| GET/POST | `/admin/users` | Lista/cria usuários locais (hash de senha nunca exposto) |
+| GET/PUT | `/admin/users/{id}` | Consulta/atualiza usuário |
+| POST | `/admin/users/{id}/activate|deactivate` | Ativa/desativa (revoga sessões ao desativar) |
+| POST | `/admin/users/{id}/reset-password` | Recuperação administrativa de acesso |
+| POST | `/admin/users/{id}/revoke-sessions` | Revoga todas as sessões do usuário |
+| GET/DELETE | `/admin/sessions[/{id}]` | Lista/revoga sessões |
+| GET/POST | `/admin/roles` | Lista/cria perfis |
+| GET/PUT/DELETE | `/admin/roles/{id}/permissions` | Consulta/define permissões do perfil |
+| GET | `/admin/permissions` | Catálogo de permissões válidas |
+| GET | `/admin/audit` | Consulta auditoria com filtros (empresa ativa) |
+| GET | `/admin/audit/verify` | Verifica cadeia de hashes da auditoria |
 
 ## Exemplos
 

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Shell da aplicação Kivy: navegação responsiva, tema e telas.
 
-- Barra lateral rolável (todos os 14 destinos alcançáveis em qualquer altura).
+- Barra lateral rolável (todos os destinos alcançáveis em qualquer altura).
 - Abaixo de ~680dp de largura a barra lateral vira menu popup (☰).
 - Janela nunca é menor que o mínimo utilizável; ao restaurar, o layout é
   recalculado (minimizar não deixa a tela "quebrada").

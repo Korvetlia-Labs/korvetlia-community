@@ -168,3 +168,25 @@ colunas antes das tabelas (quebra fórmulas). Não há macros.
   reabertura com data.
 - **API local:** novos endpoints para vendas, compras, oportunidades, lotes, documentos, metas,
   DRE, fechamento e tarefas — consulte [`docs/API.md`](API.md).
+
+
+## Sprint 2 — Administração, usuários e permissões (esquema 6)
+
+- **Modo compatibilidade:** instalações sem usuários continuam abrindo normalmente. Para ativar
+  o controle de acesso, crie o primeiro administrador em **Sistema → Administração** (ou via
+  `POST /auth/bootstrap` na API local). A partir daí o aplicativo pede login local.
+- **Login local:** usuário, senha e sessão com expiração de 12 horas. Após 5 tentativas erradas
+  a conta fica bloqueada por 15 minutos. O administrador pode desbloquear/redefinir a senha,
+  ativar/desativar usuários e revogar sessões na tela Administração.
+- **Empresas e estrutura:** cadastre empresas, filiais, departamentos, unidades organizacionais
+  e centros de custo; defina configurações individuais por empresa (chave/valor). A empresa
+  ativa aparece na tela Administração e pode ser trocada por administradores; os dados de
+  todos os módulos são isolados por empresa.
+- **Perfis e permissões:** Administrador (`*`), Gestor, Operador e Leitura são criados
+  automaticamente; é possível criar perfis personalizados com permissões no formato
+  `módulo:operação` (ex.: `crm:read`, `finance:write`, `finance:close`, `admin:users`).
+- **Auditoria:** cada operação crítica registra ator, empresa, data/hora, entidade, ação e
+  hash encadeado. A tela Administração permite consultar/filtrar e verificar a integridade da
+  cadeia; a tabela é protegida contra alteração/exclusão acidental.
+- **API local:** com usuários, use `Authorization: Bearer <token>` obtido em `/auth/login`; os
+  endpoints `/admin/*` exigem as permissões correspondentes. Veja [`docs/API.md`](API.md).
