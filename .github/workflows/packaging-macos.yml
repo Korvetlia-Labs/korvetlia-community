@@ -64,6 +64,11 @@ jobs:
             --add-data "schema:schema" --add-data "libraries:libraries" --add-data "assets:assets" \
             app/main.py
           ls dist/
+          PLIST="dist/Korvetlia Community.app/Contents/Info.plist"
+          set_plist() { /usr/libexec/PlistBuddy -c "Set :$1 $2" "$PLIST" 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :$1 string $2" "$PLIST"; }
+          set_plist CFBundleIdentifier org.korvetlia.community
+          set_plist CFBundleShortVersionString "$VERSION"
+          set_plist CFBundleVersion 800
           codesign --force --deep --sign - "dist/Korvetlia Community.app"
           codesign --verify --deep --strict "dist/Korvetlia Community.app" && echo "assinatura ad-hoc OK"
       - name: Smoke test do .app (binário interno, sem janela)
