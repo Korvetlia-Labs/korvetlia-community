@@ -3,6 +3,7 @@ from .catalog_service import CatalogService
 from .contract_service import ContractService
 from .crm_service import CrmService
 from .dashboard_service import DashboardService
+from .document_service import DocumentService
 from .finance_service import FinanceService
 from .import_export_service import ImportExportService
 from .library_service import LibraryService
@@ -19,4 +20,5 @@ __all__ = [
     "ImportExportService",
     "ContractService",
     "ProjectService",
+    "DocumentService",
 ]

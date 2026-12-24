@@ -29,7 +29,7 @@ def _snapshot(path):
     return data
 
 
-@pytest.mark.parametrize("up_to", [1, 2, 3])
+@pytest.mark.parametrize("up_to", [1, 2, 3, 4])
 def test_migrations_from_every_older_schema_preserve_data(tmp_path, monkeypatch, up_to):
     """Bancos das v0.1.0–v0.4.0 (esquemas 1..3) abrem na versão atual sem perder dados."""
     import core.repositories.database as dbmod
@@ -124,7 +124,7 @@ def test_restore_older_backup_migrates_forward(env, tmp_path):
     original = dbmod.MIGRATIONS_DIR
     dbmod.MIGRATIONS_DIR = old
     try:
-        from core.repositories.database import Database
+        from core.repositories.database import SCHEMA_VERSION, Database
         from core.services import ImportExportService
 
         db_old = Database(tmp_path / "old.db")
@@ -137,7 +137,8 @@ def test_restore_older_backup_migrates_forward(env, tmp_path):
         dbmod.MIGRATIONS_DIR = original
     manifest = env.import_export.restore_backup_zip(backup)
     assert manifest["schema_version"] == 3
-    assert env.db.schema_version() == 4
+    assert env.db.schema_version() == SCHEMA_VERSION
+    assert env.db.schema_version() >= 4
     assert env.crm.get_party("p-old")["name"] == "Cliente v0.3"
 
 

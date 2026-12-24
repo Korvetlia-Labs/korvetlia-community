@@ -191,21 +191,41 @@ class CrmService:
                     kw.get("notes", ""),
                 ),
             )
+            self.conn.execute(
+                "INSERT INTO opportunity_history(id, opportunity_id, from_stage, to_stage) VALUES(?,?,?,?)",
+                (new_id(), oid, "", stage),
+            )
             self.db.audit("opportunity", oid, "create", {"stage": stage})
         return oid
 
     def move_opportunity(self, opp_id: str, stage: str) -> None:
         if stage not in STAGES:
             raise ValueError(f"etapa inválida: {stage}")
+        current = self.conn.execute("SELECT stage FROM opportunities WHERE id=?", (opp_id,)).fetchone()
+        if not current:
+            raise ValueError("oportunidade não encontrada")
+        if current["stage"] == stage:
+            return  # idempotente: não polui o histórico
         status = "won" if stage == "won" else "lost" if stage == "lost" else "open"
         with self.conn:
-            cur = self.conn.execute(
+            self.conn.execute(
                 "UPDATE opportunities SET stage=?, status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
                 (stage, status, opp_id),
             )
-            if cur.rowcount == 0:
-                raise ValueError("oportunidade não encontrada")
-            self.db.audit("opportunity", opp_id, "move", {"stage": stage})
+            self.conn.execute(
+                "INSERT INTO opportunity_history(id, opportunity_id, from_stage, to_stage) VALUES(?,?,?,?)",
+                (new_id(), opp_id, current["stage"], stage),
+            )
+            self.db.audit("opportunity", opp_id, "move", {"stage": stage, "from": current["stage"]})
+
+    def opportunity_history(self, opp_id: str) -> list[dict]:
+        """Linha do tempo de mudanças de etapa de uma oportunidade (mais antiga primeiro)."""
+        if not str(opp_id).strip():
+            raise ValueError("oportunidade inválida")
+        return [
+            dict(r)
+            for r in self.conn.execute("SELECT * FROM opportunity_history WHERE opportunity_id=? ORDER BY changed_at, rowid", (opp_id,))
+        ]
 
     def list_opportunities(self, status: str | None = None, stage: str | None = None):
         sql = "SELECT o.*, p.name AS party_name FROM opportunities o LEFT JOIN parties p ON p.id=o.party_id WHERE 1=1"
@@ -225,15 +245,23 @@ class CrmService:
         ).fetchall()
         by_stage = {r["stage"]: {"count": r["n"], "value_cents": r["total"]} for r in rows}
         total_open = self.conn.execute("SELECT COALESCE(SUM(value_cents),0) FROM opportunities WHERE status='open'").fetchone()[0]
+        weighted_raw = self.conn.execute(
+            "SELECT COALESCE(SUM(value_cents * probability),0) FROM opportunities WHERE status='open'"
+        ).fetchone()[0]
         won_n = self.conn.execute("SELECT COUNT(*) FROM opportunities WHERE status='won'").fetchone()[0]
         lost_n = self.conn.execute("SELECT COUNT(*) FROM opportunities WHERE status='lost'").fetchone()[0]
+        won_value = self.conn.execute("SELECT COALESCE(SUM(value_cents),0) FROM opportunities WHERE status='won'").fetchone()[0]
+        lost_value = self.conn.execute("SELECT COALESCE(SUM(value_cents),0) FROM opportunities WHERE status='lost'").fetchone()[0]
         decided = won_n + lost_n
         return {
             "by_stage": by_stage,
-            "open_value_cents": total_open,
+            "open_value_cents": int(total_open),
+            "weighted_expected_cents": (int(weighted_raw) + 50) // 100,  # centavos, ROUND_HALF_UP
             "win_rate_pct": round(won_n * 100 / decided, 2) if decided else 0.0,
             "won_count": won_n,
             "lost_count": lost_n,
+            "won_value_cents": int(won_value),
+            "lost_value_cents": int(lost_value),
         }
 
     # -- atividades / histórico / follow-ups -----------------------------------

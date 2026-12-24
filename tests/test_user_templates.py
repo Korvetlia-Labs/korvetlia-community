@@ -85,7 +85,8 @@ def test_migration_v3_to_v4_preserves_data(tmp_path, monkeypatch):
     db.close()
     monkeypatch.setattr(dbmod, "MIGRATIONS_DIR", real)
     db = Database(tmp_path / "v3.db")
-    assert db.schema_version() == 4
+    assert db.schema_version() == dbmod.SCHEMA_VERSION
+    assert db.schema_version() >= 4
     assert db.conn.execute("SELECT name FROM parties WHERE id='p1'").fetchone()[0] == "Cliente Antigo"
     assert db.conn.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user_templates'").fetchone()
 

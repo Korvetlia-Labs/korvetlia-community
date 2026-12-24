@@ -7,6 +7,7 @@ import re
 from datetime import date
 
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_PERIOD_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
 def validate_date_opt(value, label: str = "data") -> str:
@@ -22,4 +23,15 @@ def validate_date_opt(value, label: str = "data") -> str:
         date.fromisoformat(text)
     except ValueError as exc:
         raise ValueError(f"{label} inválida (use AAAA-MM-DD): {value}") from exc
+    return text
+
+
+def validate_period(value, label: str = "período") -> str:
+    """Valida um período mensal no formato AAAA-MM."""
+    text = str(value).strip() if value is not None else ""
+    if not _PERIOD_RE.match(text):
+        raise ValueError(f"{label} inválido (use AAAA-MM): {value}")
+    month = int(text[5:7])
+    if not 1 <= month <= 12:
+        raise ValueError(f"{label} inválido (use AAAA-MM): {value}")
     return text

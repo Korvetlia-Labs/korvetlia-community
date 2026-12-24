@@ -16,7 +16,7 @@ from calendar import monthrange
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from core.domain.dates import validate_date_opt
+from core.domain.dates import validate_date_opt, validate_period
 from core.domain.money import split_installments
 from core.repositories.database import Database, new_id
 
@@ -119,7 +119,8 @@ class FinanceService:
         if amount_cents <= 0:
             raise ValueError("valor deve ser > 0")
         due_date = validate_date_opt(due_date, "vencimento")
-        competence_date = validate_date_opt(competence_date, "competência")
+        competence_date = validate_date_opt(competence_date, "competência") or date.today().isoformat()
+        self._ensure_period_open(competence_date, "competência")
         if sale_id:
             exists = self.conn.execute("SELECT id FROM financial_entries WHERE sale_id=?", (sale_id,)).fetchone()
             if exists:
@@ -146,7 +147,7 @@ class FinanceService:
                 description,
                 amount_cents,
                 due_date,
-                competence_date or date.today().isoformat(),
+                competence_date,
                 sale_id,
                 purchase_id,
                 installment_index,
@@ -245,6 +246,7 @@ class FinanceService:
         if payment_method_id and not self.conn.execute("SELECT 1 FROM payment_methods WHERE id=?", (payment_method_id,)).fetchone():
             raise ValueError("forma de pagamento não encontrada")
         occurred_date = validate_date_opt(occurred_date, "data da baixa") or date.today().isoformat()
+        self._ensure_period_open(occurred_date, "data da baixa")
         kind = "receipt" if e["direction"] == "receivable" else "payment"
         mid = new_id()
         with self.conn:
@@ -285,6 +287,7 @@ class FinanceService:
         if m["kind"] not in ("receipt", "payment"):
             raise ValueError("somente recebimentos/pagamentos podem ser estornados")
         occurred_date = validate_date_opt(occurred_date, "data do estorno") or date.today().isoformat()
+        self._ensure_period_open(occurred_date, "data do estorno")
         new_kind = "reversal_receipt" if m["kind"] == "receipt" else "reversal_payment"
         mid = new_id()
         with self.conn:
@@ -330,6 +333,7 @@ class FinanceService:
             if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=?", (account_id,)).fetchone():
                 raise ValueError(f"conta de {label} não encontrada")
         occurred_date = validate_date_opt(occurred_date, "data da transferência") or date.today().isoformat()
+        self._ensure_period_open(occurred_date, "data da transferência")
         group = new_id()
         out_id, in_id = new_id(), new_id()
         with self.conn:
@@ -353,6 +357,7 @@ class FinanceService:
             raise ValueError("lançamento não encontrado")
         if e.get("sale_id") or e.get("purchase_id"):
             raise ValueError("lançamento vinculado a venda/compra deve ser cancelado pela própria venda/compra")
+        self._ensure_period_open(e.get("competence_date") or "", "competência")
         if e["paid_cents"] > 0:
             raise ValueError("lançamento com baixas não pode ser cancelado; estorne as baixas primeiro")
         with self.conn:
@@ -447,6 +452,10 @@ class FinanceService:
 
     # -- conciliação ------------------------------------------------------------------
     def reconcile_movement(self, movement_id: str, reconciled: bool = True) -> None:
+        mov = self.conn.execute("SELECT occurred_date FROM cash_movements WHERE id=?", (movement_id,)).fetchone()
+        if not mov:
+            raise ValueError("movimento não encontrado")
+        self._ensure_period_open(mov["occurred_date"] or "", "data do movimento")
         with self.conn:
             cur = self.conn.execute(
                 "UPDATE cash_movements SET reconciled=? WHERE id=?",
@@ -464,6 +473,88 @@ class FinanceService:
             args.append(account_id)
         sql += " ORDER BY occurred_date, created_at"
         return [dict(r) for r in self.conn.execute(sql, args)]
+
+    # -- fechamento contábil gerencial do período -----------------------------------
+    def _ensure_period_open(self, iso_date: str, label: str = "data") -> None:
+        if not iso_date:
+            return
+        period = str(iso_date)[:7]
+        if self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (period,)).fetchone():
+            raise ValueError(f"{label} {period} está em período fechado; reabra o período para alterar")
+
+    def is_period_closed(self, period: str) -> bool:
+        clean = validate_period(period, "período")
+        return self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone() is not None
+
+    def close_period(self, period: str, notes: str = "") -> None:
+        """Fecha o mês financeiro: bloqueia novas mutações de competência/caixa no período."""
+        clean = validate_period(period, "período de fechamento")
+        if self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone():
+            raise ValueError(f"período {clean} já está fechado")
+        with self.conn:
+            self.conn.execute("INSERT INTO financial_closings(period, notes) VALUES(?,?)", (clean, str(notes or "")))
+            self.db.audit("financial_closing", clean, "close", {"notes": notes})
+
+    def reopen_period(self, period: str, reason: str = "") -> None:
+        """Reabre um período fechado (ação auditada; exige motivo opcional)."""
+        clean = validate_period(period, "período")
+        if not self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone():
+            raise ValueError(f"período {clean} não está fechado")
+        with self.conn:
+            self.conn.execute("DELETE FROM financial_closings WHERE period=?", (clean,))
+            self.db.audit("financial_closing", clean, "reopen", {"reason": reason})
+
+    def list_closings(self):
+        return [dict(r) for r in self.conn.execute("SELECT * FROM financial_closings ORDER BY period DESC")]
+
+    def income_statement(self, start_date: str, end_date: str) -> dict:
+        """DRE gerencial por competência (receitas − despesas), excluindo cancelados.
+
+        É um relatório gerencial interno; não substitui demonstrações contábeis
+        oficiais nem apuração fiscal.
+        """
+        start = validate_date_opt(start_date, "data inicial")
+        end = validate_date_opt(end_date, "data final")
+        if not start or not end:
+            raise ValueError("informe data inicial e final (AAAA-MM-DD)")
+        if start > end:
+            raise ValueError("data inicial posterior à data final")
+
+        def _breakdown(direction: str) -> list[dict]:
+            rows = self.conn.execute(
+                """SELECT e.category_id AS category_id, COALESCE(c.name,'Sem categoria') AS category,
+                          COALESCE(SUM(e.amount_cents),0) AS amount_cents
+                   FROM financial_entries e LEFT JOIN categories c ON c.id=e.category_id
+                   WHERE e.direction=? AND e.status!='cancelled'
+                     AND e.competence_date >= ? AND e.competence_date <= ?
+                   GROUP BY e.category_id, COALESCE(c.name,'Sem categoria')
+                   ORDER BY amount_cents DESC, category""",
+                (direction, start, end),
+            ).fetchall()
+            return [
+                {
+                    "category_id": r["category_id"],
+                    "category": r["category"],
+                    "amount_cents": int(r["amount_cents"] or 0),
+                }
+                for r in rows
+            ]
+
+        revenue_rows = _breakdown("receivable")
+        expense_rows = _breakdown("payable")
+        revenue = sum(x["amount_cents"] for x in revenue_rows)
+        expense = sum(x["amount_cents"] for x in expense_rows)
+        result = revenue - expense
+        return {
+            "start_date": start,
+            "end_date": end,
+            "revenue_cents": revenue,
+            "expense_cents": expense,
+            "result_cents": result,
+            "margin_pct": round(result * 100 / revenue, 2) if revenue else 0.0,
+            "revenue_by_category": revenue_rows,
+            "expense_by_category": expense_rows,
+        }
 
     # -- encargos por atraso (cálculo informativo; não lança automaticamente) -----
     def late_charges(self, entry_id: str, today: str, monthly_rate_pct=0, fine_pct=0) -> dict:

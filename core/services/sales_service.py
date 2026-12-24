@@ -7,7 +7,9 @@ Confirmar uma COMPRA entra estoque e gera UM pagável. Idempotente.
 
 from __future__ import annotations
 
-from core.domain.dates import validate_date_opt
+from datetime import date
+
+from core.domain.dates import validate_date_opt, validate_period
 from core.repositories.database import Database, new_id
 from core.services.catalog_service import CatalogService
 
@@ -358,3 +360,131 @@ class SalesService:
             sql += " AND seller_party_id=?"
             args.append(seller_party_id)
         return sum(self.commission_cents_for_sale(r[0]) for r in self.conn.execute(sql, args))
+
+    # -- conversão de orçamento/pedido -------------------------------------------
+    CONVERT_TARGETS = {
+        "quote": ("order", "sale", "service_order"),
+        "order": ("sale", "service_order"),
+    }
+
+    def convert_sale(self, sale_id: str, target_kind: str) -> str:
+        """Converte orçamento em pedido/venda/OS ou pedido em venda/OS sem mutar o original.
+
+        O documento de origem guarda `converted_to_id` e não pode ser convertido
+        duas vezes (evita duplicidade acidental de vendas).
+        """
+        source = self.get_sale(sale_id)
+        if not source:
+            raise ValueError("documento de origem não encontrado")
+        allowed = self.CONVERT_TARGETS.get(source["kind"])
+        if not allowed:
+            raise ValueError(f"tipo de origem não pode ser convertido: {source['kind']}")
+        if target_kind not in allowed:
+            raise ValueError(f"conversão inválida: {source['kind']} → {target_kind} (use {'|'.join(allowed)})")
+        if source["status"] == "cancelled":
+            raise ValueError("documento cancelado não pode ser convertido")
+        if source.get("converted_to_id"):
+            raise ValueError("documento já foi convertido")
+        items = [
+            {
+                "product_id": it["product_id"],
+                "description": it["description"],
+                "qty_milli": it["qty_milli"],
+                "unit_price_cents": it["unit_price_cents"],
+                "discount_cents": it["discount_cents"],
+            }
+            for it in source["items"]
+        ]
+        if not items:
+            raise ValueError("documento sem itens não pode ser convertido")
+        notes = f"Convertido de {source['number']}"
+        if source.get("notes"):
+            notes += f" — {source['notes']}"
+        with self.conn:
+            new_id_value = self.create_sale(
+                target_kind,
+                source.get("party_id"),
+                items,
+                discount_cents=source["discount_cents"],
+                competence_date=date.today().isoformat(),
+                notes=notes,
+                seller_party_id=source.get("seller_party_id"),
+                commission_pct_x100=int(source.get("commission_pct_x100") or 0),
+            )
+            self.conn.execute(
+                "UPDATE sales SET converted_to_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (new_id_value, sale_id),
+            )
+            self.db.audit("sale", sale_id, "convert", {"to_kind": target_kind, "to_id": new_id_value})
+        return new_id_value
+
+    # -- metas de vendas -----------------------------------------------------------
+    def set_goal(self, period: str, target_cents: int, seller_party_id: str = "") -> str:
+        """Define/atualiza a meta de vendas do período (AAAA-MM) para a equipe ou vendedor."""
+        period = validate_period(period, "período da meta")
+        target = int(target_cents)
+        if target < 0:
+            raise ValueError("meta não pode ser negativa")
+        seller = str(seller_party_id or "").strip()
+        if seller and not self.conn.execute("SELECT 1 FROM parties WHERE id=?", (seller,)).fetchone():
+            raise ValueError("vendedor não encontrado")
+        existing = self.conn.execute("SELECT id FROM sales_goals WHERE period=? AND seller_party_id=?", (period, seller)).fetchone()
+        with self.conn:
+            if existing:
+                gid = existing["id"]
+                self.conn.execute("UPDATE sales_goals SET target_cents=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (target, gid))
+                action = "update"
+            else:
+                gid = new_id()
+                self.conn.execute(
+                    "INSERT INTO sales_goals(id, period, seller_party_id, target_cents) VALUES(?,?,?,?)",
+                    (gid, period, seller, target),
+                )
+                action = "create"
+            self.db.audit("sales_goal", gid, action, {"period": period, "seller_party_id": seller, "target_cents": target})
+        return gid
+
+    def list_goals(self, period: str | None = None):
+        sql = "SELECT * FROM sales_goals"
+        args: list = []
+        if period:
+            sql += " WHERE period=?"
+            args.append(validate_period(period, "período da meta"))
+        sql += " ORDER BY period DESC, seller_party_id"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def goal_progress(self, period: str, seller_party_id: str | None = None) -> dict:
+        """Progresso da meta: vendas confirmadas/pagas pela competência do período.
+
+        Sem vendedor, considera a meta geral da equipe (`seller_party_id=''`) e
+        todas as vendas; com vendedor, a meta e as vendas daquele vendedor.
+        """
+        period = validate_period(period, "período da meta")
+        sold_filter = " AND seller_party_id=?" if seller_party_id else ""
+        goal_filter = " AND seller_party_id=?" if seller_party_id else " AND seller_party_id=''"
+        params_sold: list = [period] + ([seller_party_id] if seller_party_id else [])
+        params_goal: list = [period] + ([seller_party_id] if seller_party_id else [])
+        target = int(
+            self.conn.execute(
+                f"SELECT COALESCE(SUM(target_cents),0) FROM sales_goals WHERE period=?{goal_filter}",  # nosec B608
+                params_goal,
+            ).fetchone()[0]
+            or 0
+        )
+        achieved = int(
+            self.conn.execute(
+                f"""SELECT COALESCE(SUM(total_cents),0) FROM sales
+                    WHERE kind='sale' AND status IN ('confirmed','paid')
+                      AND substr(competence_date,1,7)=?{sold_filter}""",  # nosec B608
+                params_sold,
+            ).fetchone()[0]
+            or 0
+        )
+        return {
+            "period": period,
+            "seller_party_id": seller_party_id or "",
+            "target_cents": target,
+            "achieved_cents": achieved,
+            "remaining_cents": max(target - achieved, 0),
+            "pct": round(achieved * 100 / target, 2) if target else 0.0,
+        }

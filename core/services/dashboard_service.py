@@ -64,6 +64,19 @@ class DashboardService:
             "low_stock_count": self._sum(
                 "SELECT COUNT(*) FROM products WHERE kind='product' AND active=1 AND min_stock_milli > 0 AND stock_milli <= min_stock_milli"
             ),
+            "stock_value_cents": sum(
+                (int(r["stock_milli"]) * int(r["cost_cents"]) + 500) // 1000
+                for r in self.conn.execute("SELECT stock_milli, cost_cents FROM products WHERE kind='product' AND stock_milli > 0")
+            ),
+            "active_projects_count": self._sum("SELECT COUNT(*) FROM projects WHERE status='active'"),
+            "overdue_activities_count": self._sum(
+                "SELECT COUNT(*) FROM activities WHERE done=0 AND due_date != '' AND due_date < ?", (today,)
+            ),
+            "overdue_tasks_count": self._sum(
+                """SELECT COUNT(*) FROM project_tasks t JOIN projects p ON p.id=t.project_id
+                   WHERE t.done=0 AND t.due_date != '' AND t.due_date < ? AND p.status NOT IN ('done','cancelled')""",
+                (today,),
+            ),
         }
 
     def cashflow_by_month(self, months_back: int = 6, today: str = "") -> list[dict]:
@@ -139,3 +152,7 @@ class DashboardService:
 
     def projection(self):
         return self.finance.cashflow_projection()
+
+    def income_statement(self, start_date: str, end_date: str) -> dict:
+        """DRE gerencial (delega ao FinanceService para manter uma única regra)."""
+        return self.finance.income_statement(start_date, end_date)
