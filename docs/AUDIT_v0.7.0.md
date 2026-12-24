@@ -48,6 +48,7 @@ permanece dependente de CI.
 | Bandit | `bandit -r core api app` | **0 achados** (comentários `nosec` justificados para SQL dinâmico com whitelist e fallbacks opcionais) |
 | pip-audit | `pip-audit --skip-editable` | **No known vulnerabilities found** |
 | Autoverificação do app | `python -m app.main --check` | `CHECK OK app=korvetlia-community schema=5 integrity=ok icon=True` |
+| Wheel local | `pip wheel . --no-deps` + `--check` fora do repo | wheel 0.7.0 (111 arquivos), `schema=5 integrity=ok` |
 | Website | `npm run build` | **OK**: 6 páginas Astro geradas (Node v22.11.0 baixado localmente em `/tmp/opencode`; `npm ci` + build) |
 | UI com display | `python scripts/ui_functional_check.py` | não executado sem display X11/Wayland; requer Xvfb/desktop |
 

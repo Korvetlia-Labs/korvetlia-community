@@ -52,8 +52,15 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - UI: tokens de design (`SPACE`, `TYPE`, `RADIUS`, `SEMANTIC`), novos componentes (`Card`
   com superfície/borda, `SectionHeader`, `KpiCard`, `Badge`, `Divider`, `EmptyState`),
   painel com KPIs, telas `ReportsScreen` e `DocumentsScreen`, navegação e rótulos pt-BR.
-- Versão `0.7.0` em `pyproject.toml`, `buildozer.spec`, API e `CHANGELOG.md` (release **não**
-  publicada; tag/release não criadas).
+- UI: `SalesScreen` ganhou conversão de orçamento/pedido e painel de meta do mês;
+  `ProjectsScreen` ganhou prioridade, subtarefa, reabertura e exclusão de tarefa.
+- Versão `0.7.0` em `pyproject.toml`, `buildozer.spec` (`android.numeric_version = 700`), API e
+  `CHANGELOG.md` (release **não** publicada; tag/release não criadas).
+- Empacotamento local validado: `pip wheel . --no-deps` gerou
+  `korvetlia_community-0.7.0-py3-none-any.whl` (111 arquivos, inclui `DocumentService` e
+  migração 5 embutida); instalação em diretório isolado + `python -m app.main --check` a partir
+  de fora do repositório → `schema=5 integrity=ok` (ícone não resolvido por `PYTHONPATH`
+  isolado, esperado fora do sysconfig).
 
 ## Decisões arquiteturais
 

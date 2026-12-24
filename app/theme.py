@@ -14,7 +14,7 @@ MINT = (0xA5 / 255, 0xE6 / 255, 0xC9 / 255, 1)  # #A5E6C9
 DANGER = (0.78, 0.22, 0.17, 1)
 ON_PRIMARY = (1, 1, 1, 1)
 
-THEMES = {
+THEMES: dict[str, dict[str, tuple]] = {
     "light": {
         "bg": (0.965, 0.976, 0.968, 1),
         "surface": (1, 1, 1, 1),
@@ -64,7 +64,7 @@ TYPE = {"caption": 11, "small": 12, "body": 14, "subtitle": 15, "title": 19, "di
 RADIUS = {"sm": 4, "md": 8, "lg": 12}
 
 # Cores semânticas por tema (contraste AA sobre surface/bg).
-SEMANTIC = {
+SEMANTIC: dict[str, dict[str, tuple]] = {
     "light": {
         "success_bg": (0.87, 0.96, 0.92, 1),
         "success_fg": (0.00, 0.35, 0.25, 1),
@@ -93,4 +93,5 @@ SEMANTIC = {
 for _theme_name, _extra in SEMANTIC.items():
     THEMES[_theme_name].update(_extra)
 
-CURRENT.update(SEMANTIC["light"])
+for _key, _value in SEMANTIC["light"].items():
+    CURRENT[_key] = _value
