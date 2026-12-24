@@ -33,8 +33,17 @@ from core.calculations import (
     markup_pct,
     simple_interest,
 )
+from core.domain.security import (
+    AuthenticationError,
+    AuthorizationError,
+    actor_context,
+    auth_bypass,
+    reset_actor_context,
+)
 from core.repositories.database import Database
 from core.services import (
+    AuditService,
+    AuthService,
     CatalogService,
     ContractService,
     CrmService,
@@ -42,6 +51,7 @@ from core.services import (
     DocumentService,
     FinanceService,
     LibraryService,
+    OrganizationService,
     ProjectService,
     SalesService,
 )
@@ -233,6 +243,135 @@ class LateChargesIn(BaseModel):
     fine_pct: float = 0
 
 
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+class BootstrapIn(BaseModel):
+    username: str
+    name: str
+    password: str
+    email: str = ""
+    company_id: str = "default"
+
+
+class SwitchCompanyIn(BaseModel):
+    company_id: str
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str
+
+
+class CompanyIn(BaseModel):
+    name: str
+    legal_name: str = ""
+    document: str = ""
+    email: str = ""
+    phone: str = ""
+    address: str = ""
+    city: str = ""
+    state: str = ""
+    zip_code: str = ""
+    country: str = "BR"
+    active: int = 1
+
+
+class CompanyUpdateIn(BaseModel):
+    name: str | None = None
+    legal_name: str | None = None
+    document: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    zip_code: str | None = None
+    country: str | None = None
+    active: int | None = None
+
+
+class BranchIn(BaseModel):
+    name: str
+    code: str = ""
+    address: str = ""
+    city: str = ""
+    state: str = ""
+    active: int = 1
+
+
+class BranchUpdateIn(BaseModel):
+    name: str | None = None
+    code: str | None = None
+    address: str | None = None
+    city: str | None = None
+    state: str | None = None
+    active: int | None = None
+
+
+class DepartmentIn(BaseModel):
+    name: str
+    branch_id: str | None = None
+    manager: str = ""
+    active: int = 1
+
+
+class UnitIn(BaseModel):
+    name: str
+    kind: str = "unit"
+    branch_id: str | None = None
+    parent_id: str | None = None
+    code: str = ""
+    active: int = 1
+
+
+class UnitUpdateIn(BaseModel):
+    name: str | None = None
+    kind: str | None = None
+    branch_id: str | None = None
+    parent_id: str | None = None
+    code: str | None = None
+    active: int | None = None
+
+
+class SettingIn(BaseModel):
+    value: str
+
+
+class UserIn(BaseModel):
+    username: str
+    name: str
+    password: str
+    role_id: str = "role-operator"
+    email: str = ""
+    company_id: str = "default"
+    must_change_password: bool = False
+
+
+class UserUpdateIn(BaseModel):
+    name: str | None = None
+    email: str | None = None
+    role_id: str | None = None
+    company_id: str | None = None
+
+
+class ResetPasswordIn(BaseModel):
+    new_password: str
+    require_change: bool = True
+
+
+class RoleIn(BaseModel):
+    name: str
+    description: str = ""
+    permissions: list[str] = []
+
+
+class RolePermissionsIn(BaseModel):
+    permissions: list[str]
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     from core.paths import default_db_path
 
@@ -242,6 +381,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
     db = Database(path)
     finance = FinanceService(db)
     catalog = CatalogService(db)
+    auth = AuthService(db)
     services: dict[str, Any] = {
         "crm": CrmService(db),
         "catalog": catalog,
@@ -252,6 +392,9 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "contracts": ContractService(db),
         "projects": ProjectService(db),
         "documents": DocumentService(db),
+        "auth": auth,
+        "organization": OrganizationService(db),
+        "audit": AuditService(db),
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
@@ -274,18 +417,62 @@ def create_app(db_path: str | None = None) -> FastAPI:
     async def integrity_error(_request: Request, exc: sqlite3.IntegrityError):
         return JSONResponse({"detail": f"dados inválidos: {exc}"}, status_code=422)
 
+    @app.exception_handler(AuthenticationError)
+    async def authentication_error(_request: Request, exc: AuthenticationError):
+        return JSONResponse({"detail": str(exc)}, status_code=401)
+
+    @app.exception_handler(AuthorizationError)
+    async def authorization_error(_request: Request, exc: AuthorizationError):
+        return JSONResponse({"detail": str(exc)}, status_code=403)
+
+    @app.exception_handler(ValueError)
+    async def value_error(_request: Request, exc: ValueError):
+        return JSONResponse({"detail": str(exc)}, status_code=422)
+
+    PUBLIC_PATHS = {"/health", "/auth/login", "/auth/bootstrap", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+
+    def request_token(request: Request) -> str:
+        header = request.headers.get("authorization", "")
+        if header.lower().startswith("bearer "):
+            return header[7:].strip()
+        return request.headers.get("x-korvetlia-session", "").strip()
+
     @app.middleware("http")
     async def guard(request: Request, call_next):
-        """Por padrão só aceita clientes locais; token opcional via KORVETLIA_API_TOKEN."""
+        """Clientes locais; token estático opcional; sessão local obrigatória quando há usuários."""
         client = request.client.host if request.client else ""
         if client not in LOOPBACK and os.environ.get("KORVETLIA_API_ALLOW_REMOTE") != "1":
             return JSONResponse({"detail": "acesso remoto desabilitado (use 127.0.0.1)"}, status_code=403)
-        token = os.environ.get("KORVETLIA_API_TOKEN", "")
-        if token and request.url.path != "/health":
+        static_token = os.environ.get("KORVETLIA_API_TOKEN", "")
+        static_ok = False
+        if static_token and request.url.path != "/health":
             provided = request.headers.get("x-korvetlia-token", "")
-            if not hmac.compare_digest(provided, token):
+            if not hmac.compare_digest(provided, static_token):
                 return JSONResponse({"detail": "token ausente ou inválido"}, status_code=401)
+            static_ok = True
         async with request_lock():
+            if static_ok:
+                bypass_token = auth_bypass.set(True)
+                try:
+                    return await call_next(request)
+                finally:
+                    auth_bypass.reset(bypass_token)
+            if auth.has_users() and request.url.path not in PUBLIC_PATHS:
+                token = request_token(request)
+                if not token:
+                    return JSONResponse({"detail": "autenticação necessária (Bearer token de sessão)"}, status_code=401)
+                try:
+                    user = auth.authenticate(token)
+                except AuthenticationError as exc:
+                    return JSONResponse({"detail": str(exc)}, status_code=401)
+                ctx_tokens = actor_context(
+                    {"id": user["id"], "username": user["username"], "role_id": user["role_id"]},
+                    user["company_id"],
+                )
+                try:
+                    return await call_next(request)
+                finally:
+                    reset_actor_context(ctx_tokens)
             return await call_next(request)
 
     @app.get("/health")
@@ -733,6 +920,230 @@ def create_app(db_path: str | None = None) -> FastAPI:
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
         return {"deleted": task_id}
+
+    # -- autenticação e sessão local -------------------------------------------
+    @app.post("/auth/bootstrap", status_code=201)
+    def auth_bootstrap(body: BootstrapIn):
+        uid = auth.bootstrap_admin(body.username, body.name, body.password, company_id=body.company_id, email=body.email)
+        return {"id": uid, "username": body.username, "name": body.name, "company_id": body.company_id}
+
+    @app.post("/auth/login")
+    def auth_login(body: LoginIn):
+        return auth.login(body.username, body.password)
+
+    @app.get("/auth/me")
+    def auth_me(request: Request):
+        token = request_token(request)
+        if not token:
+            raise AuthenticationError("autenticação necessária")
+        return auth.authenticate(token)
+
+    @app.post("/auth/logout")
+    def auth_logout(request: Request):
+        token = request_token(request)
+        if not token:
+            raise AuthenticationError("autenticação necessária")
+        auth.logout(token)
+        return {"ok": True}
+
+    @app.post("/auth/switch-company")
+    def auth_switch_company(request: Request, body: SwitchCompanyIn):
+        token = request_token(request)
+        if not token:
+            raise AuthenticationError("autenticação necessária")
+        return {"company_id": auth.switch_company(token, body.company_id)}
+
+    @app.post("/auth/change-password")
+    def auth_change_password(request: Request, body: ChangePasswordIn):
+        token = request_token(request)
+        if not token:
+            raise AuthenticationError("autenticação necessária")
+        user = auth.authenticate(token)
+        auth.change_password(user["id"], body.current_password, body.new_password)
+        return {"ok": True}
+
+    # -- administração: empresas, filiais, departamentos, unidades e settings --
+    @app.get("/admin/companies")
+    def admin_companies(include_inactive: bool = False):
+        return services["organization"].list_companies(include_inactive=include_inactive)
+
+    @app.post("/admin/companies", status_code=201)
+    def admin_company_create(body: CompanyIn):
+        cid = services["organization"].create_company(**body.model_dump())
+        return services["organization"].get_company(cid)
+
+    @app.get("/admin/companies/{company_id}")
+    def admin_company_get(company_id: str):
+        company = services["organization"].get_company(company_id)
+        if not company:
+            raise HTTPException(404, "empresa não encontrada")
+        return company
+
+    @app.put("/admin/companies/{company_id}")
+    def admin_company_update(company_id: str, body: CompanyUpdateIn):
+        services["organization"].update_company(company_id, **body.model_dump(exclude_none=True))
+        return services["organization"].get_company(company_id)
+
+    @app.get("/admin/companies/{company_id}/settings")
+    def admin_company_settings(company_id: str):
+        return services["organization"].list_company_settings(company_id)
+
+    @app.put("/admin/companies/{company_id}/settings/{key}")
+    def admin_company_setting_set(company_id: str, key: str, body: SettingIn):
+        services["organization"].set_company_setting(company_id, key, body.value)
+        return {"company_id": company_id, "key": key, "value": body.value}
+
+    @app.get("/admin/companies/{company_id}/settings/{key}")
+    def admin_company_setting_get(company_id: str, key: str):
+        return {"company_id": company_id, "key": key, "value": services["organization"].get_company_setting(company_id, key)}
+
+    @app.get("/admin/companies/{company_id}/branches")
+    def admin_branches(company_id: str, include_inactive: bool = False):
+        return services["organization"].list_branches(company_id, include_inactive=include_inactive)
+
+    @app.post("/admin/companies/{company_id}/branches", status_code=201)
+    def admin_branch_create(company_id: str, body: BranchIn):
+        bid = services["organization"].create_branch(company_id, **body.model_dump())
+        return services["organization"].get_branch(bid)
+
+    @app.put("/admin/branches/{branch_id}")
+    def admin_branch_update(branch_id: str, body: BranchUpdateIn):
+        services["organization"].update_branch(branch_id, **body.model_dump(exclude_none=True))
+        return services["organization"].get_branch(branch_id)
+
+    @app.get("/admin/companies/{company_id}/departments")
+    def admin_departments(company_id: str, branch_id: str | None = None):
+        return services["organization"].list_departments(company_id, branch_id=branch_id)
+
+    @app.post("/admin/companies/{company_id}/departments", status_code=201)
+    def admin_department_create(company_id: str, body: DepartmentIn):
+        did = services["organization"].create_department(company_id, **body.model_dump())
+        return next(
+            (d for d in services["organization"].list_departments(company_id) if d["id"] == did),
+            {"id": did},
+        )
+
+    @app.get("/admin/companies/{company_id}/units")
+    def admin_units(company_id: str, branch_id: str | None = None):
+        return services["organization"].list_org_units(company_id, branch_id=branch_id)
+
+    @app.post("/admin/companies/{company_id}/units", status_code=201)
+    def admin_unit_create(company_id: str, body: UnitIn):
+        uid = services["organization"].create_org_unit(company_id, **body.model_dump())
+        return next(
+            (u for u in services["organization"].list_org_units(company_id) if u["id"] == uid),
+            {"id": uid},
+        )
+
+    @app.put("/admin/units/{unit_id}")
+    def admin_unit_update(unit_id: str, body: UnitUpdateIn):
+        services["organization"].update_org_unit(unit_id, **body.model_dump(exclude_none=True))
+        return {"id": unit_id}
+
+    # -- administração: usuários, papéis, sessões e auditoria -------------------
+    @app.get("/admin/users")
+    def admin_users():
+        return auth.list_users()
+
+    @app.post("/admin/users", status_code=201)
+    def admin_user_create(body: UserIn):
+        uid = auth.create_user(**body.model_dump())
+        return auth.get_user(uid)
+
+    @app.get("/admin/users/{user_id}")
+    def admin_user_get(user_id: str):
+        user = auth.get_user(user_id)
+        if not user:
+            raise HTTPException(404, "usuário não encontrado")
+        return user
+
+    @app.put("/admin/users/{user_id}")
+    def admin_user_update(user_id: str, body: UserUpdateIn):
+        auth.update_user(user_id, **body.model_dump(exclude_none=True))
+        return auth.get_user(user_id)
+
+    @app.post("/admin/users/{user_id}/activate")
+    def admin_user_activate(user_id: str):
+        auth.set_user_active(user_id, True)
+        return auth.get_user(user_id)
+
+    @app.post("/admin/users/{user_id}/deactivate")
+    def admin_user_deactivate(user_id: str):
+        auth.set_user_active(user_id, False)
+        return auth.get_user(user_id)
+
+    @app.post("/admin/users/{user_id}/reset-password")
+    def admin_user_reset_password(user_id: str, body: ResetPasswordIn):
+        auth.reset_password(user_id, body.new_password, require_change=body.require_change)
+        return {"ok": True}
+
+    @app.post("/admin/users/{user_id}/revoke-sessions")
+    def admin_user_revoke_sessions(user_id: str):
+        return {"revoked": auth.revoke_all_sessions(user_id)}
+
+    @app.get("/admin/sessions")
+    def admin_sessions(user_id: str | None = None):
+        return auth.list_sessions(user_id=user_id)
+
+    @app.delete("/admin/sessions/{session_id}")
+    def admin_session_revoke(session_id: str):
+        auth.revoke_session(session_id)
+        return {"revoked": session_id}
+
+    @app.get("/admin/roles")
+    def admin_roles():
+        return auth.list_roles()
+
+    @app.post("/admin/roles", status_code=201)
+    def admin_role_create(body: RoleIn):
+        rid = auth.create_role(body.name, description=body.description, permissions=body.permissions)
+        return next(r for r in auth.list_roles() if r["id"] == rid)
+
+    @app.get("/admin/roles/{role_id}/permissions")
+    def admin_role_permissions(role_id: str):
+        return {"role_id": role_id, "permissions": auth.get_role_permissions(role_id)}
+
+    @app.put("/admin/roles/{role_id}/permissions")
+    def admin_role_permissions_set(role_id: str, body: RolePermissionsIn):
+        auth.set_role_permissions(role_id, body.permissions)
+        return {"role_id": role_id, "permissions": auth.get_role_permissions(role_id)}
+
+    @app.delete("/admin/roles/{role_id}")
+    def admin_role_delete(role_id: str):
+        auth.delete_role(role_id)
+        return {"deleted": role_id}
+
+    @app.get("/admin/permissions")
+    def admin_permissions():
+        return auth.list_permissions()
+
+    @app.get("/admin/audit")
+    def admin_audit(
+        entity: str = "",
+        entity_id: str = "",
+        action: str = "",
+        actor: str = "",
+        search: str = "",
+        start_date: str = "",
+        end_date: str = "",
+        limit: int = 100,
+        offset: int = 0,
+    ):
+        return services["audit"].list_entries(
+            entity=entity,
+            entity_id=entity_id,
+            action=action,
+            actor=actor,
+            search=search,
+            start_date=start_date,
+            end_date=end_date,
+            limit=limit,
+            offset=offset,
+        )
+
+    @app.get("/admin/audit/verify")
+    def admin_audit_verify():
+        return services["audit"].verify_chain()
 
     return app
 

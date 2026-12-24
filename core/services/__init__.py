@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: MIT
+from .audit_service import AuditService
+from .auth_service import AuthService
 from .catalog_service import CatalogService
 from .contract_service import ContractService
 from .crm_service import CrmService
@@ -7,6 +9,7 @@ from .document_service import DocumentService
 from .finance_service import FinanceService
 from .import_export_service import ImportExportService
 from .library_service import LibraryService
+from .organization_service import OrganizationService
 from .project_service import ProjectService
 from .sales_service import SalesService
 
@@ -21,4 +24,7 @@ __all__ = [
     "ContractService",
     "ProjectService",
     "DocumentService",
+    "AuthService",
+    "OrganizationService",
+    "AuditService",
 ]

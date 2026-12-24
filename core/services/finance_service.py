@@ -18,6 +18,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from core.domain.dates import validate_date_opt, validate_period
 from core.domain.money import split_installments
+from core.domain.security import requires
 from core.repositories.database import Database, new_id
 
 SIGN = {
@@ -49,7 +50,14 @@ class FinanceService:
         self.db = db
         self.conn = db.conn
 
+    def _cid(self) -> str:
+        return self.db.company_id()
+
+    def _get_entry_row(self, eid: str):
+        return self.conn.execute("SELECT * FROM financial_entries WHERE id=? AND company_id=?", (eid, self._cid())).fetchone()
+
     # -- contas e centros ------------------------------------------------------
+    @requires("finance:write")
     def create_account(self, name: str, kind: str = "bank", opening_balance_cents: int = 0) -> str:
         if not str(name).strip():
             raise ValueError("nome da conta é obrigatório")
@@ -62,37 +70,99 @@ class FinanceService:
         aid = new_id()
         with self.conn:
             self.conn.execute(
-                "INSERT INTO financial_accounts(id,name,kind,opening_balance_cents) VALUES(?,?,?,?)",
-                (aid, name.strip(), kind, opening),
+                "INSERT INTO financial_accounts(id,name,kind,opening_balance_cents,company_id) VALUES(?,?,?,?,?)",
+                (aid, name.strip(), kind, opening, self._cid()),
             )
+            self.db.audit("financial_account", aid, "create", {"name": name.strip(), "kind": kind})
         return aid
 
+    @requires("finance:read")
     def list_accounts(self):
-        return [dict(r) for r in self.conn.execute("SELECT * FROM financial_accounts WHERE active=1 ORDER BY name")]
+        return [
+            dict(r)
+            for r in self.conn.execute("SELECT * FROM financial_accounts WHERE active=1 AND company_id=? ORDER BY name", (self._cid(),))
+        ]
 
-    def account_balance(self, account_id: str) -> int:
-        acc = self.conn.execute("SELECT opening_balance_cents FROM financial_accounts WHERE id=?", (account_id,)).fetchone()
+    def _account_balance_raw(self, account_id: str) -> int:
+        acc = self.conn.execute(
+            "SELECT opening_balance_cents FROM financial_accounts WHERE id=? AND company_id=?",
+            (account_id, self._cid()),
+        ).fetchone()
         if not acc:
             raise ValueError("conta financeira não encontrada")
         total = acc[0]
         for kind, amt in self.conn.execute(
-            "SELECT kind, SUM(amount_cents) FROM cash_movements WHERE account_id=? GROUP BY kind",
-            (account_id,),
+            "SELECT kind, SUM(amount_cents) FROM cash_movements WHERE account_id=? AND company_id=? GROUP BY kind",
+            (account_id, self._cid()),
         ):
             total += SIGN[kind] * int(amt or 0)
         return total
 
-    def total_balance(self) -> int:
-        return sum(self.account_balance(a["id"]) for a in self.list_accounts())
+    @requires("finance:read")
+    def account_balance(self, account_id: str) -> int:
+        return self._account_balance_raw(account_id)
 
-    def create_cost_center(self, name: str) -> str:
+    def _total_balance_raw(self) -> int:
+        total = 0
+        for a in self.conn.execute("SELECT id FROM financial_accounts WHERE active=1 AND company_id=?", (self._cid(),)).fetchall():
+            total += self._account_balance_raw(a["id"])
+        return total
+
+    @requires("finance:read")
+    def total_balance(self) -> int:
+        return self._total_balance_raw()
+
+    @requires("finance:write")
+    def create_cost_center(
+        self,
+        name: str,
+        code: str = "",
+        description: str = "",
+        branch_id: str | None = None,
+        department_id: str | None = None,
+    ) -> str:
         clean = str(name).strip()
         if not clean:
             raise ValueError("nome do centro de custo é obrigatório")
-        cid = new_id()
+        cid_company = self._cid()
+        branch = str(branch_id).strip() if branch_id else None
+        dept = str(department_id).strip() if department_id else None
+        if branch:
+            row = self.conn.execute("SELECT company_id FROM branches WHERE id=?", (branch,)).fetchone()
+            if not row:
+                raise ValueError("filial não encontrada")
+            if row["company_id"] != cid_company:
+                raise ValueError("filial pertence a outra empresa")
+        if dept:
+            row = self.conn.execute("SELECT company_id FROM departments WHERE id=?", (dept,)).fetchone()
+            if not row:
+                raise ValueError("departamento não encontrado")
+            if row["company_id"] != cid_company:
+                raise ValueError("departamento pertence a outra empresa")
+        if self.conn.execute("SELECT 1 FROM cost_centers WHERE name=? AND company_id=?", (clean, cid_company)).fetchone():
+            raise ValueError("já existe centro de custo com este nome")
+        ccid = new_id()
         with self.conn:
-            self.conn.execute("INSERT INTO cost_centers(id,name) VALUES(?,?)", (cid, clean))
-        return cid
+            self.conn.execute(
+                """INSERT INTO cost_centers(id,name,code,description,branch_id,department_id,company_id)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (ccid, clean, str(code or "").strip(), str(description or "").strip(), branch, dept, cid_company),
+            )
+            self.db.audit("cost_center", ccid, "create", {"name": clean})
+        return ccid
+
+    @requires("finance:read")
+    def list_cost_centers(self, include_inactive: bool = False):
+        sql = """SELECT cc.*, b.name AS branch_name, d.name AS department_name
+                 FROM cost_centers cc
+                 LEFT JOIN branches b ON b.id=cc.branch_id
+                 LEFT JOIN departments d ON d.id=cc.department_id
+                 WHERE cc.company_id=?"""
+        args: list = [self._cid()]
+        if not include_inactive:
+            sql += " AND cc.active=1"
+        sql += " ORDER BY cc.name"
+        return [dict(r) for r in self.conn.execute(sql, args)]
 
     # -- lançamentos -------------------------------------------------------------
     def _create_entry_tx(
@@ -121,12 +191,29 @@ class FinanceService:
         due_date = validate_date_opt(due_date, "vencimento")
         competence_date = validate_date_opt(competence_date, "competência") or date.today().isoformat()
         self._ensure_period_open(competence_date, "competência")
+        cid_company = self._cid()
+        if party_id and not self.conn.execute("SELECT 1 FROM parties WHERE id=? AND company_id=?", (party_id, cid_company)).fetchone():
+            raise ValueError("parte não encontrada")
+        if (
+            cost_center_id
+            and not self.conn.execute("SELECT 1 FROM cost_centers WHERE id=? AND company_id=?", (cost_center_id, cid_company)).fetchone()
+        ):
+            raise ValueError("centro de custo não encontrado")
+        if (
+            account_id
+            and not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=? AND company_id=?", (account_id, cid_company)).fetchone()
+        ):
+            raise ValueError("conta financeira não encontrada")
         if sale_id:
-            exists = self.conn.execute("SELECT id FROM financial_entries WHERE sale_id=?", (sale_id,)).fetchone()
+            exists = self.conn.execute(
+                "SELECT id FROM financial_entries WHERE sale_id=? AND company_id=?", (sale_id, cid_company)
+            ).fetchone()
             if exists:
                 raise ValueError("já existe conta a receber para esta venda")
         if purchase_id:
-            exists = self.conn.execute("SELECT id FROM financial_entries WHERE purchase_id=?", (purchase_id,)).fetchone()
+            exists = self.conn.execute(
+                "SELECT id FROM financial_entries WHERE purchase_id=? AND company_id=?", (purchase_id, cid_company)
+            ).fetchone()
             if exists:
                 raise ValueError("já existe conta a pagar para esta compra")
         eid = new_id()
@@ -134,8 +221,8 @@ class FinanceService:
         self.conn.execute(
             """INSERT INTO financial_entries(id,number,direction,party_id,category_id,cost_center_id,
                account_id,description,amount_cents,paid_cents,due_date,competence_date,status,
-               sale_id,purchase_id,installment_index,installment_total,recurrence_group,notes)
-               VALUES(?,?,?,?,?,?,?,?,?,0,?,?,'pending',?,?,?,?,?,?)""",
+               sale_id,purchase_id,installment_index,installment_total,recurrence_group,notes,company_id)
+               VALUES(?,?,?,?,?,?,?,?,?,0,?,?,'pending',?,?,?,?,?,?,?)""",
             (
                 eid,
                 number,
@@ -154,17 +241,20 @@ class FinanceService:
                 installment_total,
                 recurrence_group,
                 notes,
+                cid_company,
             ),
         )
         self.db.audit("financial_entry", eid, "create", {"number": number, "direction": direction})
         return eid
 
+    @requires("finance:write")
     def create_entry(self, direction, amount_cents, **kw) -> str:
         if kw.get("competence_date") is None:
             kw["competence_date"] = ""
         with self.conn:
             return self._create_entry_tx(direction, amount_cents, **kw)
 
+    @requires("finance:write")
     def create_installments(self, direction, total_cents, n: int, first_due_date: str, **kw) -> list[str]:
         """Parcelamento: n lançamentos somando exatamente total_cents."""
         amounts = split_installments(total_cents, n)
@@ -185,10 +275,12 @@ class FinanceService:
                 )
         return ids
 
+    @requires("finance:read")
     def get_entry(self, eid: str):
-        r = self.conn.execute("SELECT * FROM financial_entries WHERE id=?", (eid,)).fetchone()
+        r = self._get_entry_row(eid)
         return dict(r) if r else None
 
+    @requires("finance:read")
     def list_entries(
         self,
         direction: str | None = None,
@@ -197,8 +289,8 @@ class FinanceService:
         overdue_only: bool = False,
         today: str = "",
     ):
-        sql = "SELECT * FROM financial_entries WHERE 1=1"
-        args = []
+        sql = "SELECT * FROM financial_entries WHERE company_id=?"
+        args: list = [self._cid()]
         if direction:
             sql += " AND direction=?"
             args.append(direction)
@@ -215,13 +307,18 @@ class FinanceService:
         return [dict(r) for r in self.conn.execute(sql, args)]
 
     def _refresh_status(self, eid: str) -> None:
-        e = self.get_entry(eid)
-        if not e or e["status"] == "cancelled":
+        r = self._get_entry_row(eid)
+        if not r or r["status"] == "cancelled":
             return
+        e = dict(r)
         status = "paid" if e["paid_cents"] >= e["amount_cents"] else "partial" if e["paid_cents"] > 0 else "pending"
-        self.conn.execute("UPDATE financial_entries SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (status, eid))
+        self.conn.execute(
+            "UPDATE financial_entries SET status=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+            (status, eid, self._cid()),
+        )
 
     # -- baixa (pagamento/recebimento, total ou parcial) -------------------------
+    @requires("finance:write")
     def settle(
         self,
         entry_id: str,
@@ -231,9 +328,10 @@ class FinanceService:
         description: str = "",
         payment_method_id: str | None = None,
     ) -> str:
-        e = self.get_entry(entry_id)
-        if not e:
+        row = self._get_entry_row(entry_id)
+        if not row:
             raise ValueError("lançamento não encontrado")
+        e = dict(row)
         if e["status"] == "cancelled":
             raise ValueError("lançamento cancelado não pode ser baixado")
         if amount_cents <= 0:
@@ -241,7 +339,7 @@ class FinanceService:
         remaining = e["amount_cents"] - e["paid_cents"]
         if amount_cents > remaining:
             raise ValueError(f"baixa maior que o saldo (restante: {remaining} centavos)")
-        if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=?", (account_id,)).fetchone():
+        if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=? AND company_id=?", (account_id, self._cid())).fetchone():
             raise ValueError("conta financeira não encontrada")
         if payment_method_id and not self.conn.execute("SELECT 1 FROM payment_methods WHERE id=?", (payment_method_id,)).fetchone():
             raise ValueError("forma de pagamento não encontrada")
@@ -251,8 +349,8 @@ class FinanceService:
         mid = new_id()
         with self.conn:
             self.conn.execute(
-                "INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description) "
-                "VALUES(?,?,?,?,?,?,?)",
+                """INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description,company_id)
+                   VALUES(?,?,?,?,?,?,?,?)""",
                 (
                     mid,
                     entry_id,
@@ -261,11 +359,12 @@ class FinanceService:
                     amount_cents,
                     occurred_date,
                     description or e["description"],
+                    self._cid(),
                 ),
             )
             self.conn.execute(
-                "UPDATE financial_entries SET paid_cents=paid_cents+?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                (amount_cents, entry_id),
+                "UPDATE financial_entries SET paid_cents=paid_cents+?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                (amount_cents, entry_id, self._cid()),
             )
             if payment_method_id:
                 self.conn.execute(
@@ -277,8 +376,9 @@ class FinanceService:
         return mid
 
     # -- estorno (preserva o original) --------------------------------------------
+    @requires("finance:write")
     def reverse_movement(self, movement_id: str, occurred_date: str = "", reason: str = "") -> str:
-        m = self.conn.execute("SELECT * FROM cash_movements WHERE id=?", (movement_id,)).fetchone()
+        m = self.conn.execute("SELECT * FROM cash_movements WHERE id=? AND company_id=?", (movement_id, self._cid())).fetchone()
         if not m:
             raise ValueError("movimento não encontrado")
         m = dict(m)
@@ -292,9 +392,8 @@ class FinanceService:
         mid = new_id()
         with self.conn:
             self.conn.execute(
-                "INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,"
-                "occurred_date,description,reverses_movement_id) "
-                "VALUES(?,?,?,?,?,?,?,?)",
+                """INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,
+                   occurred_date,description,reverses_movement_id,company_id) VALUES(?,?,?,?,?,?,?,?,?)""",
                 (
                     mid,
                     m["financial_entry_id"],
@@ -304,19 +403,21 @@ class FinanceService:
                     occurred_date,
                     reason or f"Estorno de {m['kind']}",
                     movement_id,
+                    self._cid(),
                 ),
             )
-            self.conn.execute("UPDATE cash_movements SET reversed=1 WHERE id=?", (movement_id,))
+            self.conn.execute("UPDATE cash_movements SET reversed=1 WHERE id=? AND company_id=?", (movement_id, self._cid()))
             if m.get("financial_entry_id"):
                 self.conn.execute(
-                    "UPDATE financial_entries SET paid_cents=paid_cents-?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (m["amount_cents"], m["financial_entry_id"]),
+                    "UPDATE financial_entries SET paid_cents=paid_cents-?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                    (m["amount_cents"], m["financial_entry_id"], self._cid()),
                 )
                 self._refresh_status(m["financial_entry_id"])
             self.db.audit("cash_movement", movement_id, "reverse", {"reversal_id": mid})
         return mid
 
     # -- transferência entre contas próprias (não é receita/despesa) ----------------
+    @requires("finance:write")
     def transfer(
         self,
         from_account: str,
@@ -330,7 +431,7 @@ class FinanceService:
         if amount_cents <= 0:
             raise ValueError("valor deve ser > 0")
         for account_id, label in ((from_account, "origem"), (to_account, "destino")):
-            if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=?", (account_id,)).fetchone():
+            if not self.conn.execute("SELECT 1 FROM financial_accounts WHERE id=? AND company_id=?", (account_id, self._cid())).fetchone():
                 raise ValueError(f"conta de {label} não encontrada")
         occurred_date = validate_date_opt(occurred_date, "data da transferência") or date.today().isoformat()
         self._ensure_period_open(occurred_date, "data da transferência")
@@ -338,21 +439,23 @@ class FinanceService:
         out_id, in_id = new_id(), new_id()
         with self.conn:
             self.conn.execute(
-                "INSERT INTO cash_movements(id,account_id,kind,amount_cents,occurred_date,description,transfer_group) "
-                "VALUES(?,?, 'transfer_out', ?,?,?,?)",
-                (out_id, from_account, amount_cents, occurred_date, description, group),
+                """INSERT INTO cash_movements(id,account_id,kind,amount_cents,occurred_date,description,transfer_group,company_id)
+                   VALUES(?,?, 'transfer_out', ?,?,?,?,?)""",
+                (out_id, from_account, amount_cents, occurred_date, description, group, self._cid()),
             )
             self.conn.execute(
-                "INSERT INTO cash_movements(id,account_id,kind,amount_cents,occurred_date,description,transfer_group) "
-                "VALUES(?,?, 'transfer_in', ?,?,?,?)",
-                (in_id, to_account, amount_cents, occurred_date, description, group),
+                """INSERT INTO cash_movements(id,account_id,kind,amount_cents,occurred_date,description,transfer_group,company_id)
+                   VALUES(?,?, 'transfer_in', ?,?,?,?,?)""",
+                (in_id, to_account, amount_cents, occurred_date, description, group, self._cid()),
             )
             self.db.audit("cash_movement", group, "transfer", {"amount_cents": amount_cents})
         return out_id, in_id
 
     # -- cancelamento ------------------------------------------------------------
+    @requires("finance:write")
     def cancel_entry(self, entry_id: str, reason: str = "") -> None:
-        e = self.get_entry(entry_id)
+        row = self._get_entry_row(entry_id)
+        e = dict(row) if row else None
         if not e:
             raise ValueError("lançamento não encontrado")
         if e.get("sale_id") or e.get("purchase_id"):
@@ -362,33 +465,34 @@ class FinanceService:
             raise ValueError("lançamento com baixas não pode ser cancelado; estorne as baixas primeiro")
         with self.conn:
             self.conn.execute(
-                "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                ((f" [cancelado: {reason}]" if reason else ""), entry_id),
+                "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                ((f" [cancelado: {reason}]" if reason else ""), entry_id, self._cid()),
             )
             self.db.audit("financial_entry", entry_id, "cancel", {"reason": reason})
 
     # -- consultas -----------------------------------------------------------------
+    @requires("finance:read")
     def cash_movements(self, account_id: str | None = None, limit: int = 200):
-        sql = "SELECT * FROM cash_movements"
-        args: list = []
+        sql = "SELECT * FROM cash_movements WHERE company_id=?"
+        args: list = [self._cid()]
         if account_id:
-            sql += " WHERE account_id=?"
+            sql += " AND account_id=?"
             args.append(account_id)
         sql += " ORDER BY occurred_date DESC, created_at DESC LIMIT ?"
         args.append(limit)
         return [dict(r) for r in self.conn.execute(sql, args)]
 
-    def cashflow_projection(self, today: str = ""):
-        """Previsto por vencimento (competência/caixa previsto), excluindo cancelados/baixados."""
+    def _cashflow_projection_raw(self, today: str = ""):
         rows = self.conn.execute(
             """SELECT due_date,
                  SUM(CASE WHEN direction='receivable' THEN amount_cents-paid_cents ELSE 0 END) rec,
                  SUM(CASE WHEN direction='payable' THEN amount_cents-paid_cents ELSE 0 END) pag
                FROM financial_entries
-               WHERE status IN ('pending','partial') AND due_date != ''
-               GROUP BY due_date ORDER BY due_date"""
+               WHERE company_id=? AND status IN ('pending','partial') AND due_date != ''
+               GROUP BY due_date ORDER BY due_date""",
+            (self._cid(),),
         ).fetchall()
-        bal = self.total_balance()
+        bal = self._total_balance_raw()
         out = []
         for r in rows:
             net = int(r["rec"] or 0) - int(r["pag"] or 0)
@@ -404,10 +508,17 @@ class FinanceService:
             )
         return out
 
+    @requires("finance:read")
+    def cashflow_projection(self, today: str = ""):
+        """Previsto por vencimento (competência/caixa previsto), excluindo cancelados/baixados."""
+        return self._cashflow_projection_raw(today)
+
+    @requires("finance:read")
     def overdue(self, today: str):
         return self.list_entries(status=None, overdue_only=True, today=today)
 
     # -- formas de pagamento -----------------------------------------------------
+    @requires("finance:read")
     def list_payment_methods(self, only_active: bool = True):
         sql = "SELECT * FROM payment_methods"
         if only_active:
@@ -415,6 +526,7 @@ class FinanceService:
         sql += " ORDER BY name"
         return [dict(r) for r in self.conn.execute(sql)]
 
+    @requires("finance:write")
     def create_payment_method(self, name: str) -> str:
         name = name.strip()
         if not name:
@@ -425,6 +537,7 @@ class FinanceService:
         return mid
 
     # -- recorrências mensais -------------------------------------------------------
+    @requires("finance:write")
     def create_recurring(self, direction, amount_cents, n: int, first_due_date: str, interval_months: int = 1, **kw) -> list[str]:
         """n lançamentos mensais (mesmo valor) com vencimentos somando meses (dia limitado ao mês)."""
         if n < 1:
@@ -451,23 +564,27 @@ class FinanceService:
         return ids
 
     # -- conciliação ------------------------------------------------------------------
+    @requires("finance:write")
     def reconcile_movement(self, movement_id: str, reconciled: bool = True) -> None:
-        mov = self.conn.execute("SELECT occurred_date FROM cash_movements WHERE id=?", (movement_id,)).fetchone()
+        mov = self.conn.execute(
+            "SELECT occurred_date FROM cash_movements WHERE id=? AND company_id=?", (movement_id, self._cid())
+        ).fetchone()
         if not mov:
             raise ValueError("movimento não encontrado")
         self._ensure_period_open(mov["occurred_date"] or "", "data do movimento")
         with self.conn:
             cur = self.conn.execute(
-                "UPDATE cash_movements SET reconciled=? WHERE id=?",
-                (1 if reconciled else 0, movement_id),
+                "UPDATE cash_movements SET reconciled=? WHERE id=? AND company_id=?",
+                (1 if reconciled else 0, movement_id, self._cid()),
             )
             if cur.rowcount == 0:
                 raise ValueError("movimento não encontrado")
             self.db.audit("cash_movement", movement_id, "reconcile", {"reconciled": reconciled})
 
+    @requires("finance:read")
     def unreconciled_movements(self, account_id: str | None = None):
-        sql = "SELECT * FROM cash_movements WHERE reconciled=0"
-        args: list = []
+        sql = "SELECT * FROM cash_movements WHERE reconciled=0 AND company_id=?"
+        args: list = [self._cid()]
         if account_id:
             sql += " AND account_id=?"
             args.append(account_id)
@@ -479,40 +596,48 @@ class FinanceService:
         if not iso_date:
             return
         period = str(iso_date)[:7]
-        if self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (period,)).fetchone():
+        if self.conn.execute("SELECT 1 FROM financial_closings WHERE company_id=? AND period=?", (self._cid(), period)).fetchone():
             raise ValueError(f"{label} {period} está em período fechado; reabra o período para alterar")
 
+    @requires("finance:read")
     def is_period_closed(self, period: str) -> bool:
         clean = validate_period(period, "período")
-        return self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone() is not None
+        return (
+            self.conn.execute("SELECT 1 FROM financial_closings WHERE company_id=? AND period=?", (self._cid(), clean)).fetchone()
+            is not None
+        )
 
+    @requires("finance:close")
     def close_period(self, period: str, notes: str = "") -> None:
         """Fecha o mês financeiro: bloqueia novas mutações de competência/caixa no período."""
         clean = validate_period(period, "período de fechamento")
-        if self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone():
+        if self.conn.execute("SELECT 1 FROM financial_closings WHERE company_id=? AND period=?", (self._cid(), clean)).fetchone():
             raise ValueError(f"período {clean} já está fechado")
         with self.conn:
-            self.conn.execute("INSERT INTO financial_closings(period, notes) VALUES(?,?)", (clean, str(notes or "")))
+            self.conn.execute(
+                "INSERT INTO financial_closings(company_id, period, notes) VALUES(?,?,?)",
+                (self._cid(), clean, str(notes or "")),
+            )
             self.db.audit("financial_closing", clean, "close", {"notes": notes})
 
+    @requires("finance:close")
     def reopen_period(self, period: str, reason: str = "") -> None:
         """Reabre um período fechado (ação auditada; exige motivo opcional)."""
         clean = validate_period(period, "período")
-        if not self.conn.execute("SELECT 1 FROM financial_closings WHERE period=?", (clean,)).fetchone():
+        if not self.conn.execute("SELECT 1 FROM financial_closings WHERE company_id=? AND period=?", (self._cid(), clean)).fetchone():
             raise ValueError(f"período {clean} não está fechado")
         with self.conn:
-            self.conn.execute("DELETE FROM financial_closings WHERE period=?", (clean,))
+            self.conn.execute("DELETE FROM financial_closings WHERE company_id=? AND period=?", (self._cid(), clean))
             self.db.audit("financial_closing", clean, "reopen", {"reason": reason})
 
+    @requires("finance:read")
     def list_closings(self):
-        return [dict(r) for r in self.conn.execute("SELECT * FROM financial_closings ORDER BY period DESC")]
+        return [
+            dict(r) for r in self.conn.execute("SELECT * FROM financial_closings WHERE company_id=? ORDER BY period DESC", (self._cid(),))
+        ]
 
-    def income_statement(self, start_date: str, end_date: str) -> dict:
-        """DRE gerencial por competência (receitas − despesas), excluindo cancelados.
-
-        É um relatório gerencial interno; não substitui demonstrações contábeis
-        oficiais nem apuração fiscal.
-        """
+    def _income_statement_raw(self, start_date: str, end_date: str) -> dict:
+        """DRE gerencial (uso interno: Dashboard reports:read delega para cá)."""
         start = validate_date_opt(start_date, "data inicial")
         end = validate_date_opt(end_date, "data final")
         if not start or not end:
@@ -525,11 +650,11 @@ class FinanceService:
                 """SELECT e.category_id AS category_id, COALESCE(c.name,'Sem categoria') AS category,
                           COALESCE(SUM(e.amount_cents),0) AS amount_cents
                    FROM financial_entries e LEFT JOIN categories c ON c.id=e.category_id
-                   WHERE e.direction=? AND e.status!='cancelled'
+                   WHERE e.company_id=? AND e.direction=? AND e.status!='cancelled'
                      AND e.competence_date >= ? AND e.competence_date <= ?
                    GROUP BY e.category_id, COALESCE(c.name,'Sem categoria')
                    ORDER BY amount_cents DESC, category""",
-                (direction, start, end),
+                (self._cid(), direction, start, end),
             ).fetchall()
             return [
                 {
@@ -556,12 +681,19 @@ class FinanceService:
             "expense_by_category": expense_rows,
         }
 
+    @requires("finance:read")
+    def income_statement(self, start_date: str, end_date: str) -> dict:
+        """DRE gerencial por competência (não substitui demonstrações contábeis oficiais)."""
+        return self._income_statement_raw(start_date, end_date)
+
     # -- encargos por atraso (cálculo informativo; não lança automaticamente) -----
+    @requires("finance:read")
     def late_charges(self, entry_id: str, today: str, monthly_rate_pct=0, fine_pct=0) -> dict:
         """Multa (% sobre o saldo) + juros simples pro-rata (saldo × taxa%/mês × dias/30)."""
-        e = self.get_entry(entry_id)
-        if not e:
+        row = self._get_entry_row(entry_id)
+        if not row:
             raise ValueError("lançamento não encontrado")
+        e = dict(row)
         remaining = e["amount_cents"] - e["paid_cents"]
         zero = {"days_overdue": 0, "fine_cents": 0, "interest_cents": 0, "total_cents": remaining}
         if not e.get("due_date") or remaining <= 0 or e["status"] == "cancelled":
@@ -581,17 +713,21 @@ class FinanceService:
             "total_cents": remaining + fine + interest,
         }
 
+    @requires("finance:write")
     def apply_late_charges(self, entry_id: str, today: str, monthly_rate_pct=0, fine_pct=0) -> str | None:
         """Lança multa+juros como novo lançamento (mesma direção), idempotente por dia."""
-        entry = self.get_entry(entry_id)
-        if not entry:
+        row = self._get_entry_row(entry_id)
+        if not row:
             raise ValueError("lançamento não encontrado")
+        entry = dict(row)
         charges = self.late_charges(entry_id, today, monthly_rate_pct=monthly_rate_pct, fine_pct=fine_pct)
         amount = charges["fine_cents"] + charges["interest_cents"]
         if amount <= 0 or charges["days_overdue"] <= 0:
             return None
         marker = f"late_charges:{entry_id}:{today}"
-        exists = self.conn.execute("SELECT id FROM financial_entries WHERE notes LIKE ?", (f"%{marker}%",)).fetchone()
+        exists = self.conn.execute(
+            "SELECT id FROM financial_entries WHERE notes LIKE ? AND company_id=?", (f"%{marker}%", self._cid())
+        ).fetchone()
         if exists:
             return None
         with self.conn:

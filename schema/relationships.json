@@ -70,6 +70,78 @@
       "from": "documents.entity_id",
       "to": "polymorphic (party|contract|sale|purchase|project|product|other)",
       "note": "validado na camada de serviço"
+    },
+    {
+      "from": "branches.company_id",
+      "to": "companies.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "departments.company_id",
+      "to": "companies.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "departments.branch_id",
+      "to": "branches.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "org_units.company_id",
+      "to": "companies.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "org_units.branch_id",
+      "to": "branches.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "org_units.parent_id",
+      "to": "org_units.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "company_settings.company_id",
+      "to": "companies.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "role_permissions.role_id",
+      "to": "roles.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "users.role_id",
+      "to": "roles.id"
+    },
+    {
+      "from": "users.company_id",
+      "to": "companies.id"
+    },
+    {
+      "from": "user_sessions.user_id",
+      "to": "users.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "user_sessions.company_id",
+      "to": "companies.id"
+    },
+    {
+      "from": "cost_centers.branch_id",
+      "to": "branches.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "cost_centers.department_id",
+      "to": "departments.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "*.company_id",
+      "to": "companies.id",
+      "note": "isolamento lógico validado nos serviços; default da migração 6"
     }
   ]
 }

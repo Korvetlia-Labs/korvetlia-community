@@ -100,5 +100,17 @@
     "project",
     "product",
     "other"
+  ],
+  "unit_kind": [
+    "unit",
+    "department",
+    "team",
+    "division"
+  ],
+  "role_names": [
+    "admin",
+    "manager",
+    "operator",
+    "viewer"
   ]
 }

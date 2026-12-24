@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MIT
-"""Vendas, orçamentos, pedidos, ordens de serviço e compras — integrados.
+"""Vendas, orçamentos, pedidos, ordens de serviço, compras e metas — integrados.
 
 Confirmar uma VENDA baixa estoque (produtos) e gera UM recebível.
 Confirmar uma COMPRA entra estoque e gera UM pagável. Idempotente.
+Todas as operações são isoladas pela empresa ativa e protegidas por permissão.
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 from datetime import date
 
 from core.domain.dates import validate_date_opt, validate_period
+from core.domain.security import requires
 from core.repositories.database import Database, new_id
 from core.services.catalog_service import CatalogService
 
@@ -29,6 +31,31 @@ class SalesService:
         self.catalog = catalog
         self.finance = finance  # FinanceService injetado (evita import circular)
 
+    def _cid(self) -> str:
+        return self.db.company_id()
+
+    def _party_belongs(self, party_id: str | None) -> bool:
+        if not party_id:
+            return True
+        return self.conn.execute("SELECT 1 FROM parties WHERE id=? AND company_id=?", (party_id, self._cid())).fetchone() is not None
+
+    def _get_sale(self, sid: str):
+        r = self.conn.execute("SELECT * FROM sales WHERE id=? AND company_id=?", (sid, self._cid())).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM sale_items WHERE sale_id=?", (sid,))]
+        return d
+
+    def _get_purchase(self, pid: str):
+        r = self.conn.execute("SELECT * FROM purchases WHERE id=? AND company_id=?", (pid, self._cid())).fetchone()
+        if not r:
+            return None
+        d = dict(r)
+        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM purchase_items WHERE purchase_id=?", (pid,))]
+        return d
+
+    @requires("sales:write")
     def create_sale(
         self,
         kind: str,
@@ -44,6 +71,10 @@ class SalesService:
             raise ValueError(f"kind inválido: {kind}")
         if not items:
             raise ValueError("venda/orçamento precisa de ao menos um item")
+        if not self._party_belongs(party_id):
+            raise ValueError("parte não encontrada")
+        if seller_party_id and not self._party_belongs(seller_party_id):
+            raise ValueError("vendedor não encontrado")
         competence_date = validate_date_opt(competence_date, "competência")
         sid = new_id()
         total_items = 0
@@ -71,8 +102,8 @@ class SalesService:
                 raise ValueError("comissão não pode ser negativa")
             self.conn.execute(
                 "INSERT INTO sales(id,number,kind,party_id,status,competence_date,discount_cents,total_cents,notes,"
-                "seller_party_id,commission_pct_x100) "
-                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?, ?, ?)",
+                "seller_party_id,commission_pct_x100,company_id) "
+                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
                 (
                     sid,
                     number,
@@ -84,6 +115,7 @@ class SalesService:
                     notes,
                     seller_party_id,
                     commission_pct_x100,
+                    self._cid(),
                 ),
             )
             for pid, desc, qty, unit, disc, lt in prepared:
@@ -95,17 +127,14 @@ class SalesService:
             self.db.audit("sale", sid, "create", {"kind": kind, "number": number})
         return sid
 
+    @requires("sales:read")
     def get_sale(self, sid: str):
-        r = self.conn.execute("SELECT * FROM sales WHERE id=?", (sid,)).fetchone()
-        if not r:
-            return None
-        d = dict(r)
-        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM sale_items WHERE sale_id=?", (sid,))]
-        return d
+        return self._get_sale(sid)
 
+    @requires("sales:read")
     def list_sales(self, kind: str | None = None, status: str | None = None):
-        sql = "SELECT s.*, p.name party_name FROM sales s LEFT JOIN parties p ON p.id=s.party_id WHERE 1=1"
-        args = []
+        sql = "SELECT s.*, p.name party_name FROM sales s LEFT JOIN parties p ON p.id=s.party_id WHERE s.company_id=?"
+        args: list = [self._cid()]
         if kind:
             sql += " AND s.kind=?"
             args.append(kind)
@@ -115,9 +144,10 @@ class SalesService:
         sql += " ORDER BY s.created_at DESC, s.number"
         return [dict(r) for r in self.conn.execute(sql, args)]
 
+    @requires("sales:write")
     def confirm_sale(self, sid: str, due_date: str = "", account_id: str | None = None) -> str | None:
         """Baixa estoque e gera recebível (somente kind=sale). Retorna entry id ou None."""
-        sale = self.get_sale(sid)
+        sale = self._get_sale(sid)
         if not sale:
             raise ValueError("venda não encontrada")
         due_date = validate_date_opt(due_date, "vencimento")
@@ -125,7 +155,6 @@ class SalesService:
             raise ValueError("venda cancelada não pode ser confirmada")
         if sale["status"] in ("confirmed", "paid"):
             return None  # idempotente
-        # pré-validações ANTES de qualquer mutação (estoque + recebível único)
         checked: dict[str, int] = {}
         for it in sale["items"]:
             pid = it.get("product_id")
@@ -137,7 +166,7 @@ class SalesService:
                         raise ValueError(f"estoque insuficiente para {prod['name']}")
                     checked[pid] -= it["qty_milli"]
         if sale["kind"] == "sale" and self.finance is not None:
-            if self.conn.execute("SELECT 1 FROM financial_entries WHERE sale_id=?", (sid,)).fetchone():
+            if self.conn.execute("SELECT 1 FROM financial_entries WHERE sale_id=? AND company_id=?", (sid, self._cid())).fetchone():
                 raise ValueError("já existe conta a receber para esta venda")
         entry_id = None
         with self.conn:
@@ -147,7 +176,7 @@ class SalesService:
                     prod = self.catalog.get_product(pid)
                     if prod and prod["kind"] == "product":
                         self.catalog.adjust_stock(pid, "out", it["qty_milli"], prod["cost_cents"], "sale", sid, commit=False)
-            self.conn.execute("UPDATE sales SET status='confirmed' WHERE id=?", (sid,))
+            self.conn.execute("UPDATE sales SET status='confirmed' WHERE id=? AND company_id=?", (sid, self._cid()))
             if sale["kind"] == "sale" and sale["total_cents"] > 0 and self.finance is not None:
                 entry_id = self.finance._create_entry_tx(
                     "receivable",
@@ -162,16 +191,17 @@ class SalesService:
             self.db.audit("sale", sid, "confirm", {"entry": entry_id})
         return entry_id
 
+    @requires("sales:write")
     def cancel_sale(self, sid: str) -> None:
         """Cancela preservando histórico: devolve estoque e cancela o recebível sem baixas."""
-        sale = self.get_sale(sid)
+        sale = self._get_sale(sid)
         if not sale:
             raise ValueError("venda não encontrada")
         if sale["status"] == "cancelled":
             return  # idempotente
         if sale["status"] == "paid":
             raise ValueError("venda paga não pode ser cancelada; estorne os recebimentos antes")
-        entry = self.conn.execute("SELECT * FROM financial_entries WHERE sale_id=?", (sid,)).fetchone()
+        entry = self.conn.execute("SELECT * FROM financial_entries WHERE sale_id=? AND company_id=?", (sid, self._cid())).fetchone()
         if entry and entry["paid_cents"] > 0:
             raise ValueError("venda com recebimentos não pode ser cancelada; estorne as baixas antes")
         with self.conn:
@@ -194,13 +224,15 @@ class SalesService:
                         )
             if entry:
                 self.conn.execute(
-                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (" [cancelada: venda cancelada]", entry["id"]),
+                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP "
+                    "WHERE id=? AND company_id=?",
+                    (" [cancelada: venda cancelada]", entry["id"], self._cid()),
                 )
-            self.conn.execute("UPDATE sales SET status='cancelled' WHERE id=?", (sid,))
+            self.conn.execute("UPDATE sales SET status='cancelled' WHERE id=? AND company_id=?", (sid, self._cid()))
             self.db.audit("sale", sid, "cancel", {"entry_cancelled": bool(entry)})
 
     # -- compras ------------------------------------------------------------------
+    @requires("purchases:write")
     def create_purchase(
         self,
         supplier_party_id,
@@ -211,6 +243,8 @@ class SalesService:
     ) -> str:
         if not items:
             raise ValueError("compra precisa de ao menos um item")
+        if not self._party_belongs(supplier_party_id):
+            raise ValueError("fornecedor não encontrado")
         competence_date = validate_date_opt(competence_date, "competência")
         pid = new_id()
         total = 0
@@ -230,9 +264,9 @@ class SalesService:
         with self.conn:
             number = self.db.next_number("COM", "purchases")
             self.conn.execute(
-                "INSERT INTO purchases(id,number,supplier_party_id,status,competence_date,discount_cents,total_cents,notes) "
-                "VALUES(?,?,?,'draft',?,?,?,?)",
-                (pid, number, supplier_party_id, competence_date, discount_cents, total, notes),
+                "INSERT INTO purchases(id,number,supplier_party_id,status,competence_date,discount_cents,total_cents,notes,company_id) "
+                "VALUES(?,?,?,'draft',?,?,?,?,?)",
+                (pid, number, supplier_party_id, competence_date, discount_cents, total, notes, self._cid()),
             )
             for prod_id, desc, qty, unit, lt in prepared:
                 self.conn.execute(
@@ -243,25 +277,23 @@ class SalesService:
             self.db.audit("purchase", pid, "create", {"number": number})
         return pid
 
+    @requires("purchases:read")
     def list_purchases(self, status: str | None = None):
-        sql = "SELECT pu.*, p.name supplier_name FROM purchases pu LEFT JOIN parties p ON p.id=pu.supplier_party_id WHERE 1=1"
-        args = []
+        sql = "SELECT pu.*, p.name supplier_name FROM purchases pu LEFT JOIN parties p ON p.id=pu.supplier_party_id WHERE pu.company_id=?"
+        args: list = [self._cid()]
         if status:
             sql += " AND pu.status=?"
             args.append(status)
         sql += " ORDER BY pu.created_at DESC, pu.number"
         return [dict(r) for r in self.conn.execute(sql, args)]
 
+    @requires("purchases:read")
     def get_purchase(self, pid: str):
-        r = self.conn.execute("SELECT * FROM purchases WHERE id=?", (pid,)).fetchone()
-        if not r:
-            return None
-        d = dict(r)
-        d["items"] = [dict(x) for x in self.conn.execute("SELECT * FROM purchase_items WHERE purchase_id=?", (pid,))]
-        return d
+        return self._get_purchase(pid)
 
+    @requires("purchases:write")
     def confirm_purchase(self, pid: str, due_date: str = "", account_id: str | None = None) -> str | None:
-        pur = self.get_purchase(pid)
+        pur = self._get_purchase(pid)
         if not pur:
             raise ValueError("compra não encontrada")
         due_date = validate_date_opt(due_date, "vencimento")
@@ -277,7 +309,7 @@ class SalesService:
                     prod = self.catalog.get_product(prod_id)
                     if prod and prod["kind"] == "product":
                         self.catalog.adjust_stock(prod_id, "in", it["qty_milli"], it["unit_cost_cents"], "purchase", pid, commit=False)
-            self.conn.execute("UPDATE purchases SET status='confirmed' WHERE id=?", (pid,))
+            self.conn.execute("UPDATE purchases SET status='confirmed' WHERE id=? AND company_id=?", (pid, self._cid()))
             if pur["total_cents"] > 0 and self.finance is not None:
                 entry_id = self.finance._create_entry_tx(
                     "payable",
@@ -292,14 +324,15 @@ class SalesService:
             self.db.audit("purchase", pid, "confirm", {"entry": entry_id})
         return entry_id
 
+    @requires("purchases:write")
     def cancel_purchase(self, pid: str) -> None:
         """Cancela compra preservando histórico: estorna estoque e cancela o pagável sem baixas."""
-        pur = self.get_purchase(pid)
+        pur = self._get_purchase(pid)
         if not pur:
             raise ValueError("compra não encontrada")
         if pur["status"] == "cancelled":
             return  # idempotente
-        entry = self.conn.execute("SELECT * FROM financial_entries WHERE purchase_id=?", (pid,)).fetchone()
+        entry = self.conn.execute("SELECT * FROM financial_entries WHERE purchase_id=? AND company_id=?", (pid, self._cid())).fetchone()
         if entry and entry["paid_cents"] > 0:
             raise ValueError("compra com pagamentos não pode ser cancelada; estorne as baixas antes")
         needed: dict[str, int] = {}
@@ -333,19 +366,20 @@ class SalesService:
                             )
             if entry:
                 self.conn.execute(
-                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (" [cancelada: compra cancelada]", entry["id"]),
+                    "UPDATE financial_entries SET status='cancelled', notes=notes||?, updated_at=CURRENT_TIMESTAMP "
+                    "WHERE id=? AND company_id=?",
+                    (" [cancelada: compra cancelada]", entry["id"], self._cid()),
                 )
-            self.conn.execute("UPDATE purchases SET status='cancelled' WHERE id=?", (pid,))
+            self.conn.execute("UPDATE purchases SET status='cancelled' WHERE id=? AND company_id=?", (pid, self._cid()))
             self.db.audit("purchase", pid, "cancel", {"entry_cancelled": bool(entry)})
 
     # -- comissão por vendedor ---------------------------------------------------
+    @requires("sales:read")
     def commission_cents_for_sale(self, sale_id: str) -> int:
-        """Comissão (centavos) se a venda estiver confirmada/paga; 0 caso contrário.
-        Base: total da venda × pontos-base/10000, arredondamento ROUND_HALF_UP."""
+        """Comissão (centavos) se a venda estiver confirmada/paga; 0 caso contrário."""
         from decimal import ROUND_HALF_UP, Decimal
 
-        sale = self.get_sale(sale_id)
+        sale = self._get_sale(sale_id)
         if not sale or sale["kind"] != "sale" or sale["status"] not in ("confirmed", "paid"):
             return 0
         pct = int(sale.get("commission_pct_x100") or 0)
@@ -353,9 +387,10 @@ class SalesService:
             return 0
         return int((Decimal(sale["total_cents"]) * Decimal(pct) / Decimal(10000)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
 
+    @requires("sales:read")
     def commission_total_cents(self, seller_party_id: str | None = None) -> int:
-        sql = "SELECT id FROM sales WHERE kind='sale' AND status IN ('confirmed','paid') AND commission_pct_x100 > 0"
-        args: list = []
+        sql = "SELECT id FROM sales WHERE company_id=? AND kind='sale' AND status IN ('confirmed','paid') AND commission_pct_x100 > 0"
+        args: list = [self._cid()]
         if seller_party_id:
             sql += " AND seller_party_id=?"
             args.append(seller_party_id)
@@ -367,13 +402,10 @@ class SalesService:
         "order": ("sale", "service_order"),
     }
 
+    @requires("sales:write")
     def convert_sale(self, sale_id: str, target_kind: str) -> str:
-        """Converte orçamento em pedido/venda/OS ou pedido em venda/OS sem mutar o original.
-
-        O documento de origem guarda `converted_to_id` e não pode ser convertido
-        duas vezes (evita duplicidade acidental de vendas).
-        """
-        source = self.get_sale(sale_id)
+        """Converte orçamento em pedido/venda/OS ou pedido em venda/OS sem duplicar."""
+        source = self._get_sale(sale_id)
         if not source:
             raise ValueError("documento de origem não encontrado")
         allowed = self.CONVERT_TARGETS.get(source["kind"])
@@ -412,13 +444,14 @@ class SalesService:
                 commission_pct_x100=int(source.get("commission_pct_x100") or 0),
             )
             self.conn.execute(
-                "UPDATE sales SET converted_to_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                (new_id_value, sale_id),
+                "UPDATE sales SET converted_to_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                (new_id_value, sale_id, self._cid()),
             )
             self.db.audit("sale", sale_id, "convert", {"to_kind": target_kind, "to_id": new_id_value})
         return new_id_value
 
     # -- metas de vendas -----------------------------------------------------------
+    @requires("sales:write")
     def set_goal(self, period: str, target_cents: int, seller_party_id: str = "") -> str:
         """Define/atualiza a meta de vendas do período (AAAA-MM) para a equipe ou vendedor."""
         period = validate_period(period, "período da meta")
@@ -426,47 +459,52 @@ class SalesService:
         if target < 0:
             raise ValueError("meta não pode ser negativa")
         seller = str(seller_party_id or "").strip()
-        if seller and not self.conn.execute("SELECT 1 FROM parties WHERE id=?", (seller,)).fetchone():
+        if seller and not self._party_belongs(seller):
             raise ValueError("vendedor não encontrado")
-        existing = self.conn.execute("SELECT id FROM sales_goals WHERE period=? AND seller_party_id=?", (period, seller)).fetchone()
+        existing = self.conn.execute(
+            "SELECT id FROM sales_goals WHERE company_id=? AND period=? AND seller_party_id=?",
+            (self._cid(), period, seller),
+        ).fetchone()
         with self.conn:
             if existing:
                 gid = existing["id"]
-                self.conn.execute("UPDATE sales_goals SET target_cents=?, updated_at=CURRENT_TIMESTAMP WHERE id=?", (target, gid))
+                self.conn.execute(
+                    "UPDATE sales_goals SET target_cents=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                    (target, gid, self._cid()),
+                )
                 action = "update"
             else:
                 gid = new_id()
                 self.conn.execute(
-                    "INSERT INTO sales_goals(id, period, seller_party_id, target_cents) VALUES(?,?,?,?)",
-                    (gid, period, seller, target),
+                    "INSERT INTO sales_goals(id, company_id, period, seller_party_id, target_cents) VALUES(?,?,?,?,?)",
+                    (gid, self._cid(), period, seller, target),
                 )
                 action = "create"
             self.db.audit("sales_goal", gid, action, {"period": period, "seller_party_id": seller, "target_cents": target})
         return gid
 
+    @requires("sales:read")
     def list_goals(self, period: str | None = None):
-        sql = "SELECT * FROM sales_goals"
-        args: list = []
+        sql = "SELECT * FROM sales_goals WHERE company_id=?"
+        args: list = [self._cid()]
         if period:
-            sql += " WHERE period=?"
+            sql += " AND period=?"
             args.append(validate_period(period, "período da meta"))
         sql += " ORDER BY period DESC, seller_party_id"
         return [dict(r) for r in self.conn.execute(sql, args)]
 
+    @requires("sales:read")
     def goal_progress(self, period: str, seller_party_id: str | None = None) -> dict:
-        """Progresso da meta: vendas confirmadas/pagas pela competência do período.
-
-        Sem vendedor, considera a meta geral da equipe (`seller_party_id=''`) e
-        todas as vendas; com vendedor, a meta e as vendas daquele vendedor.
-        """
+        """Progresso da meta: vendas confirmadas/pagas pela competência do período."""
         period = validate_period(period, "período da meta")
+        cid = self._cid()
         sold_filter = " AND seller_party_id=?" if seller_party_id else ""
         goal_filter = " AND seller_party_id=?" if seller_party_id else " AND seller_party_id=''"
-        params_sold: list = [period] + ([seller_party_id] if seller_party_id else [])
-        params_goal: list = [period] + ([seller_party_id] if seller_party_id else [])
+        params_sold: list = [cid, period] + ([seller_party_id] if seller_party_id else [])
+        params_goal: list = [cid, period] + ([seller_party_id] if seller_party_id else [])
         target = int(
             self.conn.execute(
-                f"SELECT COALESCE(SUM(target_cents),0) FROM sales_goals WHERE period=?{goal_filter}",  # nosec B608
+                f"SELECT COALESCE(SUM(target_cents),0) FROM sales_goals WHERE company_id=? AND period=?{goal_filter}",  # nosec B608
                 params_goal,
             ).fetchone()[0]
             or 0
@@ -474,7 +512,7 @@ class SalesService:
         achieved = int(
             self.conn.execute(
                 f"""SELECT COALESCE(SUM(total_cents),0) FROM sales
-                    WHERE kind='sale' AND status IN ('confirmed','paid')
+                    WHERE company_id=? AND kind='sale' AND status IN ('confirmed','paid')
                       AND substr(competence_date,1,7)=?{sold_filter}""",  # nosec B608
                 params_sold,
             ).fetchone()[0]

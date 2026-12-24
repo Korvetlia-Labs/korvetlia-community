@@ -9,6 +9,7 @@ import tempfile
 import unicodedata
 from pathlib import Path
 
+from core.domain.security import requires
 from core.paths import data_path
 from core.repositories.database import Database, new_id
 
@@ -64,6 +65,7 @@ class LibraryService:
                 self._cache[kind] = self._embedded()[0].get(kind, [])
         return self._cache[kind]
 
+    @requires("library:read")
     def list_items(self, kind: str, category: str | None = None, search: str = "", favorites_only: bool = False) -> list[dict]:
         favs = self.favorite_ids(kind)
         term = fold_text(search.strip()) if search else ""
@@ -84,15 +86,18 @@ class LibraryService:
             items.append({**it, "favorite": it["id"] in favs})
         return sorted(items, key=lambda x: x["name"])
 
+    @requires("library:read")
     def categories(self, kind: str) -> list[str]:
         return sorted({it.get("category", "") for it in self._load(kind)} - {""})
 
+    @requires("library:read")
     def get_item(self, kind: str, item_id: str) -> dict | None:
         for it in self._load(kind):
             if it["id"] == item_id:
                 return {**it, "favorite": item_id in self.favorite_ids(kind)}
         return None
 
+    @requires("library:read")
     def get_content(self, kind: str, item_id: str) -> str:
         """Conteúdo utilizável (Markdown) do template/kit; nunca executa nada."""
         it = self.get_item(kind, item_id)
@@ -148,6 +153,7 @@ class LibraryService:
         finally:
             Path(tmp_name).unlink(missing_ok=True)
 
+    @requires("library:read")
     def export_item(self, kind: str, item_id: str, dest_dir: str | Path) -> Path:
         dest = self._prepare_dir(dest_dir)
         it = self.get_item(kind, item_id)
@@ -157,9 +163,11 @@ class LibraryService:
         return self._write_private(dest, stem, self.get_content(kind, item_id))
 
     # -- favoritos (persistidos) ---------------------------------------------
+    @requires("library:read")
     def favorite_ids(self, kind: str) -> set[str]:
         return {r[0] for r in self.conn.execute("SELECT item_id FROM library_favorites WHERE kind=?", (kind,))}
 
+    @requires("library:write")
     def toggle_favorite(self, kind: str, item_id: str) -> bool:
         if not self.get_item(kind, item_id):
             raise ValueError("item não encontrado")
@@ -181,6 +189,7 @@ class LibraryService:
             self.db.audit("user_template", tid, "create", {"source_kind": source_kind, "source_id": source_id})
         return tid
 
+    @requires("library:write")
     def use_item(self, kind: str, item_id: str, name: str = "") -> str:
         """Cria uma cópia editável de um template/kit oficial do catálogo."""
         item = self.get_item(kind, item_id)
@@ -189,6 +198,7 @@ class LibraryService:
         content = self.get_content(kind, item_id)
         return self._create_user_template(kind, item_id, name or f"{item['name']} (cópia)", item.get("category", ""), content)
 
+    @requires("library:write")
     def duplicate_user_template(self, uid: str, name: str = "") -> str:
         src = self.get_user_template(uid)
         if not src:
@@ -197,6 +207,7 @@ class LibraryService:
             src["source_kind"], src["source_id"], name or f"{src['name']} (duplicado)", src["category"], src["content"]
         )
 
+    @requires("library:read")
     def list_user_templates(self, search: str = "", category: str | None = None, source_kind: str | None = None) -> list[dict]:
         sql = "SELECT * FROM user_templates WHERE 1=1"
         args: list = []
@@ -213,10 +224,12 @@ class LibraryService:
             rows = [r for r in rows if term in fold_text(r["name"] + " " + r["content"])]
         return rows
 
+    @requires("library:read")
     def get_user_template(self, uid: str) -> dict | None:
         r = self.conn.execute("SELECT * FROM user_templates WHERE id=?", (uid,)).fetchone()
         return dict(r) if r else None
 
+    @requires("library:write")
     def update_user_template(self, uid: str, name: str | None = None, content: str | None = None, category: str | None = None) -> None:
         if not self.get_user_template(uid):
             raise ValueError("template do usuário não encontrado")
@@ -235,6 +248,7 @@ class LibraryService:
             )
             self.db.audit("user_template", uid, "update", {"fields": list(fields)})
 
+    @requires("library:write")
     def delete_user_template(self, uid: str) -> None:
         with self.conn:
             cur = self.conn.execute("DELETE FROM user_templates WHERE id=?", (uid,))
@@ -242,6 +256,7 @@ class LibraryService:
                 raise ValueError("template do usuário não encontrado")
             self.db.audit("user_template", uid, "delete", {})
 
+    @requires("library:read")
     def export_user_template(self, uid: str, dest_dir: str | Path) -> Path:
         item = self.get_user_template(uid)
         if not item:
@@ -250,6 +265,7 @@ class LibraryService:
         stem = portable_filename(item["name"], fallback=uid[:8])
         return self._write_private(dest, stem, item["content"])
 
+    @requires("library:read")
     def export_all(self, dest_dir: str | Path) -> dict[str, list[Path]]:
         """Exporta em lote TODOS os templates/kits oficiais e todas as cópias do usuário."""
         dest = self._prepare_dir(dest_dir)

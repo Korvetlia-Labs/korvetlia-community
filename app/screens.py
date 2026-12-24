@@ -134,8 +134,13 @@ class DashboardScreen(BaseScreen):
         self.refresh()
 
     def refresh(self):
-        s = self.app.services.dashboard.summary()
-        proj = self.app.services.dashboard.projection()
+        try:
+            s = self.app.services.dashboard.summary()
+            proj = self.app.services.dashboard.projection()
+        except Exception as exc:
+            self.info.text = f"Indicadores indisponíveis: {exc}"
+            self.chart.set_data([])
+            return
         self.kpis["balance"].set_value(format_brl(s["balance_cents"]))
         self.kpis["receivables"].set_value(format_brl(s["receivables_open_cents"]))
         self.kpis["payables"].set_value(format_brl(s["payables_open_cents"]))

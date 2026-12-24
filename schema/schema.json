@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Korvetlia Community canonical schema",
-  "version": 5,
+  "version": 6,
   "money": {
     "representation": "integer_cents",
     "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"
@@ -29,7 +29,8 @@
         "category_id",
         "tags",
         "notes",
-        "archived"
+        "archived",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "contacts": {
@@ -40,7 +41,8 @@
         "role",
         "email",
         "phone",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "opportunities": {
@@ -55,7 +57,8 @@
         "source",
         "status",
         "notes",
-        "(histórico de etapas em opportunity_history)"
+        "(histórico de etapas em opportunity_history)",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "categories": {
@@ -63,15 +66,22 @@
       "fields": [
         "kind",
         "name",
-        "active"
+        "active",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "cost_centers": {
       "pk": "id (uuid)",
       "fields": [
         "name",
-        "active"
-      ]
+        "active",
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "code",
+        "description",
+        "branch_id",
+        "department_id"
+      ],
+      "note": "UNIQUE(company_id, name); vinculado opcionalmente a filial e departamento."
     },
     "financial_accounts": {
       "pk": "id (uuid)",
@@ -79,7 +89,8 @@
         "name",
         "kind",
         "opening_balance_cents",
-        "active"
+        "active",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "products": {
@@ -99,7 +110,8 @@
         "description",
         "max_stock_milli",
         "location",
-        "barcode"
+        "barcode",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "stock_movements": {
@@ -111,7 +123,8 @@
         "unit_cost_cents",
         "ref_type",
         "ref_id",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "sales": {
@@ -127,7 +140,8 @@
         "notes",
         "seller_party_id",
         "commission_pct_x100 (basis points: 300 = 3,00%)",
-        "converted_to_id (conversão única de orçamento/pedido)"
+        "converted_to_id (conversão única de orçamento/pedido)",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "sale_items": {
@@ -151,7 +165,8 @@
         "competence_date",
         "discount_cents",
         "total_cents",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "purchase_items": {
@@ -185,7 +200,8 @@
         "installment_index",
         "installment_total",
         "recurrence_group",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "cash_movements": {
@@ -199,7 +215,8 @@
         "description",
         "transfer_group",
         "reverses_movement_id",
-        "reversed"
+        "reversed",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "audit_log": {
@@ -208,8 +225,14 @@
         "entity",
         "entity_id",
         "action",
-        "details"
-      ]
+        "details",
+        "actor_user_id",
+        "actor_username",
+        "company_id",
+        "entry_hash",
+        "created_at"
+      ],
+      "note": "Somente inserção (triggers BEFORE UPDATE/DELETE); entry_hash encadeado ao registro anterior."
     },
     "library_favorites": {
       "pk": "kind+item_id",
@@ -226,7 +249,8 @@
         "title",
         "description",
         "due_date",
-        "done"
+        "done",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "contracts": {
@@ -239,7 +263,8 @@
         "start_date",
         "end_date",
         "status",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "payment_methods": {
@@ -259,7 +284,8 @@
         "budget_cents",
         "start_date",
         "end_date",
-        "description"
+        "description",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "project_tasks": {
@@ -308,7 +334,8 @@
         "location",
         "qty_milli",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ]
     },
     "documents": {
@@ -324,7 +351,8 @@
         "content (BLOB)",
         "notes",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ],
       "note": "Conteúdo binário permanece no SQLite (incluído em backup/restauração); limite de 25 MB por anexo."
     },
@@ -335,7 +363,8 @@
         "seller_party_id",
         "target_cents",
         "created_at",
-        "updated_at"
+        "updated_at",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ],
       "note": "UNIQUE(period, seller_party_id); string vazia representa meta geral da equipe."
     },
@@ -343,9 +372,129 @@
       "pk": "period (AAAA-MM)",
       "fields": [
         "closed_at",
-        "notes"
+        "notes",
+        "company_id (empresa ativa; isolamento multiempresa)"
       ],
       "note": "Bloqueia mutações de competência/caixa no mês fechado; reabertura auditada."
+    },
+    "companies": {
+      "pk": "id (uuid)",
+      "fields": [
+        "name",
+        "legal_name",
+        "document",
+        "email",
+        "phone",
+        "address",
+        "city",
+        "state",
+        "zip_code",
+        "country",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Empresa default \"Minha Empresa\" criada na migração 6 para dados legados."
+    },
+    "branches": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "name",
+        "code",
+        "address",
+        "city",
+        "state",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Código único por empresa quando informado."
+    },
+    "departments": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "branch_id",
+        "name",
+        "manager",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Nome único por empresa; branch_id opcional da mesma empresa."
+    },
+    "org_units": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "branch_id",
+        "parent_id",
+        "name",
+        "kind (unit|department|team|division)",
+        "code",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Hierarquia validada sem ciclos e restrita à mesma empresa."
+    },
+    "company_settings": {
+      "pk": "company_id + key",
+      "fields": [
+        "company_id",
+        "key",
+        "value"
+      ],
+      "note": "Configurações individuais por empresa."
+    },
+    "roles": {
+      "pk": "id (uuid)",
+      "fields": [
+        "name",
+        "description",
+        "is_system",
+        "created_at"
+      ],
+      "note": "Perfis de sistema semeados: role-admin (*), role-manager, role-operator, role-viewer."
+    },
+    "role_permissions": {
+      "pk": "role_id + permission",
+      "fields": [
+        "role_id",
+        "permission"
+      ],
+      "note": "Permissões módulo:operação, módulo:* ou *."
+    },
+    "users": {
+      "pk": "id (uuid)",
+      "fields": [
+        "username (único, case-insensitive)",
+        "name",
+        "email",
+        "password_hash (PBKDF2-HMAC-SHA256, salt aleatório)",
+        "role_id",
+        "company_id",
+        "active",
+        "must_change_password",
+        "failed_attempts",
+        "locked_until",
+        "last_login_at",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "user_sessions": {
+      "pk": "id (uuid)",
+      "fields": [
+        "user_id",
+        "token_hash (SHA-256 do token, nunca o token puro)",
+        "company_id (empresa ativa da sessão)",
+        "active",
+        "expires_at",
+        "created_at",
+        "last_seen_at"
+      ]
     }
   },
   "rules": [
@@ -362,6 +511,11 @@
     "Conversão de orçamento/pedido é única (converted_to_id) e preserva o documento de origem.",
     "Lotes de estoque compartilham transação com o movimento de estoque do produto.",
     "Fechamento financeiro bloqueia competência/caixa do mês até reabertura auditada.",
-    "DRE gerencial usa competência e exclui cancelados; não substitui demonstrações contábeis oficiais."
+    "DRE gerencial usa competência e exclui cancelados; não substitui demonstrações contábeis oficiais.",
+    "Sem usuários cadastrados, o sistema opera em modo compatibilidade (serviços liberados para preservar instalações antigas).",
+    "Com usuários, toda operação protegida exige sessão local válida e permissão módulo:operação no perfil.",
+    "Senhas usam PBKDF2-HMAC-SHA256 com salt aleatório; tentativas excessivas bloqueiam temporariamente a conta.",
+    "Auditoria é somente inserção (triggers) e encadeada por hash; registra ator, empresa, entidade, ação e data/hora.",
+    "Dados de negócio são isolados por company_id; sessão define a empresa ativa e a troca exige permissão administrativa."
   ]
 }

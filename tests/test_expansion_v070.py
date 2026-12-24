@@ -14,8 +14,8 @@ from core.services import DocumentService
 
 # -- esquema ---------------------------------------------------------------
 def test_schema_v5_tables_exist(env):
-    assert SCHEMA_VERSION == 5
-    assert env.db.schema_version() == 5
+    assert SCHEMA_VERSION >= 5
+    assert env.db.schema_version() == SCHEMA_VERSION
     tables = {r[0] for r in env.db.conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert {"opportunity_history", "stock_lots", "documents", "sales_goals", "financial_closings"} <= tables
     cols = {r[1] for r in env.db.conn.execute("PRAGMA table_info(project_tasks)")}
@@ -33,7 +33,7 @@ def test_schema_v5_tables_exist(env):
 def test_fresh_file_database_reaches_current_schema(tmp_path):
     db = Database(tmp_path / "new.db")
     try:
-        assert db.schema_version() == SCHEMA_VERSION == 5
+        assert db.schema_version() == SCHEMA_VERSION >= 5
         db.conn.execute("INSERT INTO parties(id, kind, name) VALUES('p1','customer','Cliente')")
         db.conn.commit()
         db.conn.execute("DELETE FROM parties WHERE id='p1'")

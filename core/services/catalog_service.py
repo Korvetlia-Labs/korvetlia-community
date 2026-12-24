@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
-"""Catálogo (produtos/serviços) e estoque — movimentos auditáveis."""
+"""Catálogo (produtos/serviços) e estoque — movimentos auditáveis, lotes e isolamento por empresa."""
 
 from __future__ import annotations
 
 from datetime import date
 
 from core.domain.dates import validate_date_opt
+from core.domain.security import requires
 from core.repositories.database import Database, new_id
 
 
@@ -14,6 +15,13 @@ class CatalogService:
         self.db = db
         self.conn = db.conn
 
+    def _cid(self) -> str:
+        return self.db.company_id()
+
+    def _get_product_row(self, pid: str):
+        return self.conn.execute("SELECT * FROM products WHERE id=? AND company_id=?", (pid, self._cid())).fetchone()
+
+    @requires("catalog:write")
     def create_product(
         self,
         sku: str,
@@ -43,8 +51,8 @@ class CatalogService:
         with self.conn:
             self.conn.execute(
                 """INSERT INTO products(id,sku,name,kind,category_id,unit,price_cents,cost_cents,
-                   stock_milli,min_stock_milli,description,max_stock_milli,location,barcode)
-                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                   stock_milli,min_stock_milli,description,max_stock_milli,location,barcode,company_id)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     pid,
                     sku.strip(),
@@ -60,29 +68,37 @@ class CatalogService:
                     max_stock,
                     str(kw.get("location", "")).strip(),
                     str(kw.get("barcode", "")).strip(),
+                    self._cid(),
                 ),
             )
             self.db.audit("product", pid, "create", {"sku": sku})
         return pid
 
+    @requires("catalog:read")
     def get_product(self, pid: str):
-        r = self.conn.execute("SELECT * FROM products WHERE id=?", (pid,)).fetchone()
+        r = self._get_product_row(pid)
         return dict(r) if r else None
 
+    @requires("catalog:read")
     def get_by_sku(self, sku: str):
-        r = self.conn.execute("SELECT * FROM products WHERE sku=?", (sku,)).fetchone()
+        r = self.conn.execute("SELECT * FROM products WHERE sku=? AND company_id=?", (sku, self._cid())).fetchone()
         return dict(r) if r else None
 
+    @requires("catalog:read")
     def get_by_barcode(self, barcode: str):
         clean = str(barcode).strip()
         if not clean:
             return None
-        r = self.conn.execute("SELECT * FROM products WHERE barcode=? AND active=1 ORDER BY name LIMIT 1", (clean,)).fetchone()
+        r = self.conn.execute(
+            "SELECT * FROM products WHERE barcode=? AND active=1 AND company_id=? ORDER BY name LIMIT 1",
+            (clean, self._cid()),
+        ).fetchone()
         return dict(r) if r else None
 
+    @requires("catalog:read")
     def list_products(self, kind: str | None = None, search: str = "", only_active: bool = True):
-        sql = "SELECT * FROM products WHERE 1=1"
-        args = []
+        sql = "SELECT * FROM products WHERE company_id=?"
+        args: list = [self._cid()]
         if only_active:
             sql += " AND active=1"
         if kind:
@@ -94,6 +110,7 @@ class CatalogService:
         sql += " ORDER BY name"
         return [dict(r) for r in self.conn.execute(sql, args)]
 
+    @requires("catalog:write")
     def update_product(self, pid: str, **kw) -> None:
         allowed = {
             "name",
@@ -113,7 +130,7 @@ class CatalogService:
         kw = {k: v for k, v in kw.items() if k in allowed}
         if not kw:
             return
-        current = self.get_product(pid)
+        current = self._get_product_row(pid)
         if not current:
             raise ValueError("produto não encontrado")
         if "kind" in kw:
@@ -134,11 +151,12 @@ class CatalogService:
                 kw[key] = str(kw[key]).strip()
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
-            self.conn.execute(
-                f"UPDATE products SET {sets} WHERE id=?",  # nosec B608
-                (*kw.values(), pid),
+            self.conn.execute(  # nosec B608 - whitelist
+                f"UPDATE products SET {sets} WHERE id=? AND company_id=?",  # nosec B608
+                (*kw.values(), pid, self._cid()),
             )
 
+    @requires("catalog:write")
     def adjust_stock(
         self,
         product_id: str,
@@ -150,14 +168,11 @@ class CatalogService:
         notes: str = "",
         commit: bool = True,
     ) -> str:
-        """kind: in|out|adjust. 'adjust' define o saldo exato (qty_milli = novo saldo).
-
-        commit=False para compor uma transação do chamador (venda/compra/inventário):
-        o commit interno não pode confirmar parte de uma operação maior.
-        """
-        prod = self.get_product(product_id)
-        if not prod:
+        """kind: in|out|adjust. 'adjust' define o saldo exato (qty_milli = novo saldo)."""
+        row = self._get_product_row(product_id)
+        if not row:
             raise ValueError("produto não encontrado")
+        prod = dict(row)
         if prod["kind"] == "service":
             raise ValueError("serviços não possuem estoque")
         if kind not in ("in", "out", "adjust"):
@@ -181,10 +196,14 @@ class CatalogService:
                 if new_stock < 0:
                     raise ValueError("estoque insuficiente")
             self.conn.execute(
-                "INSERT INTO stock_movements(id,product_id,kind,qty_milli,unit_cost_cents,ref_type,ref_id,notes) VALUES(?,?,?,?,?,?,?,?)",
-                (mid, product_id, kind, delta, unit_cost_cents, ref_type, ref_id, notes),
+                """INSERT INTO stock_movements(id,product_id,kind,qty_milli,unit_cost_cents,ref_type,ref_id,notes,company_id)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                (mid, product_id, kind, delta, unit_cost_cents, ref_type, ref_id, notes, self._cid()),
             )
-            self.conn.execute("UPDATE products SET stock_milli=? WHERE id=?", (new_stock, product_id))
+            self.conn.execute(
+                "UPDATE products SET stock_milli=? WHERE id=? AND company_id=?",
+                (new_stock, product_id, self._cid()),
+            )
             self.db.audit("product", product_id, "stock_" + kind, {"qty_milli": delta})
 
         if commit:
@@ -194,30 +213,34 @@ class CatalogService:
             _apply()
         return mid
 
+    @requires("catalog:read")
     def movements(self, product_id: str):
+        if not self._get_product_row(product_id):
+            return []
         return [
-            dict(r) for r in self.conn.execute("SELECT * FROM stock_movements WHERE product_id=? ORDER BY created_at, rowid", (product_id,))
+            dict(r)
+            for r in self.conn.execute(
+                "SELECT * FROM stock_movements WHERE product_id=? AND company_id=? ORDER BY created_at, rowid",
+                (product_id, self._cid()),
+            )
         ]
 
+    @requires("catalog:read")
     def low_stock(self):
         return [
             dict(r)
             for r in self.conn.execute(
-                "SELECT * FROM products WHERE kind='product' AND active=1 "
-                "AND min_stock_milli > 0 AND stock_milli <= min_stock_milli ORDER BY name"
+                "SELECT * FROM products WHERE company_id=? AND kind='product' AND active=1 "
+                "AND min_stock_milli > 0 AND stock_milli <= min_stock_milli ORDER BY name",
+                (self._cid(),),
             )
         ]
 
     # -- inventário guiado ---------------------------------------------------------
+    @requires("catalog:write")
     def inventory_count(self, counts_milli: dict[str, int], reason: str = "Inventário") -> list[dict]:
-        """Aplica a contagem física (saldo exato) aos produtos informados, numa transação.
-
-        Retorna as diferenças {sku, name, expected_milli, counted_milli, diff_milli}.
-        Produtos não informados não são alterados; serviço é rejeitado pela validação de adjust.
-        """
-        # pré-valida tudo antes de mutar (a transação externa não deve meio-aplicar)
         for pid, counted in counts_milli.items():
-            prod = self.get_product(pid)
+            prod = self._get_product_row(pid)
             if not prod:
                 raise ValueError(f"produto não encontrado: {pid}")
             if prod["kind"] == "service":
@@ -227,7 +250,7 @@ class CatalogService:
         diffs = []
         with self.conn:
             for pid, counted in counts_milli.items():
-                prod = self.get_product(pid)
+                prod = dict(self._get_product_row(pid))
                 expected = prod["stock_milli"]
                 if counted != expected:
                     self.adjust_stock(pid, "adjust", int(counted), notes=reason, commit=False)
@@ -244,6 +267,7 @@ class CatalogService:
         return diffs
 
     # -- lotes, validade e localização ------------------------------------------
+    @requires("catalog:write")
     def receive_lot(
         self,
         product_id: str,
@@ -253,14 +277,10 @@ class CatalogService:
         location: str = "",
         unit_cost_cents: int = 0,
     ) -> str:
-        """Entrada de lote: soma ao estoque do produto e registra/atualiza o lote.
-
-        Lotes com mesmo produto+código+validade+local são consolidados; caso
-        contrário um novo lote é criado. Tudo ocorre na mesma transação.
-        """
-        prod = self.get_product(product_id)
-        if not prod:
+        row = self._get_product_row(product_id)
+        if not row:
             raise ValueError("produto não encontrado")
+        prod = dict(row)
         if prod["kind"] != "product":
             raise ValueError("serviços não possuem lote/estoque")
         qty = int(qty_milli)
@@ -275,20 +295,21 @@ class CatalogService:
             existing = None
             if code:
                 existing = self.conn.execute(
-                    "SELECT id, qty_milli FROM stock_lots WHERE product_id=? AND lot_code=? AND expires_on=? AND location=?",
-                    (product_id, code, expires, loc),
+                    """SELECT id, qty_milli FROM stock_lots
+                       WHERE product_id=? AND lot_code=? AND expires_on=? AND location=? AND company_id=?""",
+                    (product_id, code, expires, loc, self._cid()),
                 ).fetchone()
             if existing:
                 lid = existing["id"]
                 self.conn.execute(
-                    "UPDATE stock_lots SET qty_milli=qty_milli+?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                    (qty, lid),
+                    "UPDATE stock_lots SET qty_milli=qty_milli+?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                    (qty, lid, self._cid()),
                 )
             else:
                 lid = new_id()
                 self.conn.execute(
-                    "INSERT INTO stock_lots(id,product_id,lot_code,expires_on,location,qty_milli) VALUES(?,?,?,?,?,?)",
-                    (lid, product_id, code, expires, loc, qty),
+                    "INSERT INTO stock_lots(id,product_id,lot_code,expires_on,location,qty_milli,company_id) VALUES(?,?,?,?,?,?,?)",
+                    (lid, product_id, code, expires, loc, qty, self._cid()),
                 )
             self.adjust_stock(
                 product_id,
@@ -303,9 +324,9 @@ class CatalogService:
             self.db.audit("stock_lot", lid, "receive", {"product_id": product_id, "qty_milli": qty, "expires_on": expires})
         return lid
 
+    @requires("catalog:write")
     def consume_lot(self, lot_id: str, qty_milli: int, notes: str = "") -> None:
-        """Saída de lote: baixa lote e estoque do produto na mesma transação."""
-        lot = self.conn.execute("SELECT * FROM stock_lots WHERE id=?", (lot_id,)).fetchone()
+        lot = self.conn.execute("SELECT * FROM stock_lots WHERE id=? AND company_id=?", (lot_id, self._cid())).fetchone()
         if not lot:
             raise ValueError("lote não encontrado")
         qty = int(qty_milli)
@@ -324,15 +345,16 @@ class CatalogService:
                 commit=False,
             )
             self.conn.execute(
-                "UPDATE stock_lots SET qty_milli=qty_milli-?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
-                (qty, lot_id),
+                "UPDATE stock_lots SET qty_milli=qty_milli-?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",
+                (qty, lot_id, self._cid()),
             )
             self.db.audit("stock_lot", lot_id, "consume", {"qty_milli": qty})
 
+    @requires("catalog:read")
     def list_lots(self, product_id: str | None = None, only_available: bool = False):
         sql = """SELECT l.*, p.name AS product_name, p.sku AS sku
-                 FROM stock_lots l JOIN products p ON p.id=l.product_id WHERE 1=1"""
-        args: list = []
+                 FROM stock_lots l JOIN products p ON p.id=l.product_id WHERE l.company_id=?"""
+        args: list = [self._cid()]
         if product_id:
             sql += " AND l.product_id=?"
             args.append(product_id)
@@ -341,8 +363,8 @@ class CatalogService:
         sql += " ORDER BY CASE WHEN l.expires_on='' THEN 1 ELSE 0 END, l.expires_on, l.created_at"
         return [dict(r) for r in self.conn.execute(sql, args)]
 
+    @requires("catalog:read")
     def expiring_lots(self, today: str, within_days: int = 30):
-        """Lotes com saldo e validade até hoje+within_days (inclui vencidos)."""
         today = validate_date_opt(today, "data de referência")
         if not today:
             raise ValueError("data de referência é obrigatória")
@@ -352,10 +374,10 @@ class CatalogService:
         rows = self.conn.execute(
             """SELECT l.*, p.name AS product_name, p.sku AS sku
                FROM stock_lots l JOIN products p ON p.id=l.product_id
-               WHERE l.qty_milli > 0 AND l.expires_on != ''
+               WHERE l.company_id=? AND l.qty_milli > 0 AND l.expires_on != ''
                  AND l.expires_on <= date(?, '+' || ? || ' days')
                ORDER BY l.expires_on, p.name""",
-            (today, days),
+            (self._cid(), today, days),
         ).fetchall()
         ref = date.fromisoformat(today)
         out = []
@@ -366,18 +388,23 @@ class CatalogService:
             out.append(d)
         return out
 
+    @requires("catalog:read")
     def overstock(self):
         return [
             dict(r)
             for r in self.conn.execute(
-                "SELECT * FROM products WHERE kind='product' AND active=1 "
-                "AND max_stock_milli > 0 AND stock_milli > max_stock_milli ORDER BY name"
+                "SELECT * FROM products WHERE company_id=? AND kind='product' AND active=1 "
+                "AND max_stock_milli > 0 AND stock_milli > max_stock_milli ORDER BY name",
+                (self._cid(),),
             )
         ]
 
+    @requires("catalog:read")
     def stock_valuation_cents(self) -> int:
-        """Valor contábil gerencial do estoque: saldo × custo (arredondamento half-up por item)."""
         total = 0
-        for r in self.conn.execute("SELECT stock_milli, cost_cents FROM products WHERE kind='product' AND stock_milli > 0"):
+        for r in self.conn.execute(
+            "SELECT stock_milli, cost_cents FROM products WHERE company_id=? AND kind='product' AND stock_milli > 0",
+            (self._cid(),),
+        ):
             total += (int(r["stock_milli"]) * int(r["cost_cents"]) + 500) // 1000
         return total

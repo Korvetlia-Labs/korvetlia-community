@@ -10,9 +10,11 @@ import sqlite3
 import threading
 import uuid
 from collections.abc import Iterator
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from core.domain.security import audit_hash, current_actor, current_company_id
 from core.paths import data_path
 
 
@@ -83,7 +85,7 @@ class _LockedConnection:
 
 
 MIGRATIONS_DIR = data_path("schema", "migrations")
-SCHEMA_VERSION = 5
+SCHEMA_VERSION = 6
 
 
 def new_id() -> str:
@@ -186,13 +188,30 @@ class Database:
         row = self.conn.execute("SELECT value FROM meta WHERE key='schema_version'").fetchone()
         return int(row[0]) if row else 0
 
+    def company_id(self) -> str:
+        """Empresa ativa no contexto atual ('' legado -> empresa padrão)."""
+        return current_company_id()
+
     # -- utilidades --------------------------------------------------------
     def audit(self, entity: str, entity_id: str, action: str, details: dict | list | None = None) -> None:
+        """Registra auditoria com ator/empresa e hash encadeado (somente inserção)."""
         payload = details if details is not None else {}
-        self.conn.execute(
-            "INSERT INTO audit_log(id, entity, entity_id, action, details) VALUES (?,?,?,?,?)",
-            (new_id(), entity, entity_id, action, json.dumps(payload, ensure_ascii=False)),
-        )
+        details_text = json.dumps(payload, ensure_ascii=False, default=str)
+        aid = new_id()
+        actor = current_actor.get() or {}
+        actor_id = str(actor.get("id") or "")
+        actor_username = str(actor.get("username") or "")
+        company = current_company_id()
+        created_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        with self._lock:
+            last = self.conn.execute("SELECT entry_hash FROM audit_log ORDER BY rowid DESC LIMIT 1").fetchone()
+            prev = str(last["entry_hash"] or "") if last and last["entry_hash"] else ""
+            entry_hash = audit_hash(prev, aid, entity, entity_id, action, details_text, actor_id, actor_username, company, created_at)
+            self.conn.execute(
+                """INSERT INTO audit_log(id, entity, entity_id, action, details, actor_user_id, actor_username,
+                   company_id, entry_hash, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)""",
+                (aid, entity, entity_id, action, details_text, actor_id, actor_username, company, entry_hash, created_at),
+            )
 
     def next_number(self, prefix: str, table: str, column: str = "number") -> str:
         """ID humano secundário sequencial (ex.: REC-0001), dentro da transação do chamador."""

@@ -18,6 +18,7 @@ from pathlib import Path
 
 from core.domain.dates import validate_date_opt
 from core.domain.sanitize import csv_safe
+from core.domain.security import requires
 from core.repositories.database import Database, new_id
 
 # entidade -> (tabela, colunas exportáveis/importáveis, chave de duplicidade)
@@ -55,12 +56,17 @@ class ImportExportService:
         self.db = db
         self.conn = db.conn
 
+    def _cid(self) -> str:
+        return self.db.company_id()
+
     # -- exportação ----------------------------------------------------------
+    @requires("data:export")
     def export_csv(self, entity: str, dest: str | Path) -> Path:
         if entity not in ENTITIES:
             raise ValueError(f"entidade não exportável: {entity}")
         cols, _ = ENTITIES[entity]
-        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity} ORDER BY 1")]  # nosec B608
+        sql = f"SELECT {','.join(cols)} FROM {entity} WHERE company_id=? ORDER BY 1"  # nosec B608
+        rows = [dict(r) for r in self.conn.execute(sql, (self._cid(),))]
         dest = Path(dest)
         with dest.open("w", newline="", encoding="utf-8-sig") as fh:
             w = csv.DictWriter(fh, fieldnames=cols)
@@ -69,14 +75,17 @@ class ImportExportService:
                 w.writerow({k: csv_safe(r.get(k, "")) for k in cols})
         return dest
 
+    @requires("data:export")
     def export_json(self, entity: str, dest: str | Path) -> Path:
         if entity not in ENTITIES:
             raise ValueError(f"entidade não exportável: {entity}")
         cols, _ = ENTITIES[entity]
-        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity}")]  # nosec B608
+        sql = f"SELECT {','.join(cols)} FROM {entity} WHERE company_id=?"  # nosec B608
+        rows = [dict(r) for r in self.conn.execute(sql, (self._cid(),))]
         Path(dest).write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
         return Path(dest)
 
+    @requires("data:backup")
     def export_backup_zip(self, dest: str | Path) -> Path:
         """ZIP com o SQLite + manifesto (versão do esquema e SHA-256).
 
@@ -112,6 +121,7 @@ class ImportExportService:
             Path(tmp_zip).unlink(missing_ok=True)
         return dest
 
+    @requires("data:backup")
     def restore_backup_zip(self, source: str | Path) -> dict:
         """Restaura de ZIP validando manifesto+hash; nunca extrai caminhos livres."""
         source = Path(source)
@@ -407,6 +417,7 @@ class ImportExportService:
                     return f"{field} deve ser inteiro (centavos/milésimos): {value!r}"
         return ""
 
+    @requires("data:import")
     def preview_import(self, entity: str, path: str | Path) -> dict:
         """Pré-visualização: valida obrigatórios e detecta duplicados sem gravar."""
         if entity not in ENTITIES:
@@ -421,8 +432,9 @@ class ImportExportService:
         if dup_key:
             existing = {
                 str(r[0])
-                for r in self.conn.execute(
-                    f"SELECT {dup_key} FROM {entity} WHERE {dup_key} != ''"  # nosec B608
+                for r in self.conn.execute(  # nosec B608 - entity/colunas de ENTITIES
+                    f"SELECT {dup_key} FROM {entity} WHERE {dup_key} != '' AND company_id=?",  # nosec B608
+                    (self._cid(),),
                 )
             }
         seen = set()
@@ -451,6 +463,7 @@ class ImportExportService:
             "rows_preview": rows[:5],
         }
 
+    @requires("data:import")
     def apply_import(self, entity: str, path: str | Path, skip_duplicates: bool = True) -> dict:
         """Aplica em UMA transação; qualquer erro de validação aborta tudo."""
         report = self.preview_import(entity, path)
@@ -479,9 +492,9 @@ class ImportExportService:
                     elif c in defaults and str(v).strip() == "":
                         v = defaults[c]
                     vals.append(v)
-                self.conn.execute(
-                    f"INSERT INTO {entity}(id,{','.join(cols)}) VALUES({','.join('?' * (len(cols) + 1))})",  # nosec B608
-                    (new_id(), *vals),
+                self.conn.execute(  # nosec B608 - entity/cols de ENTITIES
+                    f"INSERT INTO {entity}(id,{','.join(cols)},company_id) VALUES({','.join('?' * (len(cols) + 2))})",  # nosec B608
+                    (new_id(), *vals, self._cid()),
                 )
                 inserted += 1
             self.db.audit(entity, "import", "import", {"inserted": inserted})
@@ -522,6 +535,7 @@ class ImportExportService:
             )
         return rows
 
+    @requires("finance:read")
     def preview_ofx(self, path: str | Path) -> dict:
         rows = self.parse_ofx(path)
         return {
@@ -531,17 +545,19 @@ class ImportExportService:
             "rows_preview": rows[:5],
         }
 
+    @requires("finance:write")
     def apply_ofx(self, path: str | Path, account_id: str) -> dict:
         """Lança cada transação OFX como movimento de caixa/entrada ou saída na conta."""
-        acc = self.conn.execute("SELECT id FROM financial_accounts WHERE id=?", (account_id,)).fetchone()
+        acc = self.conn.execute("SELECT id FROM financial_accounts WHERE id=? AND company_id=?", (account_id, self._cid())).fetchone()
         if not acc:
             raise ValueError("conta financeira não encontrada")
         rows = self.parse_ofx(path)
         existing = {
             (r[0], r[1], r[2], r[3])
             for r in self.conn.execute(
-                "SELECT occurred_date, amount_cents, COALESCE(description,''), kind FROM cash_movements WHERE account_id=?",
-                (account_id,),
+                "SELECT occurred_date, amount_cents, COALESCE(description,''), kind FROM cash_movements "
+                "WHERE account_id=? AND company_id=?",
+                (account_id, self._cid()),
             )
         }
         inserted = skipped = 0
@@ -557,9 +573,9 @@ class ImportExportService:
                     continue
                 existing.add(key)
                 self.conn.execute(
-                    "INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description) "
-                    "VALUES(?,NULL,?,?,?,?,?)",
-                    (new_id(), account_id, kind, abs(r["amount_cents"]), r["date"], desc),
+                    """INSERT INTO cash_movements(id,financial_entry_id,account_id,kind,amount_cents,occurred_date,description,company_id)
+                       VALUES(?,NULL,?,?,?,?,?,?)""",
+                    (new_id(), account_id, kind, abs(r["amount_cents"]), r["date"], desc, self._cid()),
                 )
                 inserted += 1
             self.db.audit("cash_movements", "ofx-import", "import", {"inserted": inserted, "skipped": skipped})

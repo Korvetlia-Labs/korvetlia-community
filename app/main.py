@@ -37,6 +37,7 @@ try:
 except Exception:  # configuração já carregada/janela criada: sem efeito colateral  # nosec B110
     pass
 
+from app.admin_screens import AdminScreen, LoginScreen  # noqa: E402
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
 from app.export_screen import ExportScreen  # noqa: E402
 from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
@@ -55,11 +56,14 @@ from app.screens import (  # noqa: E402
 )
 from app.theme import CURRENT, PRIMARY, set_current_theme  # noqa: E402
 from app.ui import MEDIUM, NARROW, ResponsiveButton, wrap_label  # noqa: E402
+from core.domain.security import reset_actor_context  # noqa: E402
 from core.i18n import normalize as normalize_locale  # noqa: E402
 from core.i18n import t as tr  # noqa: E402
 from core.paths import data_path  # noqa: E402
 from core.repositories.database import Database  # noqa: E402
 from core.services import (  # noqa: E402
+    AuditService,
+    AuthService,
     CatalogService,
     ContractService,
     CrmService,
@@ -68,6 +72,7 @@ from core.services import (  # noqa: E402
     FinanceService,
     ImportExportService,
     LibraryService,
+    OrganizationService,
     ProjectService,
     SalesService,
 )
@@ -79,7 +84,7 @@ NAV_GROUPS = (
     ("Operação", ("products", "sales", "purchases", "inventory")),
     ("Financeiro", ("finance", "accounts", "statement", "reports", "calculators")),
     ("Biblioteca", ("templates", "kits")),
-    ("Sistema", ("documents", "export", "settings")),
+    ("Sistema", ("admin", "documents", "export", "settings")),
 )
 NAV_IDS = tuple(screen_id for _group, ids in NAV_GROUPS for screen_id in ids)
 
@@ -134,6 +139,10 @@ class KorvetliaApp(App):
         self.current_screen_id = "dashboard"
         self.nav_collapsed = False
         self._initialized = False
+        self._session_token = None
+        self._ctx_tokens = None
+        self._current_user = None
+        self._root_container = None
 
     def _init_services(self):
         if self._initialized:
@@ -145,9 +154,13 @@ class KorvetliaApp(App):
         self.default_export_dir = self.db_path.parent / "exports"
         finance = FinanceService(self.db)
         catalog = CatalogService(self.db)
+        auth = AuthService(self.db)
         from types import SimpleNamespace
 
         self.services = SimpleNamespace(
+            auth=auth,
+            organization=OrganizationService(self.db),
+            audit=AuditService(self.db),
             crm=CrmService(self.db),
             catalog=catalog,
             finance=finance,
@@ -179,14 +192,7 @@ class KorvetliaApp(App):
         set_current_theme(name)
         if Window is not None:  # em execução headless (CI/mock) não existe janela
             Window.clearcolor = CURRENT["bg"]
-        container = self.root
-        if container is None:
-            return
-        container.clear_widgets()
-        shell = Shell(self)
-        container.add_widget(shell)
-        container.shell = shell
-        shell.show(self.current_screen_id)
+        self._refresh_root()
 
     def on_start(self):
         self._init_services()
@@ -264,6 +270,7 @@ class KorvetliaApp(App):
             "statement": lambda: StatementScreen(self),
             "reports": lambda: ReportsScreen(self),
             "documents": lambda: DocumentsScreen(self),
+            "admin": lambda: AdminScreen(self),
             "calculators": lambda: CalculatorScreen(self),
             "templates": lambda: LibraryScreen(self, "templates", "Biblioteca de Templates"),
             "kits": lambda: LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
@@ -278,11 +285,76 @@ class KorvetliaApp(App):
         if Window is not None:  # headless (CI/mock) não tem janela
             Window.clearcolor = CURRENT["bg"]
         root = BoxLayout(orientation="horizontal", spacing=0)
-        shell = Shell(self)
-        root.add_widget(shell)
-        root.shell = shell
-        shell.show(self.current_screen_id)
+        self._root_container = root
+        self._mount_root(root)
         return root
+
+    # -- sessão e autenticação local -------------------------------------------
+    def _needs_login(self) -> bool:
+        return bool(self.services.auth.has_users() and not self._current_user)
+
+    def _mount_root(self, container):
+        container.clear_widgets()
+        if self._needs_login():
+            container.add_widget(LoginScreen(self))
+            container.shell = None
+            return
+        shell = Shell(self)
+        container.add_widget(shell)
+        container.shell = shell
+        shell.show(self.current_screen_id)
+
+    def _refresh_root(self):
+        container = self.root or self._root_container
+        if container is not None:
+            self._mount_root(container)
+
+    def login_with_credentials(self, username: str, password: str):
+        result = self.services.auth.login(username, password)
+        token = result["token"]
+        tokens, user = self.services.auth.activate_session(token)
+        self._session_token = token
+        self._ctx_tokens = tokens
+        self._current_user = user
+        self.current_screen_id = "dashboard"
+        self._refresh_root()
+        return user
+
+    def logout(self):
+        token = self._session_token
+        if token:
+            try:
+                self.services.auth.logout(token)
+            except Exception:  # nosec B110
+                pass
+        if self._ctx_tokens is not None:
+            reset_actor_context(self._ctx_tokens)
+            self._ctx_tokens = None
+        self._session_token = None
+        self._current_user = None
+        self.current_screen_id = "dashboard"
+        self._refresh_root()
+
+    def show_login(self):
+        if self._ctx_tokens is not None:
+            reset_actor_context(self._ctx_tokens)
+            self._ctx_tokens = None
+        self._session_token = None
+        self._current_user = None
+        self._refresh_root()
+
+    def switch_company(self, company_id: str):
+        if not self._session_token:
+            raise ValueError("sessão não autenticada")
+        target = self.services.auth.switch_company(self._session_token, company_id)
+        if self._ctx_tokens is not None:
+            reset_actor_context(self._ctx_tokens)
+        tokens, user = self.services.auth.activate_session(self._session_token)
+        self._ctx_tokens = tokens
+        self._current_user = user
+        self.current_screen_id = "admin"
+        self._refresh_root()
+        return target
 
 
 class Shell(BoxLayout):
@@ -406,7 +478,11 @@ class Shell(BoxLayout):
         self.app.current_screen_id = screen_id
         screen = self.screens.get(screen_id)
         if screen is None:
-            screen = self.app._make_screen(screen_id)
+            try:
+                screen = self.app._make_screen(screen_id)
+            except Exception as exc:
+                screen = BoxLayout(orientation="vertical", padding=dp(12))
+                screen.add_widget(wrap_label(f"Não foi possível abrir esta tela: {exc}", color=CURRENT["text"]))
             self.screens[screen_id] = screen
         self.screen_area.clear_widgets()
         self.screen_area.add_widget(screen)

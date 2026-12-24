@@ -31,6 +31,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav.export": "Exportar dados",
         "nav.reports": "Relatórios",
         "nav.documents": "Documentos",
+        "nav.admin": "Administração",
         "app.tagline": "Offline-first · MIT",
         "settings.locale": "Idioma:",
     },
@@ -114,6 +115,7 @@ ENUM_LABELS: dict[str, dict[str, str]] = {
         "categories": "Categorias (categories)",
     },
     "task_priority": {"low": "Baixa", "medium": "Média", "high": "Alta", "urgent": "Urgente"},
+    "unit_kind": {"unit": "Unidade", "department": "Departamento", "team": "Equipe", "division": "Divisão"},
     "document_entity": {
         "party": "Cliente/Fornecedor",
         "contract": "Contrato",
