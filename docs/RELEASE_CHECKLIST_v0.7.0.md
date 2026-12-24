@@ -33,10 +33,10 @@
 - [x] Planilhas ODS/XLSX regeneradas; SBOM CycloneDX gerado
 - [x] Android APK/AAB anexados e validados (zip íntegro, libs arm64-v8a, emulador/logcat)
 - [x] iOS IPA anexado e validado estruturalmente
-- [ ] `SHA256SUMS.txt` final gerado e verificado
+- [x] `SHA256SUMS.txt` final gerado e verificado (30 artefatos; `sha256sum -c` OK)
 
 ## Release e site
-- [ ] Tag `v0.7.0` criada e enviada (sem force push; tags anteriores preservadas)
-- [ ] Release publicada com todos os artefatos + SHA256SUMS.txt
-- [ ] `verify-release.yml` executado com sucesso
-- [ ] Website atualizado (`releases.js` v0.7.0) e links verificados
+- [x] Tag `v0.7.0` criada e enviada em `cfc6203` (tags anteriores preservadas; sem force push)
+- [x] Release publicada com 31 arquivos (30 artefatos + SHA256SUMS.txt): https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.7.0
+- [x] `verify-release.yml` executado com sucesso (run 51602920323: assets baixados e checksums/cobertura conferidos)
+- [x] Website atualizado (`releases.js` v0.7.0), build Astro OK e 32 links de download verificados (todos 200/302)

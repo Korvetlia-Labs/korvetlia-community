@@ -173,8 +173,19 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   schema 10; migração v9→v10 com binário empacotado; backup/restauração; wheel/sdist em
   instalação isolada; arquiteturas ELF/PE/Mach-O verificadas; SBOM e planilhas regenerados.
 - Checklist: `docs/RELEASE_CHECKLIST_v0.7.0.md`; notas: `docs/RELEASE_NOTES_v0.7.0.md`.
-- Próximo passo: anexar Android/iOS quando concluírem, gerar `SHA256SUMS.txt` final, publicar
-  tag/release `v0.7.0`, rodar `verify-release.yml`, atualizar `releases.js` do site e validar links.
+- Android `51597422853` e iOS `51597427474`: **success**; artefatos baixados e validados
+  (APK/AAB zip íntegro, libs arm64-v8a, emulador API 33; IPA Mach-O arm64 sem _CodeSignature).
+- **Release `v0.7.0` publicada** em `cfc6203` com **31 arquivos** (30 artefatos + SHA256SUMS.txt):
+  https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.7.0
+- `verify-release.yml` run `51602920323`: **success** (todos os assets baixados, SHA256SUMS e
+  cobertura conferidos).
+- Website atualizado (`releases.js` v0.7.0), build Astro OK e 32 links de download verificados
+  (todos HTTP 200/302).
+- Runs de empacotamento disparados pela tag `v0.7.0` (redundantes, apenas artifacts do Actions):
+  Packaging Linux `51602152726` success; Packaging Windows `51602152572` success; Packaging
+  macOS `51602152521`, Android `51602152584`, Windows ARM64 `51602152695` em andamento.
+- Próximo passo: acompanhar os runs da tag até concluir; continuar expansão funcional (próximo
+  ciclo pós-0.7.0).
 
 ## Decisões arquiteturais
 
