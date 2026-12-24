@@ -55,6 +55,8 @@ class CatalogService:
             raise ValueError("preço/custo não podem ser negativos")
         if not sku.strip() or not name.strip():
             raise ValueError("SKU e nome são obrigatórios")
+        if self.conn.execute("SELECT 1 FROM products WHERE company_id=? AND sku=?", (self._cid(), sku.strip())).fetchone():
+            raise ValueError("já existe produto com este SKU nesta empresa")
         stock = 0 if kind == "service" else int(kw.get("stock_milli", 0))
         if stock < 0:
             raise ValueError("estoque inicial não pode ser negativo")
@@ -172,6 +174,11 @@ class CatalogService:
         for key in ("location", "barcode"):
             if key in kw:
                 kw[key] = str(kw[key]).strip()
+        if (
+            "sku" in kw
+            and self.conn.execute("SELECT 1 FROM products WHERE company_id=? AND sku=? AND id!=?", (self._cid(), kw["sku"], pid)).fetchone()
+        ):
+            raise ValueError("já existe produto com este SKU nesta empresa")
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
             self.conn.execute(  # nosec B608 - whitelist

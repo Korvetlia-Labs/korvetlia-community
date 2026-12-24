@@ -112,5 +112,24 @@
     "manager",
     "operator",
     "viewer"
+  ],
+  "proposal_status": [
+    "draft",
+    "sent",
+    "accepted",
+    "rejected",
+    "expired",
+    "cancelled"
+  ],
+  "activity_priority": [
+    "low",
+    "medium",
+    "high",
+    "urgent"
+  ],
+  "settlement_adjustment": [
+    "discount",
+    "interest",
+    "fine"
   ]
 }

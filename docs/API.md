@@ -118,6 +118,31 @@ O banco é o mesmo caminho padrão do aplicativo (`KORVETLIA_DB` tem precedênci
 | GET | `/purchases/{id}/progress` | Progresso de recebimento (`pending|partial|complete`) |
 | GET | `/purchases/{id}/receipts` | Notas de recebimento (`GR-####`) e itens |
 | POST | `/purchases/{id}/receive` | Recebimento parcial/total (estoque, depósito, custo médio e pagável na conclusão) |
+| GET/POST | `/crm/pipeline-stages` | Etapas configuráveis do pipeline |
+| PUT/DELETE | `/crm/pipeline-stages/{id}` | Atualiza/exclui etapa (em uso não pode ser excluída) |
+| POST | `/opportunities/{id}/assign|lose` | Atribui responsável / marca perda com motivo |
+| POST | `/parties/{id}/convert-lead` | Converte lead em cliente |
+| GET | `/crm/relationship/{party_id}` | Timeline completa de relacionamento |
+| GET | `/crm/reports/conversion|forecast|owners` | Relatórios comerciais |
+| GET | `/crm/activities/upcoming?today=&days=` | Atividades/compromissos próximos |
+| GET/POST | `/price-tables` | Lista/cria tabelas de preço |
+| GET/PUT | `/price-tables/{id}` | Consulta/atualiza tabela |
+| PUT/DELETE | `/price-tables/{id}/items/{product_id}` | Define/remove preço e desconto do produto |
+| GET | `/price-tables/{id}/resolve?product_id=&qty_milli=` | Resolve preço/desconto/total |
+| GET/POST | `/proposals` | Lista/cria propostas comerciais (`PROP-####`) |
+| GET | `/proposals/{id}` | Proposta com itens, versões e validade |
+| POST | `/proposals/{id}/revise|send|accept|reject` | Revisão versionada, envio, aceite/conversão em venda, rejeição |
+| GET | `/proposals/{id}/versions` | Histórico de versões (snapshots) |
+| POST | `/proposals/expire?today=` | Marca propostas vencidas como expiradas |
+| GET/POST | `/finance/cost-centers` | Lista/cria centros de custo |
+| POST | `/finance/entries/{id}/settle` | Baixa com caixa, desconto, juros e multa |
+| POST | `/finance/movements/{id}/reverse` | Estorno de movimento (devolve principal) |
+| POST | `/finance/transfers` | Transferência entre contas próprias |
+| GET/PUT | `/finance/entries/{id}/allocations` | Rateio por centro de custo |
+| GET | `/finance/income-statement/by-cost-center` | DRE gerencial por centro de custo |
+| GET | `/finance/cashflow-report` | Fluxo de caixa realizado + projeção |
+| GET | `/finance/closings/{period}/checklist` | Pendências e status do período |
+| POST | `/products` | Cria produto/serviço (usado também nos testes de API) |
 
 ## Exemplos
 

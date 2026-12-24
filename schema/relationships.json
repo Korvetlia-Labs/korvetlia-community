@@ -197,6 +197,78 @@
     {
       "from": "goods_receipt_items.purchase_item_id",
       "to": "purchase_items.id"
+    },
+    {
+      "from": "pipeline_stages.company_id",
+      "to": "companies.id",
+      "note": "isolamento lógico por company_id"
+    },
+    {
+      "from": "opportunities.owner_user_id",
+      "to": "users.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "activities.assigned_user_id",
+      "to": "users.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "sales.opportunity_id",
+      "to": "opportunities.id"
+    },
+    {
+      "from": "contracts.sale_id",
+      "to": "sales.id"
+    },
+    {
+      "from": "price_table_items.price_table_id",
+      "to": "price_tables.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "price_table_items.product_id",
+      "to": "products.id"
+    },
+    {
+      "from": "proposals.opportunity_id",
+      "to": "opportunities.id",
+      "on_delete": "set null"
+    },
+    {
+      "from": "proposals.party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "proposals.seller_party_id",
+      "to": "parties.id"
+    },
+    {
+      "from": "proposal_items.proposal_id",
+      "to": "proposals.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "proposal_versions.proposal_id",
+      "to": "proposals.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "settlement_adjustments.entry_id",
+      "to": "financial_entries.id"
+    },
+    {
+      "from": "settlement_adjustments.movement_id",
+      "to": "cash_movements.id"
+    },
+    {
+      "from": "entry_allocations.entry_id",
+      "to": "financial_entries.id",
+      "on_delete": "cascade"
+    },
+    {
+      "from": "entry_allocations.cost_center_id",
+      "to": "cost_centers.id"
     }
   ]
 }

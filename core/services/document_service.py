@@ -26,6 +26,7 @@ ENTITY_TABLES = {
     "purchase": "purchases",
     "project": "projects",
     "product": "products",
+    "proposal": "proposals",
 }
 ENTITY_TYPES = (*ENTITY_TABLES, "other")
 MAX_DOCUMENT_BYTES = 25 * 1024 * 1024  # 25 MB por anexo

@@ -229,7 +229,7 @@ class FuncApp(KorvetliaApp):
         s._apply()
         check(self.services.catalog.get_product(pid)["stock_milli"] == 7000, "aplica contagem física")
         dash = self.go("dashboard")
-        check("Produtos em estoque baixo: 1" in dash.info.text, "painel conta estoque baixo")
+        check("estoque baixo: 1" in dash.info.text, "painel conta estoque baixo")
         check("UI-1" in s.low_label.text, "inventário lista produto em estoque baixo")
 
     def step_statement(self):

@@ -58,6 +58,9 @@ class OrganizationService:
                 "INSERT INTO warehouses(id, company_id, name, code) VALUES(?,?,?,?)",
                 (new_id(), cid, "Depósito Principal", "PRINCIPAL"),
             )
+            from core.services.crm_service import ensure_default_stages
+
+            ensure_default_stages(self.conn, cid)
             self.db.audit("company", cid, "create", {"name": clean})
         return cid
 

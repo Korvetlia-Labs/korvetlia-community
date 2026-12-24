@@ -75,7 +75,8 @@ class ResponsiveButton(Button):
         kw.setdefault("halign", "center")
         kw.setdefault("valign", "middle")
         kw.setdefault("font_size", sp(13) if compact else sp(14))
-        kw.setdefault("padding", (dp(8), dp(4)))
+        kw.setdefault("padding", (dp(10), dp(6)))
+        kw.setdefault("bold", bool(primary))
         super().__init__(text=text, **kw)
         self.primary = primary
         self.background_normal = ""
@@ -98,7 +99,7 @@ class ResponsiveButton(Button):
         width = max(self.width - dp(16), dp(40))
         if self.text_size != (width, None):
             self.text_size = (width, None)
-        self.height = max(self.texture_size[1] + dp(12), dp(36))
+        self.height = max(self.texture_size[1] + dp(14), dp(40))
 
 
 def message_label(text: str = "", **kw) -> MessageLabel:
@@ -121,6 +122,10 @@ def selector(**kw) -> Spinner:
     """Spinner de altura fixa que elide textos longos em vez de estourar a largura."""
     kw.setdefault("size_hint_y", None)
     kw.setdefault("height", dp(40))
+    kw.setdefault("background_normal", "")
+    kw.setdefault("background_color", CURRENT["surface_alt"])
+    kw.setdefault("color", CURRENT["text"])
+    kw.setdefault("font_size", sp(TYPE["body"]))
     spin = Spinner(**kw)
     spin.shorten = True
     spin.shorten_from = "right"
@@ -130,15 +135,17 @@ def selector(**kw) -> Spinner:
 
 def text_input(hint: str = "", password: bool = False, **kw) -> TextInput:
     kw.setdefault("size_hint_y", None)
-    kw.setdefault("height", dp(38))
+    kw.setdefault("height", dp(40))
     kw.setdefault("multiline", False)
-    kw.setdefault("font_size", sp(14))
+    kw.setdefault("font_size", sp(TYPE["body"]))
+    kw.setdefault("padding", [dp(8), dp(8), dp(8), dp(8)])
     inp = TextInput(hint_text=hint, password=password, **kw)
     inp.background_normal = ""
     inp.background_active = ""
     inp.background_color = CURRENT["surface"]
     inp.foreground_color = CURRENT["text"]
-    inp.cursor_color = PRIMARY
+    inp.hint_text_color = CURRENT["muted"]
+    inp.cursor_color = CURRENT["focus"]
     inp.selection_color = PRIMARY[:3] + (0.35,)
     return inp
 

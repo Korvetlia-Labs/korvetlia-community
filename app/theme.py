@@ -95,3 +95,11 @@ for _theme_name, _extra in SEMANTIC.items():
 
 for _key, _value in SEMANTIC["light"].items():
     CURRENT[_key] = _value
+
+
+# Paleta de gráficos e estados de foco (consistente nos dois temas).
+CHART = {
+    "positive": (0x00 / 255, 0x8F / 255, 0x65 / 255, 1),
+    "negative": (0.78, 0.22, 0.17, 1),
+    "neutral": (0.45, 0.50, 0.48, 1),
+}

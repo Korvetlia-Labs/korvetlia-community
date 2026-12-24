@@ -208,3 +208,19 @@ colunas antes das tabelas (quebra fórmulas). Não há macros.
   recebidos, a compra é confirmada e um único pagável é criado.
 - **API local:** o fluxo completo está disponível em `/stock/warehouses`, `/stock/transfers`
   e `/purchases/*` (veja [`docs/API.md`](API.md)).
+
+
+## Sprints 4 e 5 — Comercial e financeiro avançado (esquemas 9 e 10)
+
+- **Pipeline configurável:** crie/edite etapas com probabilidade e marcação de ganho/perda;
+  atribua responsáveis; registre motivo de perda; acompanhe timeline do cliente e relatórios
+  de conversão/previsão/desempenho.
+- **Tabelas de preço e propostas:** cadastre tabelas com desconto padrão e preços por produto;
+  crie propostas (`PROP-####`) com validade, revise gerando versões, envie, exporte PDF e
+  aceite para gerar a venda vinculada à oportunidade.
+- **Financeiro avançado:** baixas aceitam desconto, juros e multa (principal separado do
+  caixa); estornos devolvem o principal; rateios por centro de custo alimentam o DRE por
+  centro; fluxo de caixa realizado/projetado e checklist de fechamento na tela Financeiro
+  avançado.
+- **Troca obrigatória de senha:** usuários criados/redefinidos com troca obrigatória só
+  acessam o sistema após definir nova senha.

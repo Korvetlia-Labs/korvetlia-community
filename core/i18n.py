@@ -32,6 +32,10 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav.reports": "Relatórios",
         "nav.documents": "Documentos",
         "nav.admin": "Administração",
+        "nav.warehouses": "Depósitos",
+        "nav.purchasing": "Compras avançadas",
+        "nav.commercial": "Comercial",
+        "nav.finance_adv": "Financeiro avançado",
         "app.tagline": "Offline-first · MIT",
         "settings.locale": "Idioma:",
     },
@@ -123,6 +127,7 @@ ENUM_LABELS: dict[str, dict[str, str]] = {
         "purchase": "Compra",
         "project": "Projeto",
         "product": "Produto",
+        "proposal": "Proposta",
         "other": "Outro",
     },
 }

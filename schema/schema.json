@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Korvetlia Community canonical schema",
-  "version": 7,
+  "version": 10,
   "money": {
     "representation": "integer_cents",
     "rounding": "ROUND_HALF_UP to cents at API boundaries; calculations use Decimal"
@@ -58,7 +58,11 @@
         "status",
         "notes",
         "(histórico de etapas em opportunity_history)",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "owner_user_id",
+        "owner_name",
+        "lost_reason",
+        "stage (código de pipeline_stages)"
       ]
     },
     "categories": {
@@ -142,7 +146,9 @@
         "seller_party_id",
         "commission_pct_x100 (basis points: 300 = 3,00%)",
         "converted_to_id (conversão única de orçamento/pedido)",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "opportunity_id",
+        "price_table_id"
       ]
     },
     "sale_items": {
@@ -217,7 +223,8 @@
         "transfer_group",
         "reverses_movement_id",
         "reversed",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "principal_cents (principal aplicado na baixa; separado de juros/multa/desconto)"
       ]
     },
     "audit_log": {
@@ -251,7 +258,11 @@
         "description",
         "due_date",
         "done",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "assigned_user_id",
+        "priority (low|medium|high|urgent)",
+        "remind_at",
+        "completed_at"
       ]
     },
     "contracts": {
@@ -265,7 +276,8 @@
         "end_date",
         "status",
         "notes",
-        "company_id (empresa ativa; isolamento multiempresa)"
+        "company_id (empresa ativa; isolamento multiempresa)",
+        "sale_id"
       ]
     },
     "payment_methods": {
@@ -322,7 +334,8 @@
         "opportunity_id",
         "from_stage",
         "to_stage",
-        "changed_at"
+        "changed_at",
+        "reason"
       ]
     },
     "stock_lots": {
@@ -607,6 +620,118 @@
         "unit_cost_cents",
         "line_total_cents"
       ]
+    },
+    "pipeline_stages": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "code",
+        "name",
+        "probability",
+        "position",
+        "is_won",
+        "is_lost",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "Etapas configuráveis por empresa; padrão qualification/proposal/negotiation/won/lost."
+    },
+    "price_tables": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "name",
+        "description",
+        "default_discount_pct_x100",
+        "active",
+        "created_at",
+        "updated_at"
+      ],
+      "note": "UNIQUE(company_id, name); desconto em pontos-base (500 = 5%)."
+    },
+    "price_table_items": {
+      "pk": "id (uuid)",
+      "fields": [
+        "price_table_id",
+        "product_id",
+        "price_cents",
+        "discount_pct_x100"
+      ],
+      "note": "UNIQUE(price_table_id, product_id)."
+    },
+    "proposals": {
+      "pk": "id (uuid)",
+      "human_id": "number (PROP-####)",
+      "fields": [
+        "company_id",
+        "opportunity_id",
+        "party_id",
+        "title",
+        "status (draft|sent|accepted|rejected|expired|cancelled)",
+        "version",
+        "valid_until",
+        "total_cents",
+        "discount_cents",
+        "seller_party_id",
+        "commission_pct_x100",
+        "price_table_id",
+        "notes",
+        "sale_id",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "proposal_items": {
+      "pk": "id (uuid)",
+      "fields": [
+        "proposal_id",
+        "product_id",
+        "description",
+        "qty_milli",
+        "unit_price_cents",
+        "discount_cents",
+        "line_total_cents"
+      ]
+    },
+    "proposal_versions": {
+      "pk": "id (uuid)",
+      "fields": [
+        "proposal_id",
+        "version",
+        "snapshot_json",
+        "total_cents",
+        "valid_until",
+        "notes",
+        "created_at"
+      ],
+      "note": "UNIQUE(proposal_id, version); snapshot imutável de cada revisão."
+    },
+    "settlement_adjustments": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "entry_id",
+        "movement_id",
+        "discount_cents",
+        "interest_cents",
+        "fine_cents",
+        "principal_cents",
+        "reversed",
+        "created_at"
+      ],
+      "note": "Registra desconto/juros/multa por baixa; estorno marca reversed=1."
+    },
+    "entry_allocations": {
+      "pk": "id (uuid)",
+      "fields": [
+        "company_id",
+        "entry_id",
+        "cost_center_id",
+        "amount_cents",
+        "created_at"
+      ],
+      "note": "Rateio por centro de custo; soma deve igualar o valor do lançamento."
     }
   },
   "rules": [
@@ -633,6 +758,12 @@
     "Transferências internas entre depósitos são neutras no total e registradas em stock_transfers.",
     "Custo médio ponderado é recalculado em entradas com custo unitário maior que zero.",
     "Requisição precisa ser submetida e aprovada para que uma cotação selecionada gere pedido de compra.",
-    "Recebimento parcial atualiza estoque/depósito a cada nota e gera um único pagável quando o pedido é concluído."
+    "Recebimento parcial atualiza estoque/depósito a cada nota e gera um único pagável quando o pedido é concluído.",
+    "Pipeline comercial é configurável por empresa; oportunidades usam códigos de pipeline_stages e histórico registra motivo de perda.",
+    "Propostas são versionadas (snapshot por versão), têm validade e convertem em venda preservando oportunidade, vendedor, comissão e tabela de preços.",
+    "Tabelas de preços definem preço/desconto por produto e desconto padrão por empresa.",
+    "Baixa financeira separa caixa (amount_cents) do principal aplicado: principal = caixa + desconto - juros - multa; estorno devolve o principal e marca ajustes como estornados.",
+    "Rateios por centro de custo devem somar o valor total do lançamento; DRE gerencial por centro usa rateios quando existem.",
+    "Fluxo de caixa realizado calcula abertura, recebimentos, pagamentos, transferências neutras e fechamento por conta; projeção permanece separada."
   ]
 }

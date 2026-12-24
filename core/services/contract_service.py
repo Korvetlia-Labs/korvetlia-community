@@ -25,7 +25,14 @@ class ContractService:
 
     @requires("contracts:write")
     def create_contract(
-        self, title: str, party_id: str | None = None, amount_cents: int = 0, start_date: str = "", end_date: str = "", notes: str = ""
+        self,
+        title: str,
+        party_id: str | None = None,
+        amount_cents: int = 0,
+        start_date: str = "",
+        end_date: str = "",
+        notes: str = "",
+        sale_id: str | None = None,
     ) -> str:
         if not title.strip():
             raise ValueError("título do contrato é obrigatório")
@@ -33,6 +40,8 @@ class ContractService:
             raise ValueError("valor do contrato não pode ser negativo")
         if not self._party_belongs(party_id):
             raise ValueError("parte não encontrada")
+        if sale_id and not self.conn.execute("SELECT 1 FROM sales WHERE id=? AND company_id=?", (sale_id, self._cid())).fetchone():
+            raise ValueError("venda não encontrada")
         start_date = validate_date_opt(start_date, "data de início")
         end_date = validate_date_opt(end_date, "data de término")
         if start_date and end_date and end_date < start_date:
@@ -41,9 +50,9 @@ class ContractService:
         with self.conn:
             number = self.db.next_number("CTR", "contracts")
             self.conn.execute(
-                "INSERT INTO contracts(id,number,party_id,title,amount_cents,start_date,end_date,status,notes,company_id) "
-                "VALUES(?,?,?,?,?,?,?,'active',?,?)",
-                (cid, number, party_id, title.strip(), amount_cents, start_date, end_date, notes, self._cid()),
+                "INSERT INTO contracts(id,number,party_id,title,amount_cents,start_date,end_date,status,notes,company_id,sale_id) "
+                "VALUES(?,?,?,?,?,?,?,'active',?,?,?)",
+                (cid, number, party_id, title.strip(), amount_cents, start_date, end_date, notes, self._cid(), sale_id),
             )
             self.db.audit("contract", cid, "create", {"number": number})
         return cid

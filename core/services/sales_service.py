@@ -66,6 +66,8 @@ class SalesService:
         notes: str = "",
         seller_party_id: str | None = None,
         commission_pct_x100: int = 0,
+        opportunity_id: str | None = None,
+        price_table_id: str | None = None,
     ) -> str:
         if kind not in PREFIX:
             raise ValueError(f"kind inválido: {kind}")
@@ -75,6 +77,18 @@ class SalesService:
             raise ValueError("parte não encontrada")
         if seller_party_id and not self._party_belongs(seller_party_id):
             raise ValueError("vendedor não encontrado")
+        if (
+            opportunity_id
+            and not self.conn.execute("SELECT 1 FROM opportunities WHERE id=? AND company_id=?", (opportunity_id, self._cid())).fetchone()
+        ):
+            raise ValueError("oportunidade não encontrada")
+        table = None
+        if price_table_id:
+            table = self.conn.execute(
+                "SELECT * FROM price_tables WHERE id=? AND company_id=? AND active=1", (price_table_id, self._cid())
+            ).fetchone()
+            if not table:
+                raise ValueError("tabela de preços não encontrada ou inativa")
         competence_date = validate_date_opt(competence_date, "competência")
         sid = new_id()
         total_items = 0
@@ -90,6 +104,19 @@ class SalesService:
             desc = it.get("description") or (prod["name"] if prod else "")
             if prod and raw_unit is None:
                 unit = prod["price_cents"]
+                if table is not None:
+                    titem = self.conn.execute(
+                        "SELECT * FROM price_table_items WHERE price_table_id=? AND product_id=?",
+                        (price_table_id, prod["id"]),
+                    ).fetchone()
+                    if titem:
+                        unit = int(titem["price_cents"])
+                        pct = int(titem["discount_pct_x100"]) or int(table["default_discount_pct_x100"])
+                    else:
+                        pct = int(table["default_discount_pct_x100"])
+                    if "discount_cents" not in it and pct > 0:
+                        gross = _line_total(qty, unit, 0)
+                        disc = (gross * pct + 5000) // 10000
             lt = _line_total(qty, unit, disc)
             total_items += lt
             prepared.append((it.get("product_id"), desc, qty, unit, disc, lt))
@@ -102,8 +129,8 @@ class SalesService:
                 raise ValueError("comissão não pode ser negativa")
             self.conn.execute(
                 "INSERT INTO sales(id,number,kind,party_id,status,competence_date,discount_cents,total_cents,notes,"
-                "seller_party_id,commission_pct_x100,company_id) "
-                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?, ?, ?, ?)",
+                "seller_party_id,commission_pct_x100,company_id,opportunity_id,price_table_id) "
+                "VALUES(?,?,?,?, 'draft', ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     sid,
                     number,
@@ -116,6 +143,8 @@ class SalesService:
                     seller_party_id,
                     commission_pct_x100,
                     self._cid(),
+                    opportunity_id,
+                    price_table_id or "",
                 ),
             )
             for pid, desc, qty, unit, disc, lt in prepared:
@@ -446,6 +475,8 @@ class SalesService:
                 notes=notes,
                 seller_party_id=source.get("seller_party_id"),
                 commission_pct_x100=int(source.get("commission_pct_x100") or 0),
+                opportunity_id=source.get("opportunity_id"),
+                price_table_id=source.get("price_table_id") or None,
             )
             self.conn.execute(
                 "UPDATE sales SET converted_to_id=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND company_id=?",

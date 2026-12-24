@@ -159,3 +159,19 @@ workflows antes da v0.5.0; detalhes e tabela completa em `docs/AUDIT_v0.5.0.md`.
   (`CHECK(qty_milli >= 0)` em `warehouse_stock`).
 - `bandit` sem achados; `mypy` sem erros; 236 testes passando, incluindo isolamento e
   autorização de leitura.
+
+
+## Oitava rodada — Sprints 3–5: compras, CRM comercial e financeiro avançado (2026-12-24)
+
+- **Senha obrigatória:** `must_change_password` bloqueia autorização nos serviços/API (403)
+  até a troca; UI dedicada impede acesso ao shell.
+- **Unicidade multiempresa:** SKU/conta/categoria únicos por empresa via migração 8,
+  preservando dados/FKs; validações de duplicidade nos serviços.
+- **Compras/CRM/Financeiro:** novos fluxos protegidos por permissões de módulo/operação e
+  isolados por `company_id`; validações cruzadas de fornecedor/cliente/produto/centro de custo;
+  propostas versionadas com snapshots; baixas com ajustes separam principal do caixa e
+  estornam o principal; rateios exigem soma igual ao lançamento.
+- **Auditoria:** novas operações (etapas, propostas, tabelas de preço, rateios, baixas com
+  ajustes, compras) registram ator/empresa/hash; testes de API verificam cadeia íntegra.
+- **Qualidade:** Ruff (lint/format), mypy, Bandit e pip-audit limpos; 265 testes passando;
+  CI atualizado para executar também formatação, tipagem e análise estática de segurança.

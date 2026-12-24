@@ -44,6 +44,11 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 | `purchase_requests` / `purchase_request_items` | Requisições de compra (`PRQ-####`) e itens estimados |
 | `purchase_quotes` / `purchase_quote_items` | Cotações de fornecedores (`PCQ-####`), comparação e vínculo ao pedido |
 | `goods_receipts` / `goods_receipt_items` | Notas de recebimento (`GR-####`) para recebimento parcial/total |
+| `pipeline_stages` | Etapas comerciais configuráveis por empresa (probabilidade, ganho/perda, ordem) |
+| `price_tables` / `price_table_items` | Tabelas de preço e desconto por produto/empresa |
+| `proposals` / `proposal_items` / `proposal_versions` | Propostas comerciais versionadas (`PROP-####`), validade e conversão em venda |
+| `settlement_adjustments` | Desconto/juros/multa/principal por baixa financeira (estorno marca `reversed`) |
+| `entry_allocations` | Rateio de lançamentos por centro de custo (soma = valor do lançamento) |
 | `roles`, `role_permissions` | Perfis de acesso e permissões `módulo:operação` (ou `*`/`módulo:*`) |
 | `users` | Usuários locais; senha em hash PBKDF2-HMAC-SHA256, bloqueio por tentativas, troca obrigatória |
 | `user_sessions` | Sessões locais; hash SHA-256 do token, expiração, empresa ativa e última atividade |
@@ -67,10 +72,13 @@ e [`schema/migrations/`](../schema/migrations/). Este documento é um resumo.
 14. Saldo por depósito (`warehouse_stock`) soma ao estoque total do produto; transferências internas são neutras.
 15. Entradas com custo > 0 atualizam o custo médio ponderado do produto.
 16. Recebimento parcial/total de compra gera um único pagável apenas quando o pedido é concluído.
+17. Propostas versionadas preservam snapshot por versão e convertem em venda vinculada à oportunidade.
+18. Baixa financeira separa caixa do principal aplicado (principal = caixa + desconto − juros − multa).
+19. Rateios por centro de custo somam o valor do lançamento; DRE por centro usa rateios quando existem.
 
 ## Migrações e backup
 
 Migrações numeradas em `schema/migrations/` aplicadas automaticamente na abertura
-(`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa); migração 7: depósitos/transferências, requisições/cotações de compra e notas de recebimento parcial). Backup = cópia
+(`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa); migração 7: depósitos/transferências, requisições/cotações de compra e notas de recebimento parcial; migração 8: unicidade por empresa de SKU/conta/categoria; migração 9: CRM comercial (pipeline configurável, propostas, tabelas de preço, responsáveis/lembretes); migração 10: financeiro avançado (ajustes de baixa, rateios, relatórios)). Backup = cópia
 consistente do SQLite (`sqlite3.Connection.backup`) + manifesto SHA-256 em ZIP;
 restauração valida integridade, versão e hash antes de substituir; backups da v1 são migrados automaticamente após a restauração.

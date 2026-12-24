@@ -10,7 +10,9 @@ from .finance_service import FinanceService
 from .import_export_service import ImportExportService
 from .library_service import LibraryService
 from .organization_service import OrganizationService
+from .price_table_service import PriceTableService
 from .project_service import ProjectService
+from .proposal_service import ProposalService
 from .purchase_service import PurchaseService
 from .sales_service import SalesService
 
@@ -29,4 +31,6 @@ __all__ = [
     "OrganizationService",
     "AuditService",
     "PurchaseService",
+    "PriceTableService",
+    "ProposalService",
 ]

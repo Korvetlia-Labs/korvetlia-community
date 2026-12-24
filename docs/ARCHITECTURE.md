@@ -15,6 +15,7 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 │   Library (catálogo + cópias do usuário) · Import/Export    │
 │   Auth (login/sessões/RBAC) · Organization · Audit          │
 │   Purchase (requisições/cotações/recebimento parcial)       │
+│   PriceTable · Proposal (propostas versionadas/PDF)         │
 ├────────────────────────────────────────────────────────────┤
 │ core/exports/       Dataset + ODS · XLSX · CSV · PDF · MD · JSON
 │ core/calculations/  fórmulas puras com Decimal              │
@@ -60,6 +61,13 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
   `products.stock_milli`; transferências são neutras e auditadas; custo médio ponderado é
   recalculado em entradas; `PurchaseService` cobre requisição → cotação → aprovação →
   seleção/pedido → recebimento parcial (`GR-####`) → conclusão com pagável único.
+- **CRM comercial**: pipeline configurável por empresa, propostas versionadas com snapshot e
+  conversão em venda, tabelas de preço, timeline de relacionamento e relatórios de conversão/
+  previsão/desempenho.
+- **Financeiro avançado**: baixa separa caixa do principal (desconto/juros/multa), rateios
+  por centro de custo, DRE por centro, fluxo realizado/projetado e checklist de fechamento.
+- **Design system**: tokens de tema/espaçamento/tipografia/cores semânticas, componentes
+  reutilizáveis e `BaseScreen` com cabeçalho/divisória consistentes; contraste AA testado.
 - **Privacidade**: sem rede obrigatória, sem telemetria, sem conta. A API local é opcional
   e vinculada a `127.0.0.1` por padrão; com usuários, exige Bearer token de sessão (ou token
   estático administrativo explícito `KORVETLIA_API_TOKEN`).

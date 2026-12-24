@@ -26,6 +26,7 @@ from app.ui import (
     BodyScroll,
     ButtonRow,
     Card,
+    Divider,
     FieldRow,
     KpiCard,
     SectionHeader,
@@ -54,13 +55,18 @@ from core.i18n import choices, enum_label, normalize_choice
 
 
 class BaseScreen(BoxLayout):
-    """Tela com cabeçalho e uma única área de rolagem responsiva."""
+    """Tela com cabeçalho consistente (título + divisória) e uma única área de rolagem responsiva."""
 
     def __init__(self, app, title, **kw):
         super().__init__(orientation="vertical", padding=dp(12), spacing=dp(8), **kw)
         self.app = app
         self.screen_title = title
-        self.add_widget(wrap_label(title, bold=True, size=sp(19), color=CURRENT["primary_text"]))
+        header = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(4))
+        header.add_widget(wrap_label(title, bold=True, size=sp(19), color=CURRENT["primary_text"]))
+        header.add_widget(Divider())
+        header.bind(minimum_height=header.setter("height"))
+        self.header = header
+        self.add_widget(header)
         self.scroll = BodyScroll()
         self.body = self.scroll.body
         self.add_widget(self.scroll)
@@ -104,9 +110,9 @@ class CashflowChart(Widget):
                 h = (self.height / 2 - 14) * abs(v) / peak
                 bx = self.x + slot * i + (slot - bar_w) / 2
                 if v >= 0:
-                    Color(0x00 / 255, 0x8F / 255, 0x65 / 255, 1)
+                    Color(*CURRENT["primary_text"])
                 else:
-                    Color(0.75, 0.22, 0.17, 1)
+                    Color(*CURRENT["danger_fg"])
                 Rectangle(pos=(bx, mid if v >= 0 else mid - h), size=(bar_w, max(h, 1)))
 
 

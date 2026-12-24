@@ -52,7 +52,9 @@ from core.services import (
     FinanceService,
     LibraryService,
     OrganizationService,
+    PriceTableService,
     ProjectService,
+    ProposalService,
     PurchaseService,
     SalesService,
 )
@@ -63,6 +65,21 @@ class PartyIn(BaseModel):
     kind: str = "customer"
     document: str = ""
     email: str = ""
+
+
+class ProductIn(BaseModel):
+    sku: str
+    name: str
+    kind: str = "product"
+    price_cents: int = 0
+    cost_cents: int = 0
+    unit: str = "un"
+    stock_milli: int = 0
+    min_stock_milli: int = 0
+    max_stock_milli: int = 0
+    location: str = ""
+    barcode: str = ""
+    description: str = ""
 
 
 class EntryIn(BaseModel):
@@ -87,6 +104,9 @@ class ActivityIn(BaseModel):
     kind: str = "note"
     description: str = ""
     due_date: str = ""
+    assigned_user_id: str | None = None
+    priority: str = "medium"
+    remind_at: str = ""
 
 
 class ContractIn(BaseModel):
@@ -439,6 +459,124 @@ class ReceiveIn(BaseModel):
     notes: str = ""
 
 
+class StageIn(BaseModel):
+    name: str
+    code: str = ""
+    probability: int = 0
+    position: int | None = None
+    is_won: bool = False
+    is_lost: bool = False
+
+
+class StageUpdateIn(BaseModel):
+    name: str | None = None
+    probability: int | None = None
+    position: int | None = None
+    is_won: bool | None = None
+    is_lost: bool | None = None
+    active: bool | None = None
+
+
+class OpportunityAssignIn(BaseModel):
+    owner_user_id: str | None = None
+    owner_name: str = ""
+
+
+class OpportunityLoseIn(BaseModel):
+    reason: str
+
+
+class PriceTableIn(BaseModel):
+    name: str
+    description: str = ""
+    default_discount_pct_x100: int = 0
+
+
+class PriceTableUpdateIn(BaseModel):
+    name: str | None = None
+    description: str | None = None
+    default_discount_pct_x100: int | None = None
+    active: bool | None = None
+
+
+class PriceTableItemSetIn(BaseModel):
+    price_cents: int
+    discount_pct_x100: int = 0
+
+
+class ProposalItemIn(BaseModel):
+    product_id: str | None = None
+    description: str = ""
+    qty_milli: int
+    unit_price_cents: int | None = None
+    discount_cents: int | None = None
+
+
+class ProposalIn(BaseModel):
+    title: str
+    party_id: str
+    items: list[ProposalItemIn]
+    opportunity_id: str | None = None
+    valid_until: str = ""
+    discount_cents: int = 0
+    seller_party_id: str | None = None
+    commission_pct_x100: int = 0
+    price_table_id: str | None = None
+    notes: str = ""
+
+
+class ProposalReviseIn(BaseModel):
+    items: list[ProposalItemIn] | None = None
+    valid_until: str | None = None
+    notes: str | None = None
+    discount_cents: int | None = None
+
+
+class ProposalAcceptIn(BaseModel):
+    target_kind: str = "sale"
+
+
+class SettleIn(BaseModel):
+    account_id: str
+    amount_cents: int
+    occurred_date: str = ""
+    description: str = ""
+    payment_method_id: str | None = None
+    discount_cents: int = 0
+    interest_cents: int = 0
+    fine_cents: int = 0
+
+
+class ReverseIn(BaseModel):
+    occurred_date: str = ""
+    reason: str = ""
+
+
+class FinanceTransferIn(BaseModel):
+    from_account: str
+    to_account: str
+    amount_cents: int
+    occurred_date: str = ""
+    description: str = ""
+
+
+class AllocationItemIn(BaseModel):
+    cost_center_id: str
+    amount_cents: int
+
+
+class AllocationsIn(BaseModel):
+    allocations: list[AllocationItemIn]
+
+
+class CostCenterIn(BaseModel):
+    name: str
+    code: str = ""
+    description: str = ""
+    branch_id: str | None = None
+    department_id: str | None = None
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     from core.paths import default_db_path
 
@@ -448,18 +586,22 @@ def create_app(db_path: str | None = None) -> FastAPI:
     db = Database(path)
     finance = FinanceService(db)
     catalog = CatalogService(db)
+    sales = SalesService(db, catalog, finance=finance)
+    price_tables = PriceTableService(db)
     auth = AuthService(db)
     services: dict[str, Any] = {
         "crm": CrmService(db),
         "catalog": catalog,
         "finance": finance,
-        "sales": SalesService(db, catalog, finance=finance),
+        "sales": sales,
         "dashboard": DashboardService(db, finance),
         "library": LibraryService(db),
         "contracts": ContractService(db),
         "projects": ProjectService(db),
         "documents": DocumentService(db),
         "purchases": PurchaseService(db, catalog, finance=finance),
+        "price_tables": price_tables,
+        "proposals": ProposalService(db, sales, price_tables),
         "auth": auth,
         "organization": OrganizationService(db),
         "audit": AuditService(db),
@@ -567,6 +709,24 @@ def create_app(db_path: str | None = None) -> FastAPI:
     def products(search: str = ""):
         return services["catalog"].list_products(search=search)
 
+    @app.post("/products", status_code=201)
+    def product_create(body: ProductIn):
+        pid = services["catalog"].create_product(
+            body.sku,
+            body.name,
+            kind=body.kind,
+            price_cents=body.price_cents,
+            cost_cents=body.cost_cents,
+            unit=body.unit,
+            stock_milli=body.stock_milli,
+            min_stock_milli=body.min_stock_milli,
+            max_stock_milli=body.max_stock_milli,
+            location=body.location,
+            barcode=body.barcode,
+            description=body.description,
+        )
+        return services["catalog"].get_product(pid)
+
     @app.get("/finance/entries")
     def entries(direction: str | None = None, status: str | None = None):
         return services["finance"].list_entries(direction=direction, status=status)
@@ -638,7 +798,14 @@ def create_app(db_path: str | None = None) -> FastAPI:
     def create_activity(body: ActivityIn):
         try:
             aid = services["crm"].log_activity(
-                body.title, party_id=body.party_id, kind=body.kind, description=body.description, due_date=body.due_date
+                body.title,
+                party_id=body.party_id,
+                kind=body.kind,
+                description=body.description,
+                due_date=body.due_date,
+                assigned_user_id=body.assigned_user_id,
+                priority=body.priority,
+                remind_at=body.remind_at,
             )
         except ValueError as exc:
             raise HTTPException(422, str(exc)) from exc
@@ -1350,6 +1517,221 @@ def create_app(db_path: str | None = None) -> FastAPI:
             received_date=body.received_date,
             notes=body.notes,
         )
+
+    # -- CRM comercial: pipeline, propostas, tabelas de preço e relatórios ------
+    @app.get("/crm/pipeline-stages")
+    def crm_stages(include_inactive: bool = False):
+        return services["crm"].list_stages(include_inactive=include_inactive)
+
+    @app.post("/crm/pipeline-stages", status_code=201)
+    def crm_stage_create(body: StageIn):
+        sid = services["crm"].create_stage(**body.model_dump())
+        return next(s for s in services["crm"].list_stages(include_inactive=True) if s["id"] == sid)
+
+    @app.put("/crm/pipeline-stages/{stage_id}")
+    def crm_stage_update(stage_id: str, body: StageUpdateIn):
+        services["crm"].update_stage(stage_id, **body.model_dump(exclude_none=True))
+        return next(s for s in services["crm"].list_stages(include_inactive=True) if s["id"] == stage_id)
+
+    @app.delete("/crm/pipeline-stages/{stage_id}")
+    def crm_stage_delete(stage_id: str):
+        services["crm"].delete_stage(stage_id)
+        return {"deleted": stage_id}
+
+    @app.post("/opportunities/{opp_id}/assign")
+    def opportunity_assign(opp_id: str, body: OpportunityAssignIn):
+        services["crm"].assign_opportunity(opp_id, owner_user_id=body.owner_user_id, owner_name=body.owner_name)
+        return next(o for o in services["crm"].list_opportunities() if o["id"] == opp_id)
+
+    @app.post("/opportunities/{opp_id}/lose")
+    def opportunity_lose(opp_id: str, body: OpportunityLoseIn):
+        services["crm"].lose_opportunity(opp_id, body.reason)
+        return next(o for o in services["crm"].list_opportunities() if o["id"] == opp_id)
+
+    @app.post("/parties/{party_id}/convert-lead")
+    def party_convert_lead(party_id: str):
+        services["crm"].convert_lead(party_id)
+        return services["crm"].get_party(party_id)
+
+    @app.get("/crm/relationship/{party_id}")
+    def crm_relationship(party_id: str):
+        return services["crm"].relationship_timeline(party_id)
+
+    @app.get("/crm/reports/conversion")
+    def crm_report_conversion():
+        return services["crm"].conversion_report()
+
+    @app.get("/crm/reports/forecast")
+    def crm_report_forecast():
+        return services["crm"].forecast_by_month()
+
+    @app.get("/crm/reports/owners")
+    def crm_report_owners():
+        return services["crm"].owner_performance()
+
+    @app.get("/crm/activities/upcoming")
+    def crm_activities_upcoming(today: str, days: int = 7):
+        return services["crm"].upcoming_activities(today, days=days)
+
+    @app.get("/price-tables")
+    def price_tables_list(include_inactive: bool = False):
+        return services["price_tables"].list_tables(include_inactive=include_inactive)
+
+    @app.post("/price-tables", status_code=201)
+    def price_table_create(body: PriceTableIn):
+        tid = services["price_tables"].create_table(**body.model_dump())
+        return services["price_tables"].get_table(tid)
+
+    @app.get("/price-tables/{table_id}")
+    def price_table_get(table_id: str):
+        row = services["price_tables"].get_table(table_id)
+        if not row:
+            raise HTTPException(404, "tabela de preços não encontrada")
+        return row
+
+    @app.put("/price-tables/{table_id}")
+    def price_table_update(table_id: str, body: PriceTableUpdateIn):
+        services["price_tables"].update_table(table_id, **body.model_dump(exclude_none=True))
+        row = services["price_tables"].get_table(table_id)
+        if not row:
+            raise HTTPException(404, "tabela de preços não encontrada")
+        return row
+
+    @app.put("/price-tables/{table_id}/items/{product_id}")
+    def price_table_item_set(table_id: str, product_id: str, body: PriceTableItemSetIn):
+        iid = services["price_tables"].set_item(table_id, product_id, body.price_cents, discount_pct_x100=body.discount_pct_x100)
+        return {"id": iid, "table_id": table_id, "product_id": product_id}
+
+    @app.delete("/price-tables/{table_id}/items/{product_id}")
+    def price_table_item_remove(table_id: str, product_id: str):
+        services["price_tables"].remove_item(table_id, product_id)
+        return {"removed": product_id}
+
+    @app.get("/price-tables/{table_id}/resolve")
+    def price_table_resolve(table_id: str, product_id: str, qty_milli: int = 1000):
+        return services["price_tables"].resolve_price(product_id, price_table_id=table_id, qty_milli=qty_milli)
+
+    @app.get("/proposals")
+    def proposals_list(status: str | None = None, party_id: str | None = None, opportunity_id: str | None = None):
+        return services["proposals"].list_proposals(status=status, party_id=party_id, opportunity_id=opportunity_id)
+
+    @app.post("/proposals", status_code=201)
+    def proposal_create(body: ProposalIn):
+        pid = services["proposals"].create_proposal(
+            body.title,
+            body.party_id,
+            [it.model_dump() for it in body.items],
+            opportunity_id=body.opportunity_id,
+            valid_until=body.valid_until,
+            discount_cents=body.discount_cents,
+            seller_party_id=body.seller_party_id,
+            commission_pct_x100=body.commission_pct_x100,
+            price_table_id=body.price_table_id,
+            notes=body.notes,
+        )
+        return services["proposals"].get_proposal(pid)
+
+    @app.get("/proposals/{proposal_id}")
+    def proposal_get(proposal_id: str):
+        row = services["proposals"].get_proposal(proposal_id)
+        if not row:
+            raise HTTPException(404, "proposta não encontrada")
+        return row
+
+    @app.post("/proposals/{proposal_id}/revise")
+    def proposal_revise(proposal_id: str, body: ProposalReviseIn):
+        data = body.model_dump(exclude_none=True)
+        items = data.pop("items", None)
+        services["proposals"].revise_proposal(proposal_id, items=items, **data)
+        return services["proposals"].get_proposal(proposal_id)
+
+    @app.post("/proposals/{proposal_id}/send")
+    def proposal_send(proposal_id: str):
+        services["proposals"].send_proposal(proposal_id)
+        return services["proposals"].get_proposal(proposal_id)
+
+    @app.post("/proposals/{proposal_id}/accept")
+    def proposal_accept(proposal_id: str, body: ProposalAcceptIn | None = None):
+        sale_id = services["proposals"].accept_proposal(proposal_id, target_kind=body.target_kind if body else "sale")
+        return {"proposal_id": proposal_id, "sale_id": sale_id}
+
+    @app.post("/proposals/{proposal_id}/reject")
+    def proposal_reject(proposal_id: str, body: ReasonIn | None = None):
+        services["proposals"].reject_proposal(proposal_id, reason=body.reason if body else "")
+        return services["proposals"].get_proposal(proposal_id)
+
+    @app.get("/proposals/{proposal_id}/versions")
+    def proposal_versions(proposal_id: str):
+        return services["proposals"].proposal_versions(proposal_id)
+
+    @app.post("/proposals/expire")
+    def proposals_expire(today: str = ""):
+        return {"expired": services["proposals"].expire_proposals(today=today)}
+
+    # -- financeiro avançado (Sprint 5) -----------------------------------------
+    @app.get("/finance/cost-centers")
+    def finance_cost_centers(include_inactive: bool = False):
+        return services["finance"].list_cost_centers(include_inactive=include_inactive)
+
+    @app.post("/finance/cost-centers", status_code=201)
+    def finance_cost_center_create(body: CostCenterIn):
+        ccid = services["finance"].create_cost_center(**body.model_dump())
+        return next(c for c in services["finance"].list_cost_centers(include_inactive=True) if c["id"] == ccid)
+
+    @app.post("/finance/entries/{entry_id}/settle")
+    def finance_settle(entry_id: str, body: SettleIn):
+        mid = services["finance"].settle(
+            entry_id,
+            body.account_id,
+            body.amount_cents,
+            occurred_date=body.occurred_date,
+            description=body.description,
+            payment_method_id=body.payment_method_id,
+            discount_cents=body.discount_cents,
+            interest_cents=body.interest_cents,
+            fine_cents=body.fine_cents,
+        )
+        return {"movement_id": mid, "entry": services["finance"].get_entry(entry_id)}
+
+    @app.post("/finance/movements/{movement_id}/reverse")
+    def finance_reverse(movement_id: str, body: ReverseIn | None = None):
+        rev = services["finance"].reverse_movement(
+            movement_id,
+            occurred_date=body.occurred_date if body else "",
+            reason=body.reason if body else "",
+        )
+        return {"movement_id": rev}
+
+    @app.post("/finance/transfers", status_code=201)
+    def finance_transfer(body: FinanceTransferIn):
+        out_id, in_id = services["finance"].transfer(
+            body.from_account,
+            body.to_account,
+            body.amount_cents,
+            occurred_date=body.occurred_date,
+            description=body.description,
+        )
+        return {"out_id": out_id, "in_id": in_id}
+
+    @app.get("/finance/entries/{entry_id}/allocations")
+    def finance_allocations(entry_id: str):
+        return services["finance"].list_allocations(entry_id)
+
+    @app.put("/finance/entries/{entry_id}/allocations")
+    def finance_allocations_set(entry_id: str, body: AllocationsIn):
+        return services["finance"].set_entry_allocations(entry_id, [a.model_dump() for a in body.allocations])
+
+    @app.get("/finance/income-statement/by-cost-center")
+    def finance_income_statement_by_cost_center(start_date: str, end_date: str):
+        return services["finance"].income_statement_by_cost_center(start_date, end_date)
+
+    @app.get("/finance/cashflow-report")
+    def finance_cashflow_report(start_date: str, end_date: str):
+        return services["finance"].cashflow_report(start_date, end_date)
+
+    @app.get("/finance/closings/{period}/checklist")
+    def finance_closing_checklist(period: str):
+        return services["finance"].closing_checklist(period)
 
     return app
 

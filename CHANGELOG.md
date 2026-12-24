@@ -67,6 +67,23 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 - **Testes:** 10 novos; suíte total **236 passed**. UI dedicada de depósitos/compras
   avançadas permanece no backlog (serviços e API funcionais).
 
+### Sprints 3–7 (em desenvolvimento, não publicado)
+- **Sprint 3:** múltiplos depósitos/transferências, custo médio ponderado, requisições,
+  cotações, comparação, aprovação, recebimento parcial/total e API; UI de depósitos e compras
+  avançadas; testes headless.
+- **Pendências Sprints 2/3:** troca obrigatória de senha (serviço/API/UI), unicidade por
+  empresa de SKU/conta/categoria (migração 8), auditoria/isolamento de compras e admin.
+- **Sprint 4:** pipeline configurável, responsáveis/motivos de perda, timeline, tabelas de
+  preço, propostas versionadas com PDF e conversão em venda, relatórios comerciais, API e UI
+  Comercial (migração 9).
+- **Sprint 5:** baixas com desconto/juros/multa e estorno do principal, rateios por centro de
+  custo, DRE por centro, fluxo realizado/projetado, checklist de fechamento, API e UI
+  Financeiro avançado (migração 10).
+- **Sprint 6:** tokens/componentes globais, BaseScreen com cabeçalho/divisória, contraste AA
+  testado, telas novas no design system.
+- **Sprint 7:** site atualizado, CI com formatação/mypy/bandit, wheel local validada;
+  **release 0.7.0 não publicada** (builds multiplataforma e auditoria visual fina pendentes).
+
 ### Corrigido
 - `test_export_is_race_free_under_concurrency`: causa raiz era o compartilhamento da conexão
   SQLite entre threads sem serialização; agora todos os acessos são serializados e

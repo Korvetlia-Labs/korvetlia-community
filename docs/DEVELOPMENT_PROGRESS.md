@@ -1,6 +1,6 @@
 # Registro de progresso do desenvolvimento
 
-Atualizado em: **2026-12-24** (sessão contínua, branch `main`; Sprints 2 e 3 concluídos).
+Atualizado em: **2026-12-24** (sessão contínua, branch `main`; Sprints 2–5 concluídos, Sprint 6 global aplicado, Sprint 7 pronto para CI).
 Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Estado dos repositórios
@@ -119,6 +119,45 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - Pendências de UI: tela dedicada de depósitos/transferências e fluxo visual de
   requisições/cotações/recebimento (serviços + API prontos).
 
+### Fechamento de pendências Sprints 2/3 (CONCLUÍDO)
+- Migração 8: unicidade de SKU de produto, nome de conta financeira e categoria (kind+nome)
+  passa a ser por empresa (reconstrução preservando IDs/dados/FKs).
+- `must_change_password` bloqueia serviços/API (403) até a troca; UI `ChangePasswordScreen`
+  obrigatória antes do shell; login mostra aviso após troca.
+- Telas Kivy `WarehousesScreen` (depósitos/transferências) e `PurchaseAdvancedScreen`
+  (requisição → cotação → comparação → seleção → recebimento parcial), integradas à navegação
+  e testadas headless (SDL dummy) com serviços/persistência.
+- Auditoria/isolamento de compras e administração cobertos por testes de API/serviço.
+
+### Sprint 4 — CRM comercial completo (CONCLUÍDO)
+- Migração 9: `pipeline_stages` (configurável por empresa, padrão semeado), oportunidades com
+  responsável/motivo de perda, histórico com motivo, atividades com responsável/prioridade/
+  lembrete/conclusão, `price_tables/items`, `proposals/items/versions`, vínculos
+  `sales.opportunity_id`, `sales.price_table_id`, `contracts.sale_id`.
+- Serviços: `CrmService` (etapas, perda, atribuição, lead, timeline, relatórios),
+  `PriceTableService`, `ProposalService` (versões, validade, envio, aceite/conversão em venda,
+  PDF); `SalesService` aplica tabela de preços/oportunidade; `ContractService` vincula venda;
+  documentos aceitam `proposal`.
+- API `/crm/*`, `/price-tables*`, `/proposals*`; UI `CommercialScreen`; testes 6+2+UI.
+
+### Sprint 5 — Financeiro avançado (CONCLUÍDO)
+- Migração 10: `cash_movements.principal_cents`, `settlement_adjustments`,
+  `entry_allocations`.
+- `FinanceService`: baixa com desconto/juros/multa e estorno do principal; rateios por centro
+  de custo; DRE por centro; fluxo realizado/projetado; checklist de fechamento.
+- API `/finance/*` avançado; UI `FinanceAdvancedScreen`; testes 5+2+UI.
+
+### Sprint 6 — Redesign e design system (GLOBAL APLICADO; auditoria visual fina pendente)
+- Tokens de tema/gráficos, componentes estilizados, BaseScreen com cabeçalho/divisória em
+  todas as telas, contraste WCAG AA testado, novas telas integradas ao design system.
+- Testes `test_design_system_sprint6.py` e UI headless.
+
+### Sprint 7 — Website, distribuição e prontidão (PARCIAL; sem release)
+- Site atualizado com recursos reais e links de documentação; build Astro validado.
+- CI atualizado com `ruff format --check`, `mypy` e `bandit`; wheel local validada.
+- **Decisão:** não publicar 0.7.0 (builds multiplataforma não executados, auditoria visual
+  fina pendente, Suite sem acesso). Detalhes em `docs/SPRINT7_RELEASE_READINESS.md`.
+
 ## Decisões arquiteturais
 
 - **Thread safety:** lock `RLock` por `Database`, com proxy que embrulha cursores; operações
@@ -138,13 +177,15 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 
 ## Testes executados (última verificação)
 
-- `python -m pytest -q` → **237 passed**
+- `python -m pytest -q` → **265 passed**
 - `ruff check .` → **All checks passed!**
-- `ruff format --check .` → **163 files already formatted**
+- `ruff format --check .` → **176 files already formatted**
 - `mypy core app api --ignore-missing-imports` → sem erros
 - `bandit -r core api app` → sem achados
 - `pip-audit --skip-editable` → sem vulnerabilidades conhecidas
-- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=7 integrity=ok icon=True`
+- `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=10 integrity=ok icon=True`
+- `scripts/ui_functional_check.py` (display real) → **101 verificações ok, 0 falhas**
+- `npm run build` (site) → 6 páginas Astro; wheel 0.7.0 local + `--check` isolado (schema 10)
 
 ## Bloqueios externos
 
@@ -156,12 +197,11 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - **Teste de UI com janela:** continua sem display X11/Xvfb; `LoginScreen`/`AdminScreen` foram
   validados por compilação/importação e testes de serviço/API, não por interação com janela.
 
-## Próximas tarefas (retomada imediata — Sprint 4 + UI do Sprint 3)
+## Próximas tarefas (retomada)
 
-1. UI dedicada de depósitos/transferências e fluxo visual de requisições/cotações/
-   recebimento parcial (serviços/API do Sprint 3 já prontos).
-2. Sprint 4 — CRM comercial: vínculo oportunidade ↔ orçamento (`sales.opportunity_id`),
-   tabelas de preço, proposta comercial em PDF, lembretes locais e campos personalizados.
-3. Evoluir `must_change_password` para tela obrigatória no primeiro login.
-4. Em seguida: Sprint 5 (financeiro avançado), Sprint 6 (UX/UI e acessibilidade),
-   Sprint 7 (site, empacotamento e release).
+1. Executar `scripts/ui_functional_check.py` em ambiente com Xvfb/desktop e concluir
+   auditoria visual fina das telas antigas (Sprint 6).
+2. Acionar CI/empacotamento multiplataforma (Linux ARM64, Windows x64/ARM64, macOS ARM64/
+   Intel, Android/iOS) e validar artefatos/checksums; só então decidir release 0.7.0.
+3. Campos personalizados e notificações locais de lembrete (evolução CRM).
+4. Paridade com Korvetlia Suite permanece bloqueada até acesso a código/documentação.

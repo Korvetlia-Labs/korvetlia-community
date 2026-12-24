@@ -108,7 +108,7 @@
   testes novos); interface dedicada permanece no backlog de UI. Detalhes em
   [`docs/SPRINT3_PURCHASING.md`](SPRINT3_PURCHASING.md).
 
-### Sprint 4 — CRM comercial completo (PRÓXIMO)
+### Sprint 4 — CRM comercial completo (CONCLUÍDO — 2026-12-24)
 - **Objetivo:** fechar o ciclo lead → oportunidade → proposta → venda com preços e lembretes.
 - **Funcionalidades:** vínculo oportunidade ↔ orçamento, tabelas de preço, desconto por tabela,
   proposta comercial em PDF dedicado, lembretes locais (due_date + notificação no app),
@@ -124,7 +124,7 @@
   recurso depende de internet.
 - **Riscos:** escopo de PDF e custom fields pode crescer; limitar tipos suportados.
 
-### Sprint 5 — Financeiro avançado
+### Sprint 5 — Financeiro avançado (CONCLUÍDO — 2026-12-24)
 - **Objetivo:** ampliar baixas, conciliação e análise gerencial por dimensão.
 - **Funcionalidades:** baixa com desconto/juros/multa conciliando diferença, DRE por centro de
   custo e filial, previsão financeira semanal/mensal, conciliação assistida por importação OFX,
@@ -140,7 +140,7 @@
   exportáveis em todos os formatos.
 - **Riscos:** regras fiscais/contábeis oficiais fora do escopo — manter rótulo "gerencial".
 
-### Sprint 6 — UX/UI integral e acessibilidade
+### Sprint 6 — UX/UI integral e acessibilidade (GLOBAL APLICADO; auditoria visual fina pendente)
 - **Objetivo:** aplicar o design system a todas as telas e validar acesso/uso.
 - **Funcionalidades:** cabeçalhos de página, estados vazios, badges de status, tabelas
   consistentes, foco/contraste, alvos de toque, mensagens de feedback, capturas atualizadas.
@@ -154,7 +154,7 @@
   funcional; evidências em CI com display virtual.
 - **Riscos:** Kivy exige cuidado com altura/largura dinâmicas — manter componentes responsivos.
 
-### Sprint 7 — Website, empacotamento e release
+### Sprint 7 — Website, empacotamento e release (PARCIAL; sem publicação)
 - **Objetivo:** publicar versão estável com site, pacotes e notas verificados.
 - **Funcionalidades:** site Astro atualizado (somente recursos implementados), downloads da
   nova versão, changelog, SBOM, builds CI Linux/Windows/macOS/Android/iOS, checksums.

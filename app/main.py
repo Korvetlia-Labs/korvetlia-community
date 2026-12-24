@@ -37,10 +37,12 @@ try:
 except Exception:  # configuração já carregada/janela criada: sem efeito colateral  # nosec B110
     pass
 
-from app.admin_screens import AdminScreen, LoginScreen  # noqa: E402
+from app.admin_screens import AdminScreen, ChangePasswordScreen, LoginScreen  # noqa: E402
+from app.commercial_screens import CommercialScreen  # noqa: E402
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
 from app.export_screen import ExportScreen  # noqa: E402
 from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
+from app.finance_advanced_screen import FinanceAdvancedScreen  # noqa: E402
 from app.finance_screens import StatementScreen  # noqa: E402
 from app.project_screens import InventoryScreen, ProjectsScreen  # noqa: E402
 from app.reports_screens import DocumentsScreen, ReportsScreen  # noqa: E402
@@ -54,6 +56,7 @@ from app.screens import (  # noqa: E402
     build_party_screen,
     build_product_screen,
 )
+from app.supply_screens import PurchaseAdvancedScreen, WarehousesScreen  # noqa: E402
 from app.theme import CURRENT, PRIMARY, set_current_theme  # noqa: E402
 from app.ui import MEDIUM, NARROW, ResponsiveButton, wrap_label  # noqa: E402
 from core.domain.security import reset_actor_context  # noqa: E402
@@ -73,7 +76,9 @@ from core.services import (  # noqa: E402
     ImportExportService,
     LibraryService,
     OrganizationService,
+    PriceTableService,
     ProjectService,
+    ProposalService,
     PurchaseService,
     SalesService,
 )
@@ -81,9 +86,9 @@ from core.services import (  # noqa: E402
 APP_NAME = "Korvetlia Community"
 NAV_GROUPS = (
     ("Visão geral", ("dashboard",)),
-    ("Relacionamento", ("crm", "opportunities", "activities", "contracts", "projects")),
-    ("Operação", ("products", "sales", "purchases", "inventory")),
-    ("Financeiro", ("finance", "accounts", "statement", "reports", "calculators")),
+    ("Relacionamento", ("crm", "opportunities", "commercial", "activities", "contracts", "projects")),
+    ("Operação", ("products", "sales", "purchases", "purchasing", "inventory", "warehouses")),
+    ("Financeiro", ("finance", "accounts", "statement", "finance_adv", "reports", "calculators")),
     ("Biblioteca", ("templates", "kits")),
     ("Sistema", ("admin", "documents", "export", "settings")),
 )
@@ -144,6 +149,7 @@ class KorvetliaApp(App):
         self._ctx_tokens = None
         self._current_user = None
         self._root_container = None
+        self._login_notice = ""
 
     def _init_services(self):
         if self._initialized:
@@ -172,6 +178,8 @@ class KorvetliaApp(App):
             contracts=ContractService(self.db),
             projects=ProjectService(self.db),
             purchases=PurchaseService(self.db, catalog, finance=finance),
+            price_tables=PriceTableService(self.db),
+            proposals=ProposalService(self.db, SalesService(self.db, catalog, finance=finance), PriceTableService(self.db)),
             documents=DocumentService(self.db),
         )
         self.theme_name = self.db.get_setting("theme", "light") or "light"
@@ -260,9 +268,12 @@ class KorvetliaApp(App):
             "dashboard": lambda: DashboardScreen(self),
             "crm": lambda: build_party_screen(self),
             "opportunities": lambda: OpportunitiesScreen(self),
+            "commercial": lambda: CommercialScreen(self),
             "products": lambda: build_product_screen(self),
             "sales": lambda: SalesScreen(self),
             "purchases": lambda: PurchasesScreen(self),
+            "purchasing": lambda: PurchaseAdvancedScreen(self),
+            "warehouses": lambda: WarehousesScreen(self),
             "finance": lambda: build_finance_screen(self),
             "accounts": lambda: AccountsScreen(self),
             "activities": lambda: ActivitiesScreen(self),
@@ -270,6 +281,7 @@ class KorvetliaApp(App):
             "projects": lambda: ProjectsScreen(self),
             "inventory": lambda: InventoryScreen(self),
             "statement": lambda: StatementScreen(self),
+            "finance_adv": lambda: FinanceAdvancedScreen(self),
             "reports": lambda: ReportsScreen(self),
             "documents": lambda: DocumentsScreen(self),
             "admin": lambda: AdminScreen(self),
@@ -295,10 +307,17 @@ class KorvetliaApp(App):
     def _needs_login(self) -> bool:
         return bool(self.services.auth.has_users() and not self._current_user)
 
+    def _needs_password_change(self) -> bool:
+        return bool(self._current_user and self._current_user.get("must_change_password"))
+
     def _mount_root(self, container):
         container.clear_widgets()
         if self._needs_login():
             container.add_widget(LoginScreen(self))
+            container.shell = None
+            return
+        if self._needs_password_change():
+            container.add_widget(ChangePasswordScreen(self))
             container.shell = None
             return
         shell = Shell(self)
@@ -334,6 +353,19 @@ class KorvetliaApp(App):
             self._ctx_tokens = None
         self._session_token = None
         self._current_user = None
+        self.current_screen_id = "dashboard"
+        self._refresh_root()
+
+    def change_required_password(self, current_password: str, new_password: str):
+        if not self._current_user:
+            raise ValueError("sessão não autenticada")
+        self.services.auth.change_password(self._current_user["id"], current_password, new_password)
+        if self._ctx_tokens is not None:
+            reset_actor_context(self._ctx_tokens)
+            self._ctx_tokens = None
+        self._session_token = None
+        self._current_user = None
+        self._login_notice = "Senha alterada com sucesso. Entre novamente com a nova senha."
         self.current_screen_id = "dashboard"
         self._refresh_root()
 

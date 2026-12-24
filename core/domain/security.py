@@ -168,12 +168,14 @@ def require_permission(db: Any, permission: str) -> dict[str, Any] | None:
     if not actor or not actor.get("id"):
         raise AuthenticationError("autenticação necessária")
     row = conn.execute(
-        """SELECT u.id, u.username, u.name, u.role_id, u.active, u.company_id
+        """SELECT u.id, u.username, u.name, u.role_id, u.active, u.company_id, u.must_change_password
            FROM users u WHERE u.id=?""",
         (actor["id"],),
     ).fetchone()
     if not row or not row["active"]:
         raise AuthenticationError("sessão inválida ou usuário inativo")
+    if row["must_change_password"]:
+        raise AuthorizationError("troca de senha obrigatória antes de continuar")
     permissions = {r[0] for r in conn.execute("SELECT permission FROM role_permissions WHERE role_id=?", (row["role_id"],))}
     module = permission.split(":", 1)[0]
     if "*" in permissions or permission in permissions or f"{module}:*" in permissions:

@@ -51,7 +51,8 @@ class LoginScreen(BoxLayout):
         card.add_widget(FieldRow("Usuário:", self.user_inp, label_share=0.28))
         card.add_widget(FieldRow("Senha:", self.pass_inp, label_share=0.28))
         card.add_widget(ButtonRow(action_button("Entrar", lambda *_: self._login(), primary=True)))
-        self.msg = message_label()
+        self.msg = message_label(str(getattr(app, "_login_notice", "")))
+        app._login_notice = ""
         card.add_widget(self.msg)
         self.scroll.body.add_widget(card)
 
@@ -491,5 +492,45 @@ class AdminScreen(BaseScreen):
             self.role_perms_inp.text = ""
             self.msg.text = "Perfil criado."
             self._reload()
+        except Exception as exc:
+            self.msg.text = f"Erro: {exc}"
+
+
+class ChangePasswordScreen(BoxLayout):
+    """Troca obrigatória de senha: bloqueia o shell até o usuário definir nova senha."""
+
+    def __init__(self, app, **kw):
+        super().__init__(orientation="vertical", padding=dp(SPACE["xl"]), spacing=dp(SPACE["md"]), **kw)
+        self.app = app
+        top = wrap_label("Troca de senha obrigatória", bold=True, size=sp(TYPE["title"]), color=CURRENT["primary_text"])
+        top.halign = "center"
+        self.add_widget(top)
+        self.scroll = BodyScroll()
+        self.add_widget(self.scroll)
+        card = Card()
+        card.add_widget(
+            SectionHeader(
+                "Defina uma nova senha",
+                "Por segurança, o acesso às demais funcionalidades fica bloqueado até a troca.",
+            )
+        )
+        self.current_inp = text_input("Senha atual", password=True)
+        self.new_inp = text_input("Nova senha (mín. 8 caracteres)", password=True)
+        self.confirm_inp = text_input("Confirmar nova senha", password=True)
+        self.confirm_inp.bind(on_text_validate=lambda *_: self._submit())
+        card.add_widget(FieldRow("Senha atual:", self.current_inp, label_share=0.32))
+        card.add_widget(FieldRow("Nova senha:", self.new_inp, label_share=0.32))
+        card.add_widget(FieldRow("Confirmar:", self.confirm_inp, label_share=0.32))
+        card.add_widget(ButtonRow(action_button("Alterar senha e continuar", lambda *_: self._submit(), primary=True)))
+        self.msg = message_label()
+        card.add_widget(self.msg)
+        self.scroll.body.add_widget(card)
+
+    def _submit(self):
+        if self.new_inp.text != self.confirm_inp.text:
+            self.msg.text = "Erro: a confirmação não coincide com a nova senha."
+            return
+        try:
+            self.app.change_required_password(self.current_inp.text, self.new_inp.text)
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
