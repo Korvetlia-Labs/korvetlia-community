@@ -185,6 +185,8 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - `pip-audit --skip-editable` → sem vulnerabilidades conhecidas
 - `python -m app.main --check` → `CHECK OK app=korvetlia-community schema=10 integrity=ok icon=True`
 - `scripts/ui_functional_check.py` (display real) → **101 verificações ok, 0 falhas**
+- `scripts/ui_layout_audit.py` → 0 problemas; `scripts/ui_popup_audit.py` → 0 problemas
+- Capturas reais de todas as telas em `docs/screenshots/` (`scripts/capture_screenshots.py`)
 - `npm run build` (site) → 6 páginas Astro; wheel 0.7.0 local + `--check` isolado (schema 10)
 
 ## Bloqueios externos
