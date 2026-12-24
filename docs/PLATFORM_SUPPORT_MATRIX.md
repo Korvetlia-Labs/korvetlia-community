@@ -64,3 +64,19 @@ Validação prévia em `main` (mesmo código):
 - **Planilha independente**: ODS (principal) + XLSX em qualquer sistema com LibreOffice/Excel.
 - **Assinatura comercial desktop**: Authenticode/Developer ID/notarização não são requisitos
   desta release por decisão do proprietário; integridade garantida por SHA-256 e SBOM.
+
+---
+
+## Matriz v0.7.0 (2026-12-24) — evidências dos workflows em `main`
+
+| Alvo | Runner / build | Artefato e arquitetura | Validação | Limitação |
+|---|---|---|---|---|
+| Linux x86_64 | `ubuntu-latest` — Packaging Linux `51597404346` | AppImage, DEB, RPM, TAR.GZ; onefile local x86-64 | Smoke Xvfb no CI; TAR.GZ/AppImage/onefile `--check` schema 10; migração v9→v10 e backup/restore locais | GUI física desktop não reexecutada nesta rodada |
+| Linux ARM64 | `ubuntu-24.04-arm` — Packaging Linux `51597404346` | AppImage, DEB, RPM, TAR.GZ, onefile ELF aarch64 | Smoke Xvfb no runner ARM; arquitetura ELF aarch64 verificada | Sem desktop físico ARM |
+| Windows x64 | `windows-latest` — Packaging Windows `51597409261` | ZIP + instalador EXE; PE x86-64 | Smoke `--check` no runner Windows; arquitetura PE x86-64 | GUI física não validada; sem Authenticode |
+| Windows ARM64 | `windows-11-arm` — Windows ARM64 `51597418333` | ZIP nativo; PE ARM64 | `--check` nativo no runner ARM64; arquitetura PE ARM64 | GUI física não validada; sem Authenticode |
+| macOS ARM64 | `macos-15` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O arm64 | `--check` no bundle; arquitetura Mach-O arm64 | Sem desktop físico; assinatura ad-hoc |
+| macOS Intel | `macos-15-intel` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O x86_64 | `--check` no bundle; arquitetura Mach-O x86_64 | Sem desktop físico; assinatura ad-hoc |
+| macOS Universal2 | `macos-15` — Packaging macOS `51597413759` | DMG/PKG/ZIP; Mach-O universal2 (x86_64+arm64) | `codesign --verify --strict`; arquitetura universal2 verificada | Sem desktop físico; assinatura ad-hoc |
+| Android | `ubuntu-22.04` — Android `51597422853` | APK/AAB (em execução) | Em acompanhamento | Depende do resultado do run |
+| iOS | `macos-latest` — iOS `51597427474` | IPA (em execução) | Em acompanhamento | Instalação exige assinatura Apple; sem segredos Apple = IPA não assinado |

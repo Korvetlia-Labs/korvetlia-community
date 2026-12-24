@@ -158,6 +158,23 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - **Decisão:** não publicar 0.7.0 (builds multiplataforma não executados, auditoria visual
   fina pendente, Suite sem acesso). Detalhes em `docs/SPRINT7_RELEASE_READINESS.md`.
 
+### Fase final 0.7.0 — validação e release (em andamento)
+- Commits enviados ao `main` remoto (fast-forward): software `3712ead`; website `9f15f6e`.
+- CI remoto `51597387675` (push main): **success** (lint, format, mypy, bandit, pytest com
+  Xvfb, planilha, pip-audit).
+- Builds remotos concluídos com sucesso:
+  - Packaging Linux `51597404346` (x86_64 + ARM64)
+  - Packaging Windows `51597409261` (x64)
+  - Windows ARM64 `51597418333` (nativo)
+  - Packaging macOS `51597413759` (arm64, x86_64, universal2)
+- Em execução: Android `51597422853`, iOS `51597427474`.
+- Artefatos baixados/validados localmente: Linux x86_64 TAR.GZ/AppImage/onefile `--check`
+  schema 10; migração v9→v10 com binário empacotado; backup/restauração; wheel/sdist em
+  instalação isolada; arquiteturas ELF/PE/Mach-O verificadas; SBOM e planilhas regenerados.
+- Checklist: `docs/RELEASE_CHECKLIST_v0.7.0.md`; notas: `docs/RELEASE_NOTES_v0.7.0.md`.
+- Próximo passo: anexar Android/iOS quando concluírem, gerar `SHA256SUMS.txt` final, publicar
+  tag/release `v0.7.0`, rodar `verify-release.yml`, atualizar `releases.js` do site e validar links.
+
 ## Decisões arquiteturais
 
 - **Thread safety:** lock `RLock` por `Database`, com proxy que embrulha cursores; operações
