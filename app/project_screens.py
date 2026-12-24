@@ -70,9 +70,7 @@ class ProjectsScreen(BaseScreen):
                 f"{p['number']} — {p['name']} ({p.get('party_name') or 'sem cliente'}) — "
                 f"{enum_label('project_status', p['status'])} — {format_brl(p['budget_cents'])}"
             )
-            self.list_box.add_widget(
-                action_button(text, partial(lambda *_x, pid=p["id"], t=text: self._select_project(pid, t)))
-            )
+            self.list_box.add_widget(action_button(text, partial(lambda *_x, pid=p["id"], t=text: self._select_project(pid, t))))
             if p["id"] == self.selected_project:
                 for task in self.app.services.projects.get_project(p["id"])["tasks"]:
                     done = "✓ " if task["done"] else "• "
@@ -166,9 +164,7 @@ class InventoryScreen(BaseScreen):
         for prod in self.app.services.catalog.list_products(kind="product"):
             inp = text_input("contagem")
             self.count_inputs[prod["id"]] = inp
-            self.box.add_widget(
-                wrap_label(f"{prod['sku']} — {prod['name']} (sistema: {format_qty(prod['stock_milli'])})", size=sp(13))
-            )
+            self.box.add_widget(wrap_label(f"{prod['sku']} — {prod['name']} (sistema: {format_qty(prod['stock_milli'])})", size=sp(13)))
             self.box.add_widget(inp)
         if not self.count_inputs:
             self.box.add_widget(wrap_label("Nenhum produto com estoque cadastrado.", size=sp(13), color=CURRENT["muted"]))

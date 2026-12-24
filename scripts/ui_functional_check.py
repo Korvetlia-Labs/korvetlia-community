@@ -507,7 +507,6 @@ class FuncApp(KorvetliaApp):
         check("restaurado" in s.msg.text, f"restaura backup: {s.msg.text}")
         check(not any(p["name"] == "Cliente Importado" for p in self.services.crm.list_parties()), "restauração desfaz a importação")
 
-
     def step_theme_and_keys(self):
         print("\n[Tema e teclado]")
         from kivy.uix.label import Label

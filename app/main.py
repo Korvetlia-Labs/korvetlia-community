@@ -344,9 +344,7 @@ class Shell(BoxLayout):
         bar.add_widget(self.menu_btn)
         self.title_lab = wrap_label("", bold=True, size=sp(13), color=CURRENT["muted"])
         bar.add_widget(self.title_lab)
-        theme_btn = ResponsiveButton(
-            "◐ Tema", on_press=lambda *_: self._toggle_theme(), compact=True, size_hint_x=None, width=dp(84)
-        )
+        theme_btn = ResponsiveButton("◐ Tema", on_press=lambda *_: self._toggle_theme(), compact=True, size_hint_x=None, width=dp(84))
         bar.add_widget(theme_btn)
         return bar
 

@@ -36,6 +36,7 @@ def library_rows() -> list[list]:
         ["Kits", "kit-mei", "Kit MEI — abertura e rotina", "MEI", "Biblioteca → Kits"],
     ]
 
+
 # (nome da aba, cabeçalhos, linhas de exemplo, larguras)
 SHEETS: list[tuple[str, list[str], list[list], list[int]]] = [
     (
@@ -850,9 +851,7 @@ def _to_ods(path: Path) -> Path:
             kind = kinds[j] if j < len(kinds) else "plain"
             is_formula = isinstance(v, str) and v.startswith("=")
             dv = (validations or {}).get(j + 1)
-            row.addElement(
-                _cell(v[1:] if is_formula else v, kind=kind, formula=is_formula, bold=bold_first and j == 0, validation=dv)
-            )
+            row.addElement(_cell(v[1:] if is_formula else v, kind=kind, formula=is_formula, bold=bold_first and j == 0, validation=dv))
         return row
 
     # validações de lista por célula (ODS 1.3: content-validation-name no próprio cell)
@@ -877,9 +876,7 @@ def _to_ods(path: Path) -> Path:
         header_rows.addElement(_header_row(headers))
         table.addElement(header_rows)
         for row in rows:
-            table.addElement(
-                _data_row(row, _row_kinds(headers, row), bold_first=name in READ_SHEETS, validations=sheet_validations)
-            )
+            table.addElement(_data_row(row, _row_kinds(headers, row), bold_first=name in READ_SHEETS, validations=sheet_validations))
         if name == "Fluxo_Caixa":
             kinds = [_col_kind(h) for h in headers]
             for r in range(5, 1001):

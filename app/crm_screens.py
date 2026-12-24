@@ -82,10 +82,7 @@ class ActivitiesScreen(BaseScreen):
         for a in activities:
             mark = "✓ " if a["done"] else "• "
             due = f" — vence {a['due_date']}" if a.get("due_date") else ""
-            text = (
-                f"{mark}[{enum_label('activity_kind', a['kind'])}] {a['title']}"
-                f" ({a.get('party_name') or 'sem cliente'}){due}"
-            )
+            text = f"{mark}[{enum_label('activity_kind', a['kind'])}] {a['title']} ({a.get('party_name') or 'sem cliente'}){due}"
             self.list_box.add_widget(action_button(text, partial(lambda *_x, aid=a["id"], t=text: self._select(aid, t))))
 
     def _select(self, aid, text):

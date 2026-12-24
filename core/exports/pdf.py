@@ -96,9 +96,7 @@ def render_pdf(dataset: Dataset, subtitle: str = "") -> bytes:
         x = MARGIN
         for i, cell_lines in enumerate(lines):
             for j, line in enumerate(cell_lines):
-                ops.append(
-                    f"BT /F2 {FONT_SIZE} Tf 0.05 0.2 0.15 rg {x + 3} {y - LEADING * (j + 1) + 1} Td ({_escape(line)}) Tj ET"
-                )
+                ops.append(f"BT /F2 {FONT_SIZE} Tf 0.05 0.2 0.15 rg {x + 3} {y - LEADING * (j + 1) + 1} Td ({_escape(line)}) Tj ET")
             x += widths[i]
         y -= height
         ops.append(f"0.55 0.62 0.58 RG 0.6 w {MARGIN} {y} m {MARGIN + usable} {y} l S")
@@ -113,9 +111,7 @@ def render_pdf(dataset: Dataset, subtitle: str = "") -> bytes:
         x = MARGIN
         for i, cell_lines in enumerate(lines):
             for j, line in enumerate(cell_lines):
-                ops.append(
-                    f"BT /F1 {FONT_SIZE} Tf 0.1 0.13 0.12 rg {x + 3} {y - LEADING * (j + 1) + 1} Td ({_escape(line)}) Tj ET"
-                )
+                ops.append(f"BT /F1 {FONT_SIZE} Tf 0.1 0.13 0.12 rg {x + 3} {y - LEADING * (j + 1) + 1} Td ({_escape(line)}) Tj ET")
             x += widths[i]
         y -= height
         ops.append(f"0.85 0.88 0.86 RG 0.4 w {MARGIN} {y} m {MARGIN + usable} {y} l S")
@@ -131,9 +127,7 @@ def render_pdf(dataset: Dataset, subtitle: str = "") -> bytes:
     pages.append(ops)
 
     for index, page in enumerate(pages, start=1):
-        page.append(
-            f"BT /F1 7 Tf 0.45 0.5 0.47 rg {MARGIN} 18 Td (Korvetlia Community  ·  página {index} de {len(pages)}) Tj ET"
-        )
+        page.append(f"BT /F1 7 Tf 0.45 0.5 0.47 rg {MARGIN} 18 Td (Korvetlia Community  ·  página {index} de {len(pages)}) Tj ET")
     return _serialize(["\n".join(page) for page in pages])
 
 

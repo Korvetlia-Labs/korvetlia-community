@@ -112,10 +112,7 @@ def test_api_serializes_concurrent_writes(tmp_path):
         transport = httpx.ASGITransport(app=app)
         async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
             parties = [client.post("/parties", json={"name": f"Concorrente {i}"}) for i in range(10)]
-            entries = [
-                client.post("/finance/entries", json={"direction": "receivable", "amount_cents": 100 + i})
-                for i in range(10)
-            ]
+            entries = [client.post("/finance/entries", json={"direction": "receivable", "amount_cents": 100 + i}) for i in range(10)]
             return await asyncio.gather(*parties, *entries)
 
     responses = asyncio.run(go())

@@ -10,6 +10,7 @@ Falha explicitamente se um binário estiver presente só num dos lados e, ao
 final, verifica com `lipo -archs` que TODO Mach-O do bundle resultante contém
 arm64 e x86_64 (não basta o executável principal).
 """
+
 import filecmp
 import shutil
 import subprocess

@@ -130,7 +130,7 @@ def test_api_token_is_required_when_configured(tmp_path, monkeypatch):
 
 
 def test_csv_export_neutralizes_formula_injection(env, tmp_path):
-    env.crm.create_party("=HYPERLINK(\"http://mal\")", kind="customer")
+    env.crm.create_party('=HYPERLINK("http://mal")', kind="customer")
     dest = tmp_path / "parties.csv"
     env.import_export.export_csv("parties", dest)
     line = [row for row in dest.read_text(encoding="utf-8-sig").splitlines() if "HYPERLINK" in row][0]
@@ -214,9 +214,7 @@ def test_failed_migration_restores_previous_schema(tmp_path, monkeypatch):
     mig = tmp_path / "migrations"
     mig.mkdir()
     (mig / "001_ok.sql").write_text(
-        "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);"
-        "INSERT INTO meta VALUES('schema_version','1');"
-        "CREATE TABLE t(x);",
+        "CREATE TABLE meta(key TEXT PRIMARY KEY, value TEXT);INSERT INTO meta VALUES('schema_version','1');CREATE TABLE t(x);",
         encoding="utf-8",
     )
     (mig / "002_bad.sql").write_text("CREATE TABLE u(y); INSERT INTO inexistente VALUES(1);", encoding="utf-8")

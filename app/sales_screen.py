@@ -22,9 +22,7 @@ class SalesScreen(BaseScreen):
         self.selected_sale = None
         self.party_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
         self.prod_spin = selector(text="(carregando…)", size_hint_y=None, height=dp(40))
-        self.kind_spin = selector(
-            text=enum_label("sale_kind", "sale"), values=choices("sale_kind"), size_hint_y=None, height=dp(40)
-        )
+        self.kind_spin = selector(text=enum_label("sale_kind", "sale"), values=choices("sale_kind"), size_hint_y=None, height=dp(40))
         self.qty_inp = text_input("Quantidade (ex.: 2 ou 1,5)")
         self.due_inp = text_input("Vencimento do recebível ao confirmar (AAAA-MM-DD, opcional)")
         self.seller_spin = selector(text="(sem vendedor)", size_hint_y=None, height=dp(40))

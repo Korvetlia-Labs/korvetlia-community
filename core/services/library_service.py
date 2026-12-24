@@ -187,9 +187,7 @@ class LibraryService:
         if not item:
             raise ValueError("item não encontrado na biblioteca")
         content = self.get_content(kind, item_id)
-        return self._create_user_template(
-            kind, item_id, name or f"{item['name']} (cópia)", item.get("category", ""), content
-        )
+        return self._create_user_template(kind, item_id, name or f"{item['name']} (cópia)", item.get("category", ""), content)
 
     def duplicate_user_template(self, uid: str, name: str = "") -> str:
         src = self.get_user_template(uid)
@@ -231,9 +229,7 @@ class LibraryService:
             raise ValueError("conteúdo do template é obrigatório")
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.conn:
-            self.conn.execute(
-                f"UPDATE user_templates SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?", (*fields.values(), uid)
-            )
+            self.conn.execute(f"UPDATE user_templates SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?", (*fields.values(), uid))
             self.db.audit("user_template", uid, "update", list(fields))
 
     def delete_user_template(self, uid: str) -> None:

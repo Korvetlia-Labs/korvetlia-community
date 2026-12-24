@@ -7,9 +7,7 @@ from app.markdown_doc import parse_markdown
 
 
 def test_headings_quotes_and_paragraphs():
-    blocks = parse_markdown(
-        "# Título\n\n> **Finalidade:** testar\n> **Licença:** MIT\n\nTexto simples com **negrito** e `código`.\n"
-    )
+    blocks = parse_markdown("# Título\n\n> **Finalidade:** testar\n> **Licença:** MIT\n\nTexto simples com **negrito** e `código`.\n")
     kinds = [b["kind"] for b in blocks]
     assert kinds == ["heading", "quote", "quote", "paragraph"]
     assert blocks[0] == {"kind": "heading", "level": 1, "text": "Título"}
@@ -38,14 +36,7 @@ def test_lists_checkboxes_and_rules():
 
 
 def test_table_parsing_handles_escaped_pipes_and_alignment():
-    md = (
-        "| Item | Valor (R$) |\n"
-        "|:---|---:|\n"
-        "| Receita | 100,00 |\n"
-        "| **Total** | **100,00** |\n"
-        "\n"
-        "Depois.\n"
-    )
+    md = "| Item | Valor (R$) |\n|:---|---:|\n| Receita | 100,00 |\n| **Total** | **100,00** |\n\nDepois.\n"
     blocks = parse_markdown(md)
     assert blocks[0] == {
         "kind": "table",

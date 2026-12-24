@@ -561,9 +561,7 @@ class SettingsScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Configurações, dados e backup", **kw)
         self.msg = message_label()
-        self.theme_spinner = selector(
-            text=enum_label("theme", app.theme_name), values=choices("theme"), size_hint_y=None, height=dp(42)
-        )
+        self.theme_spinner = selector(text=enum_label("theme", app.theme_name), values=choices("theme"), size_hint_y=None, height=dp(42))
         theme_row = FieldRow("Tema:", self.theme_spinner)
         self.add(theme_row)
         self.add(
@@ -652,9 +650,7 @@ class SettingsScreen(BaseScreen):
     def _apply_import(self):
         try:
             entity = normalize_choice("import_entity", self.import_entity.text, default="parties")
-            rep = self.app.services.import_export.apply_import(
-                entity, self.import_path.text.strip(), skip_duplicates=True
-            )
+            rep = self.app.services.import_export.apply_import(entity, self.import_path.text.strip(), skip_duplicates=True)
             self.msg.text = f"Importado: {rep['inserted']} registro(s); {rep['skipped_duplicates']} duplicado(s) ignorado(s)."
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
@@ -699,9 +695,7 @@ class SettingsScreen(BaseScreen):
             safety = self._dir() / f"pre-restore-{datetime.now():%Y%m%d-%H%M%S}.zip"
             self.app.services.import_export.export_backup_zip(safety)
             manifest = self.app.services.import_export.restore_backup_zip(path)
-            self.msg.text = (
-                f"Backup restaurado (esquema {manifest.get('schema_version')}). Cópia do estado anterior: {safety}"
-            )
+            self.msg.text = f"Backup restaurado (esquema {manifest.get('schema_version')}). Cópia do estado anterior: {safety}"
         except Exception as exc:
             self.msg.text = f"Erro: {exc}"
 
@@ -731,8 +725,7 @@ def build_party_screen(app):
             ("notes", "Observações", ""),
         ],
         loader=lambda a, s: [
-            {**r, "_id": r["id"], "kind": enum_label("party_kind", r["kind"])}
-            for r in a.services.crm.list_parties(search=s)
+            {**r, "_id": r["id"], "kind": enum_label("party_kind", r["kind"])} for r in a.services.crm.list_parties(search=s)
         ],
         saver=save,
         formatter=lambda r: f"{r['name']} — {r['kind']} — {r.get('document', '')} — {r.get('email', '')}",

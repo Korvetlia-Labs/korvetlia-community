@@ -70,7 +70,9 @@ def accounts(services) -> Dataset:
             }
         )
     return _from_rows(
-        "Contas financeiras", rows, columns=["name", "kind", "opening_balance_cents", "balance_cents"],
+        "Contas financeiras",
+        rows,
+        columns=["name", "kind", "opening_balance_cents", "balance_cents"],
         kinds={"opening_balance_cents": "money", "balance_cents": "money"},
     )
 

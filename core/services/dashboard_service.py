@@ -62,8 +62,7 @@ class DashboardService:
             "products_count": self._sum("SELECT COUNT(*) FROM products WHERE active=1"),
             "open_opportunities": self._sum("SELECT COUNT(*) FROM opportunities WHERE status='open'"),
             "low_stock_count": self._sum(
-                "SELECT COUNT(*) FROM products WHERE kind='product' AND active=1 "
-                "AND min_stock_milli > 0 AND stock_milli <= min_stock_milli"
+                "SELECT COUNT(*) FROM products WHERE kind='product' AND active=1 AND min_stock_milli > 0 AND stock_milli <= min_stock_milli"
             ),
         }
 

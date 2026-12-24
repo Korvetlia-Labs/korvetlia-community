@@ -8,6 +8,7 @@ Uso (ferramenta de build, não é dependência de runtime):
 Os originais nunca são modificados; somente redimensionamentos são gerados,
 preservando proporções e transparência.
 """
+
 from pathlib import Path
 
 from PIL import Image

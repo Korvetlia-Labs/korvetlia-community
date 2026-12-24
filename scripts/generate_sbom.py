@@ -90,12 +90,7 @@ def _component(dist: metadata.Distribution) -> dict:
         "purl": f"pkg:pypi/{_norm(name)}@{dist.version}",
         "scope": "required",
     }
-    license_field = (
-        LICENSE_OVERRIDES.get(_norm(name))
-        or dist.metadata.get("License-Expression")
-        or dist.metadata.get("License")
-        or ""
-    )
+    license_field = LICENSE_OVERRIDES.get(_norm(name)) or dist.metadata.get("License-Expression") or dist.metadata.get("License") or ""
     if not license_field:
         classifiers = [c for c in (dist.metadata.get_all("Classifier") or []) if c.startswith("License ::")]
         cleaned = [" / ".join(c.split(" :: ")[1:]) for c in classifiers]

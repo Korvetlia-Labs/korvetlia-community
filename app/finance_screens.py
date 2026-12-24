@@ -33,9 +33,7 @@ class StatementScreen(BaseScreen):
         self.accounts = app.services.finance.list_accounts()
         names = [a["name"] for a in self.accounts] or ["(nenhuma conta)"]
         self.acc_spin = selector(text=names[0], values=names, size_hint_y=None, height=dp(40))
-        self.filter_spin = selector(
-            text="Não conciliados", values=["Não conciliados", "Todos"], size_hint_y=None, height=dp(40)
-        )
+        self.filter_spin = selector(text="Não conciliados", values=["Não conciliados", "Todos"], size_hint_y=None, height=dp(40))
         self.add(_row("Conta:", self.acc_spin))
         self.add(_row("Filtro:", self.filter_spin))
         self.add(
