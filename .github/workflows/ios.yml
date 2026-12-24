@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-latest
+    runs-on: macos-15-intel  # pool x86_64 disponível; Xcode cross-compila device ARM64
     timeout-minutes: 150
     env:
       # `secrets` não pode ser usado em `if:`; resolve a presença dos segredos aqui.
