@@ -10,7 +10,7 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
   publicada com 30 artefatos + `SHA256SUMS.txt` e `verify-release.yml` aprovado.
 - `korvetlia-community-website`: `main` em `171b35f`, sincronizado com `origin`; publicado em
   https://korvetlia-labs.github.io/korvetlia-community-website/ com downloads v0.7.0.
-- Alterações da v0.8.0 ainda **não commitadas** no software e no website (ver `git status`).
+- Alterações da v0.8.0 commitadas e enviadas: software `08583e4` e website `1e47768` (branch `main`).
 - Identidade Git local: `Jonathan de Brito <258506052+JonaDeBritoLabs@users.noreply.github.com>`.
 
 ## Concluído
@@ -60,7 +60,8 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - `scripts/ui_layout_audit.py` e `scripts/ui_popup_audit.py`: 0 problemas.
 - mypy: sem erros em 61 arquivos; Bandit: 0 achados (0 High/Medium/Low); pip-audit: sem vulnerabilidades conhecidas.
 - Ruff check e format: limpos (191 arquivos formatados).
-- Website: `npm run build` concluiu 6 páginas Astro.
+- Website: `npm run build` concluiu 6 páginas Astro; deploy GitHub Pages e CI do software aprovados
+  (runs `51613672560` e `51613676672`, ambos `success`).
 - Capturas reais regeneradas em `docs/screenshots/` e `support.png` copiado para o website.
 
 ## Próximas tarefas (retomada)
