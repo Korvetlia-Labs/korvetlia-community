@@ -184,8 +184,12 @@ Este arquivo é o ponto de retomada: leia-o antes de continuar.
 - Runs de empacotamento disparados pela tag `v0.7.0` (redundantes, apenas artifacts do Actions):
   Packaging Linux `51602152726` success; Packaging Windows `51602152572` success; Packaging
   macOS `51602152521`, Android `51602152584`, Windows ARM64 `51602152695` em andamento.
-- Próximo passo: acompanhar os runs da tag até concluir; continuar expansão funcional (próximo
-  ciclo pós-0.7.0).
+- Website deploy `51603094778`: **success** (GitHub Pages); página pública e download 200 com v0.7.0.
+- CI pós-docs `51603089241`: **success**.
+- Runs da tag ainda em andamento (redundantes, apenas artifacts do Actions): Packaging macOS
+  `51602152521`, Android `51602152584`, Windows ARM64 `51602152695`.
+- **Próximo passo:** acompanhar os runs da tag até concluir e iniciar o próximo ciclo de expansão
+  funcional pós-0.7.0 (ex.: campos personalizados, notificações locais, recorrências editáveis).
 
 ## Decisões arquiteturais
 

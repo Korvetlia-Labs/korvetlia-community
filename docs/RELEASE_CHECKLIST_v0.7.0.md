@@ -39,4 +39,4 @@
 - [x] Tag `v0.7.0` criada e enviada em `cfc6203` (tags anteriores preservadas; sem force push)
 - [x] Release publicada com 31 arquivos (30 artefatos + SHA256SUMS.txt): https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.7.0
 - [x] `verify-release.yml` executado com sucesso (run 51602920323: assets baixados e checksums/cobertura conferidos)
-- [x] Website atualizado (`releases.js` v0.7.0), build Astro OK e 32 links de download verificados (todos 200/302)
+- [x] Website atualizado (`releases.js` v0.7.0), build Astro OK, deploy GitHub Pages `51603094778` success e 32 links de download verificados (todos 200/302); página pública 200 com v0.7.0
