@@ -25,5 +25,5 @@
 ## Decisão de release
 **Não publicar release 0.7.0 ainda.** Motivos objetivos: builds multiplataforma não foram
 executados/validados nesta sessão; Sprint 6 tem pendência de auditoria visual em display
-real; Suite sem acesso para paridade. A base está pronta para CI/empacotamento quando os
+real. A base está pronta para CI/empacotamento quando os
 runners forem acionados e os critérios forem confirmados.

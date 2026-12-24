@@ -44,9 +44,11 @@ from core.repositories.database import Database
 from core.services import (
     AuditService,
     AuthService,
+    AutomationService,
     CatalogService,
     ContractService,
     CrmService,
+    CustomFieldService,
     DashboardService,
     DocumentService,
     FinanceService,
@@ -57,6 +59,7 @@ from core.services import (
     ProposalService,
     PurchaseService,
     SalesService,
+    SupportService,
 )
 
 
@@ -577,6 +580,96 @@ class CostCenterIn(BaseModel):
     department_id: str | None = None
 
 
+class CustomFieldIn(BaseModel):
+    entity_type: str
+    key: str = ""
+    name: str
+    field_type: str = "text"
+    options: list[str] = []
+    required: bool = False
+    position: int = 0
+
+
+class CustomFieldUpdateIn(BaseModel):
+    name: str | None = None
+    options: list[str] | None = None
+    required: bool | None = None
+    active: bool | None = None
+    position: int | None = None
+
+
+class CustomValuesIn(BaseModel):
+    values: dict[str, Any]
+
+
+class TicketIn(BaseModel):
+    subject: str
+    party_id: str | None = None
+    description: str = ""
+    category: str = "geral"
+    priority: str = "medium"
+    assignee_user_id: str | None = None
+    due_date: str = ""
+
+
+class TicketUpdateIn(BaseModel):
+    subject: str | None = None
+    description: str | None = None
+    category: str | None = None
+    priority: str | None = None
+    assignee_user_id: str | None = None
+    due_date: str | None = None
+
+
+class TicketInteractionIn(BaseModel):
+    message: str
+    kind: str = "note"
+    actor_user_id: str | None = None
+
+
+class TicketStatusIn(BaseModel):
+    status: str
+    message: str = ""
+
+
+class TicketAssignIn(BaseModel):
+    assignee_user_id: str | None = None
+
+
+class TicketRateIn(BaseModel):
+    score: int
+
+
+class AutomationRuleIn(BaseModel):
+    name: str
+    trigger_event: str
+    action_type: str = "notify"
+    conditions: dict[str, Any] = {}
+    action_config: dict[str, Any] = {}
+    active: bool = True
+
+
+class AutomationRuleUpdateIn(BaseModel):
+    name: str | None = None
+    trigger_event: str | None = None
+    action_type: str | None = None
+    conditions: dict[str, Any] | None = None
+    action_config: dict[str, Any] | None = None
+    active: bool | None = None
+
+
+class AutomationEvaluateIn(BaseModel):
+    today: str = ""
+
+
+class BudgetIn(BaseModel):
+    period: str
+    amount_cents: int
+    cost_center_id: str | None = None
+    category_id: str | None = None
+    notes: str = ""
+
+
 def create_app(db_path: str | None = None) -> FastAPI:
     from core.paths import default_db_path
 
@@ -605,10 +698,13 @@ def create_app(db_path: str | None = None) -> FastAPI:
         "auth": auth,
         "organization": OrganizationService(db),
         "audit": AuditService(db),
+        "custom_fields": CustomFieldService(db),
+        "support": SupportService(db),
+        "automation": AutomationService(db),
     }
     app = FastAPI(
         title="Korvetlia Community API (local)",
-        version="0.7.0",
+        version="0.8.0",
         description="API opcional apenas para localhost. O app desktop não depende dela.",
     )
     app.state.db = db
@@ -1732,6 +1828,156 @@ def create_app(db_path: str | None = None) -> FastAPI:
     @app.get("/finance/closings/{period}/checklist")
     def finance_closing_checklist(period: str):
         return services["finance"].closing_checklist(period)
+
+    # -- campos personalizados (v0.8.0) -----------------------------------------
+    @app.post("/custom-fields/definitions", status_code=201)
+    def custom_field_create(body: CustomFieldIn):
+        fid = services["custom_fields"].create_definition(
+            body.entity_type,
+            body.key,
+            body.name,
+            body.field_type,
+            body.options,
+            body.required,
+            body.position,
+        )
+        return services["custom_fields"].get_definition(fid)
+
+    @app.get("/custom-fields/definitions")
+    def custom_field_list(entity_type: str | None = None, include_inactive: bool = False):
+        return services["custom_fields"].list_definitions(entity_type, include_inactive)
+
+    @app.patch("/custom-fields/definitions/{field_id}")
+    def custom_field_update(field_id: str, body: CustomFieldUpdateIn):
+        services["custom_fields"].update_definition(field_id, **body.model_dump(exclude_none=True))
+        return services["custom_fields"].get_definition(field_id)
+
+    @app.delete("/custom-fields/definitions/{field_id}", status_code=204)
+    def custom_field_delete(field_id: str):
+        services["custom_fields"].delete_definition(field_id)
+
+    @app.get("/custom-fields/values/{entity_type}/{entity_id}")
+    def custom_field_values(entity_type: str, entity_id: str):
+        return services["custom_fields"].get_values(entity_type, entity_id)
+
+    @app.put("/custom-fields/values/{entity_type}/{entity_id}")
+    def custom_field_values_set(entity_type: str, entity_id: str, body: CustomValuesIn):
+        return services["custom_fields"].set_values(entity_type, entity_id, body.values)
+
+    # -- atendimento / chamados (v0.8.0) ----------------------------------------
+    @app.post("/support/tickets", status_code=201)
+    def ticket_create(body: TicketIn):
+        tid = services["support"].create_ticket(**body.model_dump())
+        return services["support"].get_ticket(tid)
+
+    @app.get("/support/tickets")
+    def ticket_list(
+        status: str | None = None,
+        priority: str | None = None,
+        party_id: str | None = None,
+        assignee_user_id: str | None = None,
+        overdue_only: bool = False,
+        today: str = "",
+    ):
+        return services["support"].list_tickets(status, priority, party_id, assignee_user_id, overdue_only, today)
+
+    @app.get("/support/tickets/{ticket_id}")
+    def ticket_get(ticket_id: str):
+        ticket = services["support"].get_ticket(ticket_id)
+        if not ticket:
+            raise HTTPException(status_code=404, detail="chamado não encontrado")
+        return ticket
+
+    @app.patch("/support/tickets/{ticket_id}")
+    def ticket_update(ticket_id: str, body: TicketUpdateIn):
+        services["support"].update_ticket(ticket_id, **body.model_dump(exclude_unset=True))
+        return services["support"].get_ticket(ticket_id)
+
+    @app.post("/support/tickets/{ticket_id}/interactions", status_code=201)
+    def ticket_interaction(ticket_id: str, body: TicketInteractionIn):
+        iid = services["support"].add_interaction(ticket_id, body.message, body.kind, body.actor_user_id)
+        return {"id": iid}
+
+    @app.post("/support/tickets/{ticket_id}/status")
+    def ticket_status(ticket_id: str, body: TicketStatusIn):
+        services["support"].change_status(ticket_id, body.status, body.message)
+        return services["support"].get_ticket(ticket_id)
+
+    @app.post("/support/tickets/{ticket_id}/assign")
+    def ticket_assign(ticket_id: str, body: TicketAssignIn):
+        services["support"].assign_ticket(ticket_id, body.assignee_user_id)
+        return services["support"].get_ticket(ticket_id)
+
+    @app.post("/support/tickets/{ticket_id}/rate")
+    def ticket_rate(ticket_id: str, body: TicketRateIn):
+        services["support"].rate_ticket(ticket_id, body.score)
+        return services["support"].get_ticket(ticket_id)
+
+    @app.get("/support/metrics")
+    def ticket_metrics(today: str = ""):
+        return services["support"].ticket_metrics(today)
+
+    # -- automações, notificações e agenda (v0.8.0) -----------------------------
+    @app.post("/automation/rules", status_code=201)
+    def automation_create(body: AutomationRuleIn):
+        rid = services["automation"].create_rule(**body.model_dump())
+        return services["automation"].get_rule(rid)
+
+    @app.get("/automation/rules")
+    def automation_list(include_inactive: bool = False):
+        return services["automation"].list_rules(include_inactive)
+
+    @app.patch("/automation/rules/{rule_id}")
+    def automation_update(rule_id: str, body: AutomationRuleUpdateIn):
+        services["automation"].update_rule(rule_id, **body.model_dump(exclude_unset=True))
+        return services["automation"].get_rule(rule_id)
+
+    @app.delete("/automation/rules/{rule_id}", status_code=204)
+    def automation_delete(rule_id: str):
+        services["automation"].delete_rule(rule_id)
+
+    @app.post("/automation/evaluate")
+    def automation_evaluate(body: AutomationEvaluateIn | None = None):
+        return services["automation"].evaluate_all(body.today if body else "")
+
+    @app.get("/automation/runs")
+    def automation_runs(rule_id: str | None = None, limit: int = 100):
+        return services["automation"].list_runs(rule_id, limit)
+
+    @app.get("/notifications")
+    def notifications_list(unread_only: bool = False, limit: int = 100):
+        return services["automation"].list_notifications(unread_only, limit)
+
+    @app.post("/notifications/{notification_id}/read")
+    def notification_read(notification_id: str):
+        services["automation"].mark_notification_read(notification_id)
+        return {"status": "read"}
+
+    @app.post("/notifications/read-all")
+    def notifications_read_all():
+        return {"updated": services["automation"].mark_all_notifications_read()}
+
+    @app.get("/agenda")
+    def agenda(start_date: str, end_date: str, assigned_user_id: str | None = None):
+        return services["automation"].agenda(start_date, end_date, assigned_user_id)
+
+    # -- orçamento financeiro (v0.8.0) ------------------------------------------
+    @app.put("/finance/budgets")
+    def finance_budget_set(body: BudgetIn):
+        bid = services["finance"].set_budget(**body.model_dump())
+        return {"id": bid}
+
+    @app.get("/finance/budgets")
+    def finance_budget_list(period: str | None = None):
+        return services["finance"].list_budgets(period)
+
+    @app.delete("/finance/budgets/{budget_id}", status_code=204)
+    def finance_budget_delete(budget_id: str):
+        services["finance"].delete_budget(budget_id)
+
+    @app.get("/finance/budgets/vs-actual")
+    def finance_budget_vs_actual(period: str):
+        return services["finance"].budget_vs_actual(period)
 
     return app
 

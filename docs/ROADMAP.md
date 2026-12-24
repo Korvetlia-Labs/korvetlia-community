@@ -167,3 +167,39 @@
 - **Critérios de aceitação:** release GitHub publicada apenas após todos os artefatos
   confirmados; site sem promessas de recursos ausentes.
 - **Riscos:** certificados iOS e credenciais externas; registrar bloqueios sem parar o restante.
+
+
+---
+
+## v0.8.0 — Expansão empresarial (EM DESENVOLVIMENTO — 2026-12-24)
+
+Prioridade P0–P4. Entregue nesta etapa (esquema 11, aditivo e retrocompatível):
+
+- [x] **P0/P1 — Banco e integridade:** migração `011_enterprise_expansion.sql` com tabelas,
+  índices, permissões por papel e teste de migração 10→11 preservando dados.
+- [x] **P1 — Campos personalizados:** definições por empresa/entidade com validação de tipos,
+  obrigatoriedade, opções e proteção contra exclusão de campo em uso.
+- [x] **P2 — Atendimento:** chamados, interações, prazos, status, satisfação e indicadores.
+- [x] **P2 — Automações e notificações locais:** gatilhos, ações, deduplicação, histórico e
+  execução sob demanda sem rede.
+- [x] **P2 — Agenda integrada:** visão por intervalo consolidando atividades, tarefas,
+  títulos, contratos e chamados.
+- [x] **P3 — Orçamento financeiro gerencial:** planejado × realizado por período, centro de
+  custo e categoria (rótulo gerencial explícito).
+- [x] **P3 — API local:** endpoints versionados reutilizando os serviços centrais.
+- [x] **P4 — Interface e marca:** tela empresarial funcional, logo oficial com tipografia e
+  capturas reais atualizadas.
+- [x] **P4 — Exportação:** novos conjuntos no exportador universal ODS/XLSX/CSV/PDF/MD/JSON.
+- [ ] **P4 — Release:** builds multiplataforma, validação de artefatos, tag/release no GitHub
+  e publicação do website (pendente de validação completa; não declarar publicado antes).
+
+Próximos ciclos v0.8.x/v0.9 (especificados, não implementados):
+
+- [ ] Comissões configuráveis por produto/categoria/vendedor e estorno em cancelamento.
+- [ ] PDV local com abertura/fechamento de caixa, sangria/suprimento e múltiplas formas.
+- [ ] Ordens de serviço com checklists, materiais/peças e faturamento gerencial.
+- [ ] Patrimônio com depreciação gerencial e inventário patrimonial.
+- [ ] Campos personalizados visíveis em formulários de CRM/produto/contrato e filtros salvos.
+- [ ] Relatórios configuráveis/personalizáveis e painéis por perfil de usuário.
+- [ ] Criptografia opcional de backups com gestão local de chaves.
+- [ ] Pesquisa global e detecção/mesclagem controlada de duplicados.

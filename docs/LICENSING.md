@@ -12,11 +12,10 @@
 - Dependências de terceiros mantêm suas próprias licenças (`THIRD_PARTY_NOTICES.md`);
   nenhuma licença de terceiro é reclassificada como MIT sem comprovação.
 
-## Separação entre projetos
+## Identidade e repositórios
 
-- **Korvetlia Suite** é um produto separado, proprietário e privado do proprietário.
-  Nenhum código, material ou ativo do Suite está neste repositório, e o modelo comercial
-  do Suite **não** é aplicado automaticamente ao Community.
+- O **Korvetlia Community** possui código, documentação, identidade e governança próprios,
+  sob licença MIT.
 - **Korvetlia Community Website** é um repositório separado, também público, com sua
   própria licença/identidade.
 - A marca e o nome **Korvetlia** identificam a família de produtos; a licença MIT do
@@ -38,6 +37,6 @@ e gratuito**, sem funcionalidades reservadas.
 
 ## O que não é feito
 
-- Não há código proprietário do Suite no Community.
+- Não há código proprietário ou componente fechado neste repositório.
 - Não há reclassificação de material de terceiros como MIT.
 - Não há assinatura, chave de ativação ou verificação de licença em runtime.

@@ -5,9 +5,11 @@ from core.repositories.database import Database
 from core.services import (
     AuditService,
     AuthService,
+    AutomationService,
     CatalogService,
     ContractService,
     CrmService,
+    CustomFieldService,
     DashboardService,
     DocumentService,
     FinanceService,
@@ -19,6 +21,7 @@ from core.services import (
     ProposalService,
     PurchaseService,
     SalesService,
+    SupportService,
 )
 
 
@@ -41,6 +44,9 @@ class Env:
         self.auth = AuthService(self.db)
         self.organization = OrganizationService(self.db)
         self.audit = AuditService(self.db)
+        self.custom_fields = CustomFieldService(self.db)
+        self.support = SupportService(self.db)
+        self.automation = AutomationService(self.db)
         self.account = self.finance.list_accounts()[0]["id"]
 
 

@@ -85,7 +85,7 @@ class _LockedConnection:
 
 
 MIGRATIONS_DIR = data_path("schema", "migrations")
-SCHEMA_VERSION = 10
+SCHEMA_VERSION = 11
 
 
 def new_id() -> str:

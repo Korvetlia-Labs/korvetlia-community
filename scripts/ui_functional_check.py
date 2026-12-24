@@ -80,6 +80,7 @@ class FuncApp(KorvetliaApp):
             self.step_sales()
             self.step_finance()
             self.step_activities()
+            self.step_support()
             self.step_contracts()
             self.step_projects()
             self.step_inventory()
@@ -190,6 +191,52 @@ class FuncApp(KorvetliaApp):
         s._select(act["id"], act["title"])
         s._complete()
         check(next(a for a in self.services.crm.list_activities() if a["id"] == act["id"])["done"] == 1, "conclui atividade")
+
+    def step_support(self):
+        print("\n[Atendimento, automações e orçamento]")
+        s = self.go("support")
+        s.ticket_subject.text = "Chamado UI"
+        s.ticket_desc.text = "Aberto pelo teste funcional"
+        s.ticket_priority.text = "Alta"
+        s.ticket_due.text = "2026-12-30"
+        s._create_ticket()
+        ticket = [t for t in self.services.support.list_tickets() if t["subject"] == "Chamado UI"][0]
+        check(ticket["priority"] == "high", "abre chamado")
+        s._select_ticket(ticket["id"], ticket["number"])
+        before = len(self.services.support.get_ticket(ticket["id"])["interactions"])
+        s.interaction_inp.text = "Interação UI"
+        s._interact()
+        after = len(self.services.support.get_ticket(ticket["id"])["interactions"])
+        check(after == before + 1, "adiciona interação ao chamado")
+        s._ticket_status("resolved")
+        check(self.services.support.get_ticket(ticket["id"])["status"] == "resolved", "resolve chamado")
+
+        s.rule_name.text = "Regra UI estoque baixo"
+        s.rule_trigger.text = "Estoque baixo"
+        s.rule_action.text = "Notificar"
+        s.rule_days.text = ""
+        s._create_rule()
+        rule = [r for r in self.services.automation.list_rules() if r["name"] == "Regra UI estoque baixo"][0]
+        check(rule["trigger_event"] == "low_stock", "cria automação")
+        s._evaluate()
+        runs = self.services.automation.list_runs(rule["id"])
+        check(len(runs) == 1, "executa automação e registra histórico")
+        s._read_all()
+
+        s.budget_period.text = "2026-12"
+        s.budget_amount.text = "100,00"
+        s.budget_notes.text = "Orçamento UI"
+        s._save_budget()
+        budget = self.services.finance.list_budgets("2026-12")[0]
+        check(budget["amount_cents"] == 10000, "salva orçamento gerencial")
+        s._budget_report()
+        check("orçado" in s.budget_label.text, "exibe planejado × realizado")
+
+        self.services.crm.log_activity("Agenda UI", due_date="2026-12-30")
+        s.agenda_start.text = "2026-12-30"
+        s.agenda_end.text = "2026-12-30"
+        s._load_agenda()
+        check("Agenda UI" in s.agenda_label.text, "carrega agenda")
 
     def step_contracts(self):
         print("\n[Contratos]")

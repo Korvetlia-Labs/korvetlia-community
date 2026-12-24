@@ -158,3 +158,33 @@ curl -s -H "X-Korvetlia-Token: $KORVETLIA_API_TOKEN" http://127.0.0.1:8765/parti
 
 Erros de validação retornam 422 com a mensagem do serviço; entradas inexistentes
 (chaves estrangeiras) também são mapeadas para 422.
+
+
+## v0.8.0 — campos personalizados, atendimento, automações e orçamento
+
+| Método | Rota | Descrição |
+|---|---|---|
+| POST/GET | `/custom-fields/definitions` | Cria/lista definições (`entity_type`, `key`, `name`, `field_type`, `options`, `required`, `position`) |
+| PATCH/DELETE | `/custom-fields/definitions/{id}` | Atualiza/exclui definição (exclusão bloqueada se houver valores) |
+| GET/PUT | `/custom-fields/values/{entity_type}/{entity_id}` | Consulta/define valores validados da entidade |
+| POST/GET | `/support/tickets` | Abre/lista chamados (filtros `status`, `priority`, `party_id`, `assignee_user_id`, `overdue_only`, `today`) |
+| GET/PATCH | `/support/tickets/{id}` | Consulta/atualiza chamado |
+| POST | `/support/tickets/{id}/interactions` | Adiciona nota/resposta (`kind`: note/reply/status/assignment/resolution) |
+| POST | `/support/tickets/{id}/status` | Altera status (`open`, `in_progress`, `waiting`, `resolved`, `closed`, `cancelled`) |
+| POST | `/support/tickets/{id}/assign` | Atribui responsável |
+| POST | `/support/tickets/{id}/rate` | Avaliação de satisfação (0–5) |
+| GET | `/support/metrics` | Indicadores reais (total, status, prioridade, vencidos, tempo médio, satisfação) |
+| POST/GET | `/automation/rules` | Cria/lista regras (`trigger_event`, `action_type`, `conditions`, `action_config`, `active`) |
+| PATCH/DELETE | `/automation/rules/{id}` | Atualiza/exclui regra |
+| POST | `/automation/evaluate` | Executa todas as regras ativas para a data informada (ou hoje) |
+| GET | `/automation/runs` | Histórico de execuções (filtro `rule_id`, `limit`) |
+| GET | `/notifications` | Lista notificações (`unread_only`, `limit`) |
+| POST | `/notifications/{id}/read` | Marca uma notificação como lida |
+| POST | `/notifications/read-all` | Marca todas as notificações como lidas |
+| GET | `/agenda?start_date=&end_date=&assigned_user_id=` | Agenda consolidada do intervalo |
+| PUT/GET | `/finance/budgets` | Salva/lista orçamentos gerenciais (`period`, `amount_cents`, `cost_center_id`, `category_id`, `notes`) |
+| DELETE | `/finance/budgets/{id}` | Exclui orçamento |
+| GET | `/finance/budgets/vs-actual?period=` | Comparativo planejado × realizado (gerencial) |
+
+Os endpoints exigem sessão e permissões `customfields:*`, `support:*`, `automation:*` ou
+`finance:*` conforme a operação; sem usuários cadastrados mantém o modo compatibilidade.

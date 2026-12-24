@@ -13,8 +13,10 @@ from __future__ import annotations
 
 from kivy.graphics import Color, Line, Rectangle
 from kivy.metrics import dp, sp
+from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
@@ -22,6 +24,7 @@ from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
 from app.theme import CURRENT, DANGER, PRIMARY, SPACE, TYPE
+from core.paths import data_path
 
 # Limiares de largura (dp) usados pelo shell e pelos componentes.
 NARROW = dp(680)  # abaixo disso a barra lateral some (menu popup)
@@ -385,3 +388,27 @@ class EmptyState(Card):
         self.add_widget(wrap_label(title, bold=True, size=sp(TYPE["body"]), color=CURRENT["text"]))
         if hint:
             self.add_widget(wrap_label(hint, size=sp(TYPE["small"]), color=CURRENT["muted"]))
+
+
+def brand_logo_path():
+    """Caminho da logo oficial com tipografia (asset versionado)."""
+    return data_path("assets", "brand", "optimized", "logo-com-tipografia.png")
+
+
+class BrandLogo(AnchorLayout):
+    """Logo oficial com tipografia, centralizada e proporcional (fallback textual se ausente)."""
+
+    def __init__(self, height: float | None = None, **kw):
+        logo_h = height or dp(96)
+        super().__init__(anchor_x="center", anchor_y="center", size_hint_y=None, height=logo_h, **kw)
+        path = brand_logo_path()
+        self.available = path is not None
+        if path is not None:
+            self.image = Image(
+                source=str(path),
+                size_hint=(None, None),
+                size=(logo_h, logo_h),
+                allow_stretch=True,
+                keep_ratio=True,
+            )
+            self.add_widget(self.image)

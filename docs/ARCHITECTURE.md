@@ -87,3 +87,23 @@ da interface para ser testável sem janela e reutilizável (planilha, API local,
 | Recursos | `core/paths.py` | Resolve assets/libraries/schema em código-fonte, wheel e PyInstaller |
 | Planilha | `spreadsheet/` | Geração ODS/XLSX fiel ao esquema canônico |
 | Testes | `tests/` | Domínio, financeiro, vendas/estoque, importação, planilha, API, segurança |
+
+
+## Evolução v0.8.0 (esquema 11)
+
+- **Campos personalizados:** `CustomFieldService` mantém definições por empresa/entidade
+  (`custom_field_definitions`) e valores normalizados (`custom_field_values`), sempre
+  validados contra o tipo e as opções; campos em uso não podem ser excluídos.
+- **Atendimento:** `SupportService` registra chamados (`support_tickets`) e interações
+  (`ticket_interactions`), controla prazos/status/satisfação e calcula indicadores reais.
+- **Automações locais:** `AutomationService` avalia gatilhos declarativos sob demanda
+  (`evaluate_all`), deduplica notificações por `dedupe_key` e registra cada execução em
+  `automation_runs`; falha em uma regra não interrompe as demais.
+- **Notificações e agenda:** notificações ficam no SQLite local (`notifications`); a agenda
+  consolida atividades, tarefas, títulos, contratos e chamados por intervalo de datas.
+- **Orçamento gerencial:** `financial_budgets` guarda o planejado por período/centro/categoria;
+  `budget_vs_actual` compara com títulos a pagar reais (competência) e rateios existentes.
+- **API local:** os novos módulos expõem endpoints REST que apenas delegam aos serviços,
+  mantendo autenticação/RBAC e isolamento por empresa na camada de serviço.
+- **Marca:** `BrandLogo` usa o asset versionado `assets/brand/optimized/logo-com-tipografia.png`
+  com fallback textual quando o arquivo não está disponível.

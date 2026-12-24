@@ -189,19 +189,15 @@ funciona com limitações objetivas; **Ausente** = não implementado.
 - Feedback: mensagens de sucesso/erro com `MessageLabel`, estados de carregamento e
   confirmação de operações destrutivas.
 
-## 8. Comparação com o Korvetlia Suite — limitação explícita
+## 8. Escopo e limitações da auditoria
 
-**Não há código-fonte, binário, documentação funcional oficial nem histórico do Korvetlia
-Suite disponível neste ambiente.** O repositório declara apenas que o Suite é produto separado,
-proprietário e privado (`docs/LICENSING.md`, `NOTICE`). Portanto:
+A auditoria cobriu exclusivamente o código, o banco, a API, a interface e os artefatos
+deste repositório, verificados por testes automatizados e inspeção direta:
 
-- nenhuma funcionalidade do Suite foi declarada como incorporada;
-- a matriz de paridade está em [`docs/SUITE_PARITY.md`](SUITE_PARITY.md) com colunas de
-  evidência marcadas como **Pendente**;
-- **acesso solicitado ao proprietário:** repositório/branch (ou build e documentação
-  funcional), inventário de funcionalidades, regras de negócio, esquema de dados, licença/
-  autorização de incorporação e critérios de aceitação por módulo;
-- o trabalho continua no Community sem depender desse acesso.
+- cada capacidade listada como implementada tem serviço, persistência, permissões e testes
+  neste repositório;
+- a matriz de capacidades atuais está em [`docs/CAPABILITY_MATRIX.md`](CAPABILITY_MATRIX.md);
+- o roadmap de evolução continua registrado em [`docs/ROADMAP.md`](ROADMAP.md).
 
 ## 9. Roadmap priorizado
 
@@ -230,4 +226,4 @@ SQLite; Ruff/mypy/Bandit/pip-audit limpos; migração aditiva 5; serviços e tes
 de pipeline, lotes/validade, documentos, metas, DRE, fechamento financeiro, conversão de
 orçamento e tarefas com prioridade/subtarefas; endpoints e datasets; tokens/componentes de UI
 e telas de Relatórios e Documentos. **Próximo passo imediato:** Sprint 2 (fundação
-administrativa e permissões), sem aguardar acesso ao Suite.
+administrativa e permissões).

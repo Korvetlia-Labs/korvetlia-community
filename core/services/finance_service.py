@@ -982,3 +982,134 @@ class FinanceService:
             "pending_payables_count": int(pending_pay["n"]),
             "pending_payables_cents": int(pending_pay["total"] or 0),
         }
+
+    # -- orçamento financeiro gerencial (planejado x realizado) ------------------
+    @requires("finance:write")
+    def set_budget(
+        self,
+        period: str,
+        amount_cents: int,
+        cost_center_id: str | None = None,
+        category_id: str | None = None,
+        notes: str = "",
+    ) -> str:
+        clean_period = validate_period(period, "período do orçamento")
+        amount = int(amount_cents)
+        if amount < 0:
+            raise ValueError("valor do orçamento não pode ser negativo")
+        center = str(cost_center_id or "").strip()
+        category = str(category_id or "").strip()
+        if center and not self.conn.execute("SELECT 1 FROM cost_centers WHERE id=? AND company_id=?", (center, self._cid())).fetchone():
+            raise ValueError("centro de custo não encontrado")
+        if category and not self.conn.execute("SELECT 1 FROM categories WHERE id=? AND company_id=?", (category, self._cid())).fetchone():
+            raise ValueError("categoria não encontrada")
+        existing = self.conn.execute(
+            """SELECT id FROM financial_budgets WHERE company_id=? AND period=?
+               AND cost_center_id=? AND category_id=?""",
+            (self._cid(), clean_period, center, category),
+        ).fetchone()
+        with self.conn:
+            if existing:
+                bid = existing["id"]
+                self.conn.execute(
+                    """UPDATE financial_budgets SET amount_cents=?, notes=?, updated_at=CURRENT_TIMESTAMP
+                       WHERE id=? AND company_id=?""",
+                    (amount, str(notes or "").strip(), bid, self._cid()),
+                )
+                action = "update"
+            else:
+                bid = new_id()
+                self.conn.execute(
+                    """INSERT INTO financial_budgets(id, company_id, period, cost_center_id, category_id,
+                       amount_cents, notes) VALUES(?,?,?,?,?,?,?)""",
+                    (bid, self._cid(), clean_period, center, category, amount, str(notes or "").strip()),
+                )
+                action = "create"
+            self.db.audit(
+                "financial_budget",
+                bid,
+                action,
+                {"period": clean_period, "cost_center_id": center, "category_id": category, "amount_cents": amount},
+            )
+        return bid
+
+    @requires("finance:read")
+    def list_budgets(self, period: str | None = None):
+        sql = """SELECT b.*, cc.name AS cost_center_name, c.name AS category_name
+                 FROM financial_budgets b
+                 LEFT JOIN cost_centers cc ON cc.id=b.cost_center_id
+                 LEFT JOIN categories c ON c.id=b.category_id
+                 WHERE b.company_id=?"""
+        args: list = [self._cid()]
+        if period:
+            sql += " AND b.period=?"
+            args.append(validate_period(period, "período do orçamento"))
+        sql += " ORDER BY b.period DESC, cc.name, c.name"
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    @requires("finance:write")
+    def delete_budget(self, budget_id: str) -> None:
+        if not self.conn.execute("SELECT 1 FROM financial_budgets WHERE id=? AND company_id=?", (budget_id, self._cid())).fetchone():
+            raise ValueError("orçamento não encontrado")
+        with self.conn:
+            self.conn.execute("DELETE FROM financial_budgets WHERE id=? AND company_id=?", (budget_id, self._cid()))
+            self.db.audit("financial_budget", budget_id, "delete", {})
+
+    @requires("finance:read")
+    def budget_vs_actual(self, period: str) -> dict:
+        clean = validate_period(period, "período do orçamento")
+        entries = self.conn.execute(
+            """SELECT id, category_id, cost_center_id, amount_cents FROM financial_entries
+               WHERE company_id=? AND direction='payable' AND status!='cancelled'
+                 AND substr(competence_date,1,7)=?""",
+            (self._cid(), clean),
+        ).fetchall()
+        parts: list[tuple[str, str, int]] = []
+        total_actual = 0
+        for e in entries:
+            total_actual += int(e["amount_cents"])
+            allocs = self.conn.execute(
+                "SELECT cost_center_id, amount_cents FROM entry_allocations WHERE entry_id=? AND company_id=?",
+                (e["id"], self._cid()),
+            ).fetchall()
+            if allocs:
+                for a in allocs:
+                    parts.append((a["cost_center_id"], e["category_id"] or "", int(a["amount_cents"])))
+            else:
+                parts.append((e["cost_center_id"] or "", e["category_id"] or "", int(e["amount_cents"])))
+        budgets = self.conn.execute(
+            """SELECT b.*, cc.name AS cost_center_name, c.name AS category_name
+               FROM financial_budgets b
+               LEFT JOIN cost_centers cc ON cc.id=b.cost_center_id
+               LEFT JOIN categories c ON c.id=b.category_id
+               WHERE b.company_id=? AND b.period=? ORDER BY cc.name, c.name, b.rowid""",
+            (self._cid(), clean),
+        ).fetchall()
+        items = []
+        for b in budgets:
+            center = b["cost_center_id"] or ""
+            category = b["category_id"] or ""
+            actual = sum(amt for pc, pcat, amt in parts if (not center or pc == center) and (not category or pcat == category))
+            budgeted = int(b["amount_cents"])
+            items.append(
+                {
+                    "budget_id": b["id"],
+                    "cost_center_id": center,
+                    "cost_center_name": b["cost_center_name"] or "Todos",
+                    "category_id": category,
+                    "category_name": b["category_name"] or "Todas",
+                    "budget_cents": budgeted,
+                    "actual_cents": actual,
+                    "variance_cents": budgeted - actual,
+                    "variance_pct": round((budgeted - actual) * 100 / budgeted, 2) if budgeted else 0.0,
+                    "notes": b["notes"],
+                }
+            )
+        total_budget = sum(i["budget_cents"] for i in items)
+        return {
+            "period": clean,
+            "items": items,
+            "total_budget_cents": total_budget,
+            "total_actual_cents": total_actual,
+            "total_variance_cents": total_budget - total_actual,
+        }

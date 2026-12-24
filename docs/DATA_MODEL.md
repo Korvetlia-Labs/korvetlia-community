@@ -82,3 +82,22 @@ Migrações numeradas em `schema/migrations/` aplicadas automaticamente na abert
 (`PRAGMA user_version` lógico via tabela `meta`, versão atual **6**: migração 2: atividades/contratos/pagamentos/conciliação; migração 3: projetos/tarefas e comissão em vendas; migração 4: cópias editáveis de templates; migração 5: histórico de pipeline, lotes, documentos, metas, fechamento, conversão e índices; migração 6: governança administrativa (empresas/estrutura, usuários/papéis/sessões, auditoria com hash/triggers, `company_id` nas tabelas de negócio, centros de custo/metas/fechamentos por empresa); migração 7: depósitos/transferências, requisições/cotações de compra e notas de recebimento parcial; migração 8: unicidade por empresa de SKU/conta/categoria; migração 9: CRM comercial (pipeline configurável, propostas, tabelas de preço, responsáveis/lembretes); migração 10: financeiro avançado (ajustes de baixa, rateios, relatórios)). Backup = cópia
 consistente do SQLite (`sqlite3.Connection.backup`) + manifesto SHA-256 em ZIP;
 restauração valida integridade, versão e hash antes de substituir; backups da v1 são migrados automaticamente após a restauração.
+
+
+## Migração 11 — campos personalizados, atendimento, automações e orçamento
+
+| Tabela | Papel |
+|---|---|
+| `custom_field_definitions` | Definições por empresa/entidade (`party`, `product`, `opportunity`, `sale`, `purchase`, `project`, `contract`, `document`, `ticket`), tipo, opções, obrigatoriedade, posição e ativação |
+| `custom_field_values` | Valores normalizados por definição × entidade, único por `(field_id, entity_id)` |
+| `support_tickets` | Chamados (`SUP-####`) com cliente, categoria, prioridade, status, responsável, prazo, satisfação e datas |
+| `ticket_interactions` | Histórico de notas, respostas, mudanças de status, atribuição e resolução |
+| `automation_rules` | Regras locais com gatilho, condições/ação em JSON validado, ativação e última execução |
+| `automation_runs` | Histórico de execuções por regra com status e resumo |
+| `notifications` | Notificações locais com destino opcional, vínculo a entidade, leitura e chave de deduplicação única por empresa |
+| `financial_budgets` | Orçamento gerencial por período × centro de custo × categoria (valor em centavos) |
+
+Permissões adicionadas aos papéis padrão: `support:read/write`, `automation:read/write`,
+`customfields:read/write` (Gestor e Operador com escrita; Leitura somente leitura).
+A versão atual do esquema é **11**; todas as migrações anteriores permanecem e são aplicadas
+em ordem na abertura de bancos antigos.

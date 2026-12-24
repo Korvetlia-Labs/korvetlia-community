@@ -224,3 +224,20 @@ colunas antes das tabelas (quebra fórmulas). Não há macros.
   avançado.
 - **Troca obrigatória de senha:** usuários criados/redefinidos com troca obrigatória só
   acessam o sistema após definir nova senha.
+
+
+## Atendimento, automações, agenda e orçamento (v0.8.0)
+
+- **Chamados:** abra um chamado com assunto, cliente opcional, descrição, prioridade e prazo.
+  Selecione o chamado para registrar interações e usar **Resolver** ou **Fechar**. Os
+  indicadores no topo mostram total, vencidos, tempo médio de resolução e satisfação média.
+- **Automações:** crie regras escolhendo gatilho (títulos vencidos, atividades próximas,
+  contratos expirando, estoque baixo, chamados atrasados) e ação (notificar ou criar tarefa).
+  **Executar agora** avalia as regras para a data atual; notificações repetidas no mesmo dia
+  são deduplicadas e o histórico fica registrado.
+- **Notificações:** marque como lidas na própria tela; nenhuma notificação sai do computador.
+- **Agenda:** informe data inicial e final (AAAA-MM-DD) para ver atividades, tarefas,
+  títulos financeiros, contratos e chamados do período.
+- **Orçamento gerencial:** informe período (AAAA-MM), valor orçado e observação; use
+  **Planejado × realizado** para comparar com títulos a pagar reais por centro de custo e
+  categoria. Os números são gerenciais e não substituem demonstrações contábeis oficiais.

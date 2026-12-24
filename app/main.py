@@ -25,7 +25,6 @@ from kivy.core.window import Window
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
-from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
@@ -40,6 +39,7 @@ except Exception:  # configuração já carregada/janela criada: sem efeito cola
 from app.admin_screens import AdminScreen, ChangePasswordScreen, LoginScreen  # noqa: E402
 from app.commercial_screens import CommercialScreen  # noqa: E402
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
+from app.enterprise_screens import SupportAutomationScreen  # noqa: E402
 from app.export_screen import ExportScreen  # noqa: E402
 from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
 from app.finance_advanced_screen import FinanceAdvancedScreen  # noqa: E402
@@ -58,7 +58,7 @@ from app.screens import (  # noqa: E402
 )
 from app.supply_screens import PurchaseAdvancedScreen, WarehousesScreen  # noqa: E402
 from app.theme import CURRENT, PRIMARY, set_current_theme  # noqa: E402
-from app.ui import MEDIUM, NARROW, ResponsiveButton, wrap_label  # noqa: E402
+from app.ui import MEDIUM, NARROW, BrandLogo, ResponsiveButton, brand_logo_path, wrap_label  # noqa: E402
 from core.domain.security import reset_actor_context  # noqa: E402
 from core.i18n import normalize as normalize_locale  # noqa: E402
 from core.i18n import t as tr  # noqa: E402
@@ -67,9 +67,11 @@ from core.repositories.database import Database  # noqa: E402
 from core.services import (  # noqa: E402
     AuditService,
     AuthService,
+    AutomationService,
     CatalogService,
     ContractService,
     CrmService,
+    CustomFieldService,
     DashboardService,
     DocumentService,
     FinanceService,
@@ -81,12 +83,13 @@ from core.services import (  # noqa: E402
     ProposalService,
     PurchaseService,
     SalesService,
+    SupportService,
 )
 
 APP_NAME = "Korvetlia Community"
 NAV_GROUPS = (
     ("Visão geral", ("dashboard",)),
-    ("Relacionamento", ("crm", "opportunities", "commercial", "activities", "contracts", "projects")),
+    ("Relacionamento", ("crm", "opportunities", "commercial", "support", "activities", "contracts", "projects")),
     ("Operação", ("products", "sales", "purchases", "purchasing", "inventory", "warehouses")),
     ("Financeiro", ("finance", "accounts", "statement", "finance_adv", "reports", "calculators")),
     ("Biblioteca", ("templates", "kits")),
@@ -181,6 +184,9 @@ class KorvetliaApp(App):
             price_tables=PriceTableService(self.db),
             proposals=ProposalService(self.db, SalesService(self.db, catalog, finance=finance), PriceTableService(self.db)),
             documents=DocumentService(self.db),
+            custom_fields=CustomFieldService(self.db),
+            support=SupportService(self.db),
+            automation=AutomationService(self.db),
         )
         self.theme_name = self.db.get_setting("theme", "light") or "light"
         self.locale_name = normalize_locale(self.db.get_setting("locale", "pt-BR"))
@@ -269,6 +275,7 @@ class KorvetliaApp(App):
             "crm": lambda: build_party_screen(self),
             "opportunities": lambda: OpportunitiesScreen(self),
             "commercial": lambda: CommercialScreen(self),
+            "support": lambda: SupportAutomationScreen(self),
             "products": lambda: build_product_screen(self),
             "sales": lambda: SalesScreen(self),
             "purchases": lambda: PurchasesScreen(self),
@@ -417,14 +424,13 @@ class Shell(BoxLayout):
     def _build_sidebar(self) -> ScrollView:
         scroll = ScrollView(size_hint_x=None, width=dp(232), bar_width=dp(6))
         content = BoxLayout(orientation="vertical", spacing=dp(4), padding=(dp(10), dp(10)), size_hint_y=None)
-        logo = sidebar_logo_path()
-        if logo is not None:
-            content.add_widget(Image(source=str(logo), size_hint_y=None, height=dp(64)))
-        else:
+        if brand_logo_path() is not None:
+            content.add_widget(BrandLogo(height=dp(96)))
+        else:  # fallback quando o asset não está disponível
             content.add_widget(Label(text="K", font_size=sp(44), bold=True, color=PRIMARY, size_hint_y=None, height=dp(56)))
-        brand = wrap_label("Korvetlia\nCommunity", bold=True, size=sp(16), color=CURRENT["text"])
-        brand.halign = "center"
-        content.add_widget(brand)
+            brand = wrap_label("Korvetlia\nCommunity", bold=True, size=sp(16), color=CURRENT["text"])
+            brand.halign = "center"
+            content.add_widget(brand)
         for group, ids in NAV_GROUPS:
             content.add_widget(wrap_label(group.upper(), size=sp(10), color=CURRENT["muted"]))
             for screen_id in ids:

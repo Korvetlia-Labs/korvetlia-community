@@ -37,7 +37,7 @@ planilhas ODS/XLSX, SBOM CycloneDX e `SHA256SUMS.txt`.
 - Windows/macOS sem assinatura comercial (SmartScreen/Gatekeeper podem avisar; conferir SHA-256).
 - GUI em desktop físico Windows/macOS/ARM64 não reexecutada nesta rodada; smoke/`--check` e
   arquitetura dos binários foram verificados nos runners.
-- Paridade com o Korvetlia Suite permanece pendente (código/documentação não acessíveis).
+- Evoluções de módulos avançados seguem registradas no roadmap (`docs/ROADMAP.md`).
 
 
 Release publicada: https://github.com/Korvetlia-Labs/korvetlia-community/releases/tag/v0.7.0

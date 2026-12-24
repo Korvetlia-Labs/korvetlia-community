@@ -17,7 +17,7 @@ Data da auditoria: 2026-12-15 (ambiente local do proprietário).
 
 - O diretório pai `Korvetlia Community/` **não** é repositório Git e não foi inicializado como tal.
 - Não havia trabalho preexistente para preservar nos dois subdiretórios (estavam vazios).
-- Não foram acessados arquivos do Korvetlia Suite (produto separado) em nenhuma etapa.
+- A auditoria cobriu exclusivamente o código e os artefatos deste repositório.
 
 ## Ações tomadas na auditoria
 

@@ -24,6 +24,7 @@ from app.markdown_view import MarkdownBody
 from app.theme import CURRENT, PRIMARY
 from app.ui import (
     BodyScroll,
+    BrandLogo,
     ButtonRow,
     Card,
     Divider,
@@ -628,7 +629,8 @@ class SettingsScreen(BaseScreen):
             versao = version("korvetlia-community")
         except Exception:
             versao = "dev"
-        self.add(wrap_label(f"Korvetlia Community {versao} · licença MIT · offline-first · pt-BR", size=sp(12), color=CURRENT["muted"]))
+        self.add(BrandLogo(height=dp(56)))
+        self.add(wrap_label(f"v{versao} · licença MIT · offline-first · pt-BR", size=sp(12), color=CURRENT["muted"]))
 
     def _dir(self):
         from pathlib import Path

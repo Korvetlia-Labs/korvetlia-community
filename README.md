@@ -108,7 +108,7 @@ e [`SECURITY.md`](SECURITY.md).
 
 - [Instalação por sistema](docs/INSTALL.md) · [Guia do usuário](docs/USER_GUIDE.md) · [Arquitetura](docs/ARCHITECTURE.md) · [Modelo de dados](docs/DATA_MODEL.md)
 - [Auditoria integral v0.5.0](docs/AUDIT_v0.5.0.md) · [Auditoria v0.7.0 e roadmap](docs/AUDIT_v0.7.0.md) · [Matriz de plataformas](docs/PLATFORM_SUPPORT_MATRIX.md)
-- [Progresso do desenvolvimento](docs/DEVELOPMENT_PROGRESS.md) · [Paridade com o Suite](docs/SUITE_PARITY.md) · [Sprint 2 — administração e permissões](docs/SPRINT2_ADMIN.md) · [Sprint 3 — compras e depósitos](docs/SPRINT3_PURCHASING.md) · [Sprint 4 — CRM comercial](docs/SPRINT4_CRM.md) · [Sprint 5 — financeiro avançado](docs/SPRINT5_FINANCE.md) · [Sprint 6 — design](docs/SPRINT6_DESIGN.md) · [Sprint 7 — prontidão](docs/SPRINT7_RELEASE_READINESS.md)
+- [Progresso do desenvolvimento](docs/DEVELOPMENT_PROGRESS.md) · [Matriz de capacidades](docs/CAPABILITY_MATRIX.md) · [Sprint 2 — administração e permissões](docs/SPRINT2_ADMIN.md) · [Sprint 3 — compras e depósitos](docs/SPRINT3_PURCHASING.md) · [Sprint 4 — CRM comercial](docs/SPRINT4_CRM.md) · [Sprint 5 — financeiro avançado](docs/SPRINT5_FINANCE.md) · [Sprint 6 — design](docs/SPRINT6_DESIGN.md) · [Sprint 7 — prontidão](docs/SPRINT7_RELEASE_READINESS.md)
 - [Segurança e privacidade](docs/SECURITY_PRIVACY.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md)
 
 ## Contribua
@@ -118,14 +118,12 @@ Contribuições são bem-vindas sob a MIT, sem cessão de direitos ou burocracia
 
 ## Licença
 
-MIT — veja [`LICENSE`](LICENSE). Regime atual, separação do Korvetlia Suite e decisões
-comerciais ainda não definidas em [`docs/LICENSING.md`](docs/LICENSING.md). Dependências de
+MIT — veja [`LICENSE`](LICENSE). Regime atual e decisões comerciais em [`docs/LICENSING.md`](docs/LICENSING.md). Dependências de
 terceiros em [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
-**Korvetlia Community** — software livre da família Korvetlia, independente do Korvetlia Suite (proprietário),
-com código, repositório, identidade e governança próprios.
+**Korvetlia Community** — software livre offline-first com código, repositório, identidade e governança próprios.
 
 ---
 

@@ -12,11 +12,13 @@ from app.screens import BaseScreen
 from app.theme import CURRENT, SPACE, TYPE
 from app.ui import (
     BodyScroll,
+    BrandLogo,
     ButtonRow,
     Card,
     FieldRow,
     SectionHeader,
     action_button,
+    brand_logo_path,
     message_label,
     selector,
     text_input,
@@ -37,9 +39,12 @@ class LoginScreen(BoxLayout):
     def __init__(self, app, **kw):
         super().__init__(orientation="vertical", padding=dp(SPACE["xl"]), spacing=dp(SPACE["md"]), **kw)
         self.app = app
-        top = wrap_label("Korvetlia Community", bold=True, size=sp(TYPE["display"]), color=CURRENT["primary_text"])
-        top.halign = "center"
-        self.add_widget(top)
+        if brand_logo_path() is not None:
+            self.add_widget(BrandLogo(height=dp(132)))
+        else:
+            top = wrap_label("Korvetlia Community", bold=True, size=sp(TYPE["display"]), color=CURRENT["primary_text"])
+            top.halign = "center"
+            self.add_widget(top)
         self.scroll = BodyScroll()
         self.add_widget(self.scroll)
         card = Card()

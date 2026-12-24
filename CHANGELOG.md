@@ -3,7 +3,41 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 Este projeto usa versionamento semântico; releases públicas somente em tags `vX.Y.Z` do proprietário.
 
-## [0.7.0] - em desenvolvimento (não publicado)
+## [0.8.0] - em desenvolvimento (não publicado)
+
+### Adicionado
+- **Esquema 11** (`011_enterprise_expansion.sql`, aditivo): campos personalizados
+  (`custom_field_definitions`, `custom_field_values`), atendimento (`support_tickets`,
+  `ticket_interactions`), automações locais (`automation_rules`, `automation_runs`),
+  notificações offline (`notifications`) e orçamento financeiro gerencial (`financial_budgets`).
+- **Campos personalizados** (`CustomFieldService`): definições por empresa/entidade com tipos
+  `text`, `number`, `date`, `boolean` e `select`, opções, obrigatoriedade, valores validados,
+  exclusão protegida e permissões `customfields:read/write`.
+- **Atendimento** (`SupportService`): chamados numerados (`SUP-####`), prioridades, prazos,
+  responsável, interações, ciclo de status, avaliação de satisfação e indicadores reais.
+- **Automações locais** (`AutomationService`): gatilhos para títulos vencidos, atividades
+  próximas, contratos expirando, estoque baixo e chamados atrasados; ações de notificação
+  ou criação de tarefa; deduplicação, histórico de execução e isolamento de falhas.
+- **Notificações e agenda integrada**: central local de notificações com leitura individual/
+  em lote e agenda consolidando atividades, tarefas, títulos, contratos e chamados.
+- **Orçamento financeiro gerencial**: `set_budget`, `list_budgets`, `delete_budget` e
+  `budget_vs_actual` (planejado × realizado por período, centro de custo e categoria).
+- **API local**: endpoints para campos personalizados, chamados, automações, notificações,
+  agenda e orçamentos; serviços reutilizados sem duplicar regras.
+- **Interface**: tela “Atendimento, automações e agenda” com operações reais; logo oficial com
+  tipografia aplicada ao login, barra lateral e rodapé (fallback textual se o asset faltar).
+- **Exportação**: conjuntos `support_tickets`, `custom_fields`, `notifications`,
+  `automation_runs` e `financial_budgets` no exportador universal.
+- **Documentação e identidade**: matriz de capacidades autônoma (`CAPABILITY_MATRIX.md`),
+  remoção de referências promocionais a produto proprietário em documentação e website.
+- **Testes**: `tests/test_v080_expansion.py` cobre migração 10→11, campos personalizados,
+  atendimento, automações/deduplicação, agenda, orçamento, API e uso da marca.
+
+### Pendente para publicar a v0.8.0
+- Builds multiplataforma no GitHub Actions, validação de artefatos/checksums, release notes,
+  tag, release e atualização/publicação do website após validação.
+
+## [0.7.0] - 2026-12-24 (publicado)
 
 ### Adicionado
 - **Esquema 5** (migração aditiva `005_crm_erp_expansion.sql`): histórico de etapas do pipeline,
@@ -186,7 +220,7 @@ Este projeto usa versionamento semântico; releases públicas somente em tags `v
 - Importação aceita exportações planas (ODS/XLSX de uma aba e envelope JSON) para ida e volta.
 - `python -m app.main --check`: autoverificação headless (esquema, integridade, recursos).
 - SBOM CycloneDX agora lista apenas o fecho de runtime do projeto.
-- Documento de licenciamento (regime MIT atual, separação do Korvetlia Suite, decisões comerciais
+- Documento de licenciamento (regime MIT atual e decisões comerciais
   ainda não definidas) e segunda pesquisa de referências open source com licenças MIT verificadas.
 
 ### Corrigido

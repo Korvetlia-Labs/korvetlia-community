@@ -71,6 +71,22 @@ class CaptureApp(KorvetliaApp):
             s.catalog.transfer_stock(prod, default_wh, wh, 1000, notes="Transferência demo")
             s.price_tables.create_table("Tabela Demo", default_discount_pct_x100=500)
             s.sales.set_goal("2026-12", 300000)
+            if hasattr(s, "support"):
+                ticket = s.support.create_ticket(
+                    "Dúvida sobre faturamento",
+                    party_id=party,
+                    description="Cliente solicita segunda via da nota.",
+                    priority="high",
+                    due_date="2026-12-30",
+                )
+                s.support.add_interaction(ticket, "Encaminhado ao financeiro.", kind="reply")
+                s.support.change_status(ticket, "in_progress")
+            if hasattr(s, "automation"):
+                s.automation.create_rule("Alertar estoque baixo", "low_stock", "notify")
+                s.automation.create_rule("Tarefa de acompanhamento", "upcoming_activities", "create_activity", {"days_ahead": 7})
+                s.automation.evaluate_all(today="2026-12-24")
+            if hasattr(s, "finance"):
+                s.finance.set_budget("2026-12", 300000, notes="Orçamento gerencial de demonstração")
         except Exception as exc:  # dados de demonstração não devem impedir a captura
             print("seed warning:", exc)
 

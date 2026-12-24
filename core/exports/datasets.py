@@ -116,6 +116,60 @@ def sales_goals(services) -> Dataset:
     )
 
 
+def support_tickets(services) -> Dataset:
+    return _from_rows(
+        "Chamados de atendimento",
+        services.support.list_tickets(),
+        columns=[
+            "number",
+            "subject",
+            "category",
+            "priority",
+            "status",
+            "party_name",
+            "assignee_username",
+            "due_date",
+            "resolved_at",
+            "closed_at",
+            "satisfaction",
+            "created_at",
+        ],
+    )
+
+
+def custom_fields(services) -> Dataset:
+    return _from_rows(
+        "Campos personalizados",
+        services.custom_fields.list_definitions(include_inactive=True),
+        columns=["id", "entity_type", "key", "name", "field_type", "required", "active", "position", "created_at"],
+    )
+
+
+def notifications(services) -> Dataset:
+    return _from_rows(
+        "Notificações locais",
+        services.automation.list_notifications(limit=10000),
+        columns=["title", "message", "kind", "entity_type", "entity_id", "read_at", "created_at"],
+    )
+
+
+def automation_runs(services) -> Dataset:
+    return _from_rows(
+        "Histórico de automações",
+        services.automation.list_runs(limit=10000),
+        columns=["rule_id", "status", "summary", "created_at"],
+    )
+
+
+def financial_budgets(services) -> Dataset:
+    return _from_rows(
+        "Orçamentos financeiros (gerencial)",
+        services.finance.list_budgets(),
+        columns=["period", "cost_center_name", "category_name", "amount_cents", "notes", "updated_at"],
+        kinds={"amount_cents": "money"},
+    )
+
+
 BUILDERS = {
     "parties": parties,
     "products": products,
@@ -132,6 +186,11 @@ BUILDERS = {
     "documents": documents,
     "stock_lots": stock_lots,
     "sales_goals": sales_goals,
+    "support_tickets": support_tickets,
+    "custom_fields": custom_fields,
+    "notifications": notifications,
+    "automation_runs": automation_runs,
+    "financial_budgets": financial_budgets,
 }
 
 LABELS = {
@@ -150,6 +209,11 @@ LABELS = {
     "documents": "Documentos (metadados)",
     "stock_lots": "Lotes de estoque",
     "sales_goals": "Metas de vendas",
+    "support_tickets": "Chamados de atendimento",
+    "custom_fields": "Campos personalizados",
+    "notifications": "Notificações locais",
+    "automation_runs": "Histórico de automações",
+    "financial_budgets": "Orçamentos financeiros",
 }
 
 
