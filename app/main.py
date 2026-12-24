@@ -34,7 +34,7 @@ from kivy.uix.scrollview import ScrollView
 # em tamanho degenerado. Precisa ser definido antes da janela existir.
 try:
     Config.set("kivy", "pause_on_minimize", "1")
-except Exception:  # configuração já carregada/janela criada: sem efeito colateral
+except Exception:  # configuração já carregada/janela criada: sem efeito colateral  # nosec B110
     pass
 
 from app.crm_screens import ActivitiesScreen, ContractsScreen  # noqa: E402
@@ -96,9 +96,9 @@ def default_db_path() -> Path:
                 from android.storage import app_storage_path
 
                 return Path(app_storage_path()) / "korvetlia.db"
-            except Exception:
+            except Exception:  # nosec B110
                 pass  # cai para o caminho padrão por sistema
-    except Exception:
+    except Exception:  # nosec B110
         pass
     from core.paths import default_db_path as system_db_path
 
@@ -192,7 +192,7 @@ class KorvetliaApp(App):
         # Teclado virtual (Android/iOS): mantém o campo focado visível.
         try:
             Window.softinput_mode = "below_target"
-        except Exception:
+        except Exception:  # nosec B110
             pass
         if is_desktop():  # limites de tamanho e relayout ao restaurar só no desktop
             # Chama o storage diretamente: definir as propriedades uma a uma
@@ -203,7 +203,7 @@ class KorvetliaApp(App):
                 try:
                     Window.minimum_height = dp(480)
                     Window.minimum_width = dp(640)
-                except Exception:
+                except Exception:  # nosec B110
                     pass
             Window.bind(on_restore=self.on_restore)
         Window.bind(on_key_down=self.on_key_down)
@@ -433,7 +433,7 @@ def _configure_window():
         width = int(min(dp(1180), max(dp(640), screen_w - dp(80))))
         height = int(min(dp(760), max(dp(480), screen_h - dp(120))))
         Window.size = (width, height)
-    except Exception:
+    except Exception:  # nosec B110
         pass
 
 

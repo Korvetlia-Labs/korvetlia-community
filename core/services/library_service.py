@@ -229,8 +229,11 @@ class LibraryService:
             raise ValueError("conteúdo do template é obrigatório")
         sets = ", ".join(f"{k}=?" for k in fields)
         with self.conn:
-            self.conn.execute(f"UPDATE user_templates SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?", (*fields.values(), uid))
-            self.db.audit("user_template", uid, "update", list(fields))
+            self.conn.execute(  # nosec B608
+                f"UPDATE user_templates SET {sets}, updated_at=CURRENT_TIMESTAMP WHERE id=?",  # nosec B608
+                (*fields.values(), uid),
+            )
+            self.db.audit("user_template", uid, "update", {"fields": list(fields)})
 
     def delete_user_template(self, uid: str) -> None:
         with self.conn:

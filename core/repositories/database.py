@@ -187,10 +187,11 @@ class Database:
         return int(row[0]) if row else 0
 
     # -- utilidades --------------------------------------------------------
-    def audit(self, entity: str, entity_id: str, action: str, details: dict | None = None) -> None:
+    def audit(self, entity: str, entity_id: str, action: str, details: dict | list | None = None) -> None:
+        payload = details if details is not None else {}
         self.conn.execute(
             "INSERT INTO audit_log(id, entity, entity_id, action, details) VALUES (?,?,?,?,?)",
-            (new_id(), entity, entity_id, action, json.dumps(details or {}, ensure_ascii=False)),
+            (new_id(), entity, entity_id, action, json.dumps(payload, ensure_ascii=False)),
         )
 
     def next_number(self, prefix: str, table: str, column: str = "number") -> str:

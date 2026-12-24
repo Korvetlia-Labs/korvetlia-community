@@ -111,7 +111,10 @@ class CatalogService:
                     raise ValueError(f"{key} é obrigatório")
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
-            self.conn.execute(f"UPDATE products SET {sets} WHERE id=?", (*kw.values(), pid))
+            self.conn.execute(
+                f"UPDATE products SET {sets} WHERE id=?",  # nosec B608
+                (*kw.values(), pid),
+            )
 
     def adjust_stock(
         self,

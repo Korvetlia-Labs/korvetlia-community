@@ -365,7 +365,7 @@ class FinanceService:
     # -- consultas -----------------------------------------------------------------
     def cash_movements(self, account_id: str | None = None, limit: int = 200):
         sql = "SELECT * FROM cash_movements"
-        args = []
+        args: list = []
         if account_id:
             sql += " WHERE account_id=?"
             args.append(account_id)

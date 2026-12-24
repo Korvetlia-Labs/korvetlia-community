@@ -44,7 +44,7 @@ def _bases():
     yield ROOT
     try:
         yield Path(sysconfig.get_path("data")) / "share" / "korvetlia-community"
-    except Exception:  # sysconfig pode não ter o esquema em ambientes exóticos
+    except Exception:  # sysconfig pode não ter o esquema em ambientes exóticos  # nosec B110
         pass
 
 

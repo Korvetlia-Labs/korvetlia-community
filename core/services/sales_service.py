@@ -124,7 +124,7 @@ class SalesService:
         if sale["status"] in ("confirmed", "paid"):
             return None  # idempotente
         # pré-validações ANTES de qualquer mutação (estoque + recebível único)
-        checked = {}
+        checked: dict[str, int] = {}
         for it in sale["items"]:
             pid = it.get("product_id")
             if pid:

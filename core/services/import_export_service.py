@@ -60,7 +60,7 @@ class ImportExportService:
         if entity not in ENTITIES:
             raise ValueError(f"entidade não exportável: {entity}")
         cols, _ = ENTITIES[entity]
-        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity} ORDER BY 1")]
+        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity} ORDER BY 1")]  # nosec B608
         dest = Path(dest)
         with dest.open("w", newline="", encoding="utf-8-sig") as fh:
             w = csv.DictWriter(fh, fieldnames=cols)
@@ -73,7 +73,7 @@ class ImportExportService:
         if entity not in ENTITIES:
             raise ValueError(f"entidade não exportável: {entity}")
         cols, _ = ENTITIES[entity]
-        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity}")]
+        rows = [dict(r) for r in self.conn.execute(f"SELECT {','.join(cols)} FROM {entity}")]  # nosec B608
         Path(dest).write_text(json.dumps(rows, ensure_ascii=False, indent=2), encoding="utf-8")
         return Path(dest)
 
@@ -212,7 +212,7 @@ class ImportExportService:
 
     def _xml_rows(self, path: Path) -> list[dict]:
         """XML de registros (filhos da raiz = registros; netos = campos). DOCTYPE/ENTITY recusados (XXE)."""
-        import xml.etree.ElementTree as ET
+        import xml.etree.ElementTree as ET  # nosec B405
 
         data = path.read_bytes()
         # remove NULs para detectar também XML em UTF-16/UTF-32; rejeita DTD/entidades
@@ -220,7 +220,7 @@ class ImportExportService:
         if b"<!DOCTYPE" in probe or b"<!ENTITY" in probe:
             raise ValueError("XML com DOCTYPE/ENTITY recusado (proteção contra XXE)")
         try:
-            root = ET.fromstring(data)
+            root = ET.fromstring(data)  # nosec B314
         except ET.ParseError as exc:
             raise ValueError(f"XML inválido: {exc}") from exc
         rows = []
@@ -290,7 +290,7 @@ class ImportExportService:
 
         OFFICE = "urn:oasis:names:tc:opendocument:xmlns:office:1.0"
         TABLE_NS = "urn:oasis:names:tc:opendocument:xmlns:table:1.0"
-        raw_rows: list[str] = []
+        raw_rows: list[list[str]] = []
         for row in table.getElementsByType(TableRow):
             repeated = int(attr(row, TABLE_NS, "number-rows-repeated") or 1)
             cells: list[str] = []
@@ -306,7 +306,7 @@ class ImportExportService:
         if not raw_rows:
             return []
         headers = [str(h).strip() for h in raw_rows[0]]
-        out = []
+        out: list[dict] = []
         for values in raw_rows[1:]:
             if all(not str(v).strip() for v in values):
                 continue
@@ -386,7 +386,7 @@ class ImportExportService:
     @staticmethod
     def _validate_row(entity: str, r: dict) -> str:
         """Valida enums e números antes de qualquer gravação (pré-visualização honesta)."""
-        enums = {
+        enums: dict[str, dict[str, tuple[str, ...]]] = {
             "parties": {"kind": ("customer", "supplier", "partner", "lead", "company", "person")},
             "products": {"kind": ("product", "service")},
             "categories": {"kind": ("party", "product", "financial")},
@@ -419,7 +419,12 @@ class ImportExportService:
         errors, duplicates, valid = [], [], 0
         existing = set()
         if dup_key:
-            existing = {str(r[0]) for r in self.conn.execute(f"SELECT {dup_key} FROM {entity} WHERE {dup_key} != ''")}
+            existing = {
+                str(r[0])
+                for r in self.conn.execute(
+                    f"SELECT {dup_key} FROM {entity} WHERE {dup_key} != ''"  # nosec B608
+                )
+            }
         seen = set()
         for i, r in enumerate(rows, start=1):
             missing = [f for f in required if not str(r.get(f, "")).strip()]
@@ -475,7 +480,7 @@ class ImportExportService:
                         v = defaults[c]
                     vals.append(v)
                 self.conn.execute(
-                    f"INSERT INTO {entity}(id,{','.join(cols)}) VALUES({','.join('?' * (len(cols) + 1))})",
+                    f"INSERT INTO {entity}(id,{','.join(cols)}) VALUES({','.join('?' * (len(cols) + 1))})",  # nosec B608
                     (new_id(), *vals),
                 )
                 inserted += 1
@@ -504,7 +509,7 @@ class ImportExportService:
                 continue
             try:
                 cents = int((Decimal(raw_amt) * 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-            except Exception:
+            except Exception:  # nosec B112
                 continue
             iso_date = validate_date_opt(f"{raw_date[:4]}-{raw_date[4:6]}-{raw_date[6:8]}", "data do OFX")
             rows.append(

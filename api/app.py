@@ -14,6 +14,7 @@ import hmac
 import os
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -123,7 +124,7 @@ def create_app(db_path: str | None = None) -> FastAPI:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     db = Database(path)
     finance = FinanceService(db)
-    services = {
+    services: dict[str, Any] = {
         "crm": CrmService(db),
         "catalog": CatalogService(db),
         "finance": finance,

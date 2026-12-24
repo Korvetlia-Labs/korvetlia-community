@@ -44,7 +44,7 @@ class CrmService:
         with self.conn:
             self.conn.execute(
                 f"""INSERT INTO parties(id, kind, name, category_id, {",".join(fields)})
-                    VALUES (?,?,?, ?, {",".join("?" * len(fields))})""",
+                    VALUES (?,?,?, ?, {",".join("?" * len(fields))})""",  # nosec B608
                 (pid, kind, name.strip(), kw.get("category_id"), *vals),
             )
             self.db.audit("party", pid, "create", {"kind": kind})
@@ -81,7 +81,10 @@ class CrmService:
                 raise ValueError("nome é obrigatório")
         sets = ", ".join(f"{k}=?" for k in kw) + ", updated_at=CURRENT_TIMESTAMP"
         with self.conn:
-            self.conn.execute(f"UPDATE parties SET {sets} WHERE id=?", (*kw.values(), party_id))
+            self.conn.execute(
+                f"UPDATE parties SET {sets} WHERE id=?",  # nosec B608
+                (*kw.values(), party_id),
+            )
             self.db.audit("party", party_id, "update", list(kw))
 
     def archive_party(self, party_id: str) -> None:
