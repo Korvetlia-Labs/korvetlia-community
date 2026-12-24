@@ -406,3 +406,20 @@ def test_new_export_datasets(env):
         if name == "documents":
             assert "content" not in ds.columns
             assert "sha256" in ds.columns
+
+
+def test_new_navigation_and_design_tokens():
+    from app.theme import CURRENT, SEMANTIC, SPACE, THEMES, TYPE, set_current_theme
+    from core.i18n import ENUM_LABELS, t
+
+    assert t("nav.reports") == "Relatórios" and t("nav.documents") == "Documentos"
+    assert set(ENUM_LABELS["task_priority"]) == {"low", "medium", "high", "urgent"}
+    assert set(ENUM_LABELS["document_entity"]) >= {"party", "other"}
+    assert SPACE["md"] == 12 and TYPE["title"] == 19
+    for theme_name in ("light", "dark"):
+        assert set(SEMANTIC[theme_name]) <= set(THEMES[theme_name])
+    set_current_theme("dark")
+    try:
+        assert CURRENT["success_bg"] == SEMANTIC["dark"]["success_bg"]
+    finally:
+        set_current_theme("light")

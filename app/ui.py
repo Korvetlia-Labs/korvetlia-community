@@ -11,6 +11,7 @@ Regras:
 
 from __future__ import annotations
 
+from kivy.graphics import Color, Line, Rectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -18,8 +19,9 @@ from kivy.uix.label import Label
 from kivy.uix.scrollview import ScrollView
 from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
+from kivy.uix.widget import Widget
 
-from app.theme import CURRENT, DANGER, PRIMARY
+from app.theme import CURRENT, DANGER, PRIMARY, SPACE, TYPE
 
 # Limiares de largura (dp) usados pelo shell e pelos componentes.
 NARROW = dp(680)  # abaixo disso a barra lateral some (menu popup)
@@ -195,15 +197,26 @@ class ButtonRow(BoxLayout):
 
 
 class Card(BoxLayout):
-    """Bloco visual com superfície do tema, usado para agrupar formulários."""
+    """Bloco visual com superfície e borda do tema, usado para agrupar conteúdo."""
 
     def __init__(self, **kw):
         kw.setdefault("orientation", "vertical")
         kw.setdefault("size_hint_y", None)
-        kw.setdefault("spacing", dp(6))
-        kw.setdefault("padding", dp(8))
+        kw.setdefault("spacing", dp(SPACE["sm"]))
+        kw.setdefault("padding", dp(SPACE["md"]))
         super().__init__(**kw)
+        with self.canvas.before:
+            Color(*CURRENT["surface"])
+            self._bg = Rectangle(pos=self.pos, size=self.size)
+            Color(*CURRENT["line"])
+            self._border = Line(rectangle=(self.x, self.y, self.width, self.height), width=1)
+        self.bind(pos=self._sync_canvas, size=self._sync_canvas)
         self.bind(minimum_height=self.setter("height"))
+
+    def _sync_canvas(self, *_a):
+        self._bg.pos = self.pos
+        self._bg.size = self.size
+        self._border.rectangle = (self.x, self.y, self.width, self.height)
 
 
 def section(text: str) -> Label:
@@ -270,3 +283,98 @@ class BodyScroll(ScrollView):
 
     def _sync_height(self, *_a):
         self.body.height = max(self.body.minimum_height, self.height)
+
+
+class SectionHeader(BoxLayout):
+    """Cabeçalho de seção: título com hierarquia e subtítulo opcional."""
+
+    def __init__(self, title: str, subtitle: str = "", **kw):
+        super().__init__(orientation="vertical", size_hint_y=None, spacing=dp(2), **kw)
+        self.title_lab = wrap_label(title, bold=True, size=sp(TYPE["subtitle"]), color=CURRENT["primary_text"])
+        self.add_widget(self.title_lab)
+        self.subtitle_lab = None
+        if subtitle:
+            self.subtitle_lab = wrap_label(subtitle, size=sp(TYPE["small"]), color=CURRENT["muted"])
+            self.add_widget(self.subtitle_lab)
+        self.bind(minimum_height=self.setter("height"))
+
+
+class KpiCard(Card):
+    """Cartão de indicador: rótulo, valor em destaque e dica/contexto opcional."""
+
+    def __init__(self, label: str, value: str = "—", hint: str = "", **kw):
+        kw.setdefault("size_hint_x", 1)
+        kw.setdefault("padding", dp(SPACE["md"]))
+        kw.setdefault("spacing", dp(2))
+        super().__init__(**kw)
+        self.label_lab = wrap_label(label.upper(), size=sp(TYPE["caption"]), color=CURRENT["muted"])
+        self.value_lab = wrap_label(value, bold=True, size=sp(TYPE["title"]), color=CURRENT["text"])
+        self.hint_lab = wrap_label(hint, size=sp(TYPE["small"]), color=CURRENT["muted"]) if hint else None
+        self.add_widget(self.label_lab)
+        self.add_widget(self.value_lab)
+        if self.hint_lab is not None:
+            self.add_widget(self.hint_lab)
+
+    def set_value(self, value: str, hint: str | None = None) -> None:
+        self.value_lab.text = value
+        if hint is not None and self.hint_lab is not None:
+            self.hint_lab.text = hint
+
+
+class Badge(Label):
+    """Etiqueta curta com cor semântica (tons: neutral, success, warning, danger, info)."""
+
+    def __init__(self, text: str = "", tone: str = "neutral", **kw):
+        kw.setdefault("size_hint", (None, None))
+        kw.setdefault("bold", True)
+        kw.setdefault("font_size", sp(TYPE["caption"]))
+        kw.setdefault("padding", (dp(8), dp(3)))
+        super().__init__(text=text, **kw)
+        self.tone = tone
+        bg, fg = self._colors()
+        self.color = fg
+        with self.canvas.before:
+            Color(*bg)
+            self._bg = Rectangle(pos=self.pos, size=self.size)
+        self.bind(pos=lambda *_a: setattr(self._bg, "pos", self.pos))
+        self.bind(size=self._sync_size)
+        self.bind(texture_size=self._sync_size)
+        self._sync_size()
+
+    def _colors(self):
+        if self.tone in ("success", "warning", "danger", "info"):
+            return CURRENT[f"{self.tone}_bg"], CURRENT[f"{self.tone}_fg"]
+        return CURRENT["surface_alt"], CURRENT["text"]
+
+    def _sync_size(self, *_a):
+        ts = self.texture_size
+        self.width = max(ts[0] + dp(16), dp(28))
+        self.height = max(ts[1] + dp(8), dp(22))
+        self._bg.size = self.size
+
+
+class Divider(Widget):
+    """Linha divisória discreta com a cor de borda do tema."""
+
+    def __init__(self, **kw):
+        kw.setdefault("size_hint_y", None)
+        kw.setdefault("height", dp(1))
+        super().__init__(**kw)
+        with self.canvas:
+            Color(*CURRENT["line"])
+            self._line = Rectangle(pos=self.pos, size=self.size)
+        self.bind(pos=self._sync, size=self._sync)
+
+    def _sync(self, *_a):
+        self._line.pos = self.pos
+        self._line.size = self.size
+
+
+class EmptyState(Card):
+    """Estado vazio informativo, com título e orientação de próximo passo."""
+
+    def __init__(self, title: str, hint: str = "", **kw):
+        super().__init__(**kw)
+        self.add_widget(wrap_label(title, bold=True, size=sp(TYPE["body"]), color=CURRENT["text"]))
+        if hint:
+            self.add_widget(wrap_label(hint, size=sp(TYPE["small"]), color=CURRENT["muted"]))

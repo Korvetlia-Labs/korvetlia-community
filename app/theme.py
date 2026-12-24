@@ -54,3 +54,43 @@ def set_current_theme(name: str) -> str:
     CURRENT.clear()
     CURRENT.update(THEMES[resolved])
     return resolved
+
+
+# -- Design system: escalas e cores semânticas ---------------------------------
+# Espaçamento em dp (múltiplos de 4) e tipografia em sp. Componentes devem
+# usar estes tokens em vez de números mágicos para manter ritmo visual.
+SPACE = {"xs": 4, "sm": 8, "md": 12, "lg": 16, "xl": 24, "xxl": 32}
+TYPE = {"caption": 11, "small": 12, "body": 14, "subtitle": 15, "title": 19, "display": 24}
+RADIUS = {"sm": 4, "md": 8, "lg": 12}
+
+# Cores semânticas por tema (contraste AA sobre surface/bg).
+SEMANTIC = {
+    "light": {
+        "success_bg": (0.87, 0.96, 0.92, 1),
+        "success_fg": (0.00, 0.35, 0.25, 1),
+        "warning_bg": (0.99, 0.94, 0.80, 1),
+        "warning_fg": (0.45, 0.27, 0.00, 1),
+        "danger_bg": (0.98, 0.88, 0.86, 1),
+        "danger_fg": (0.58, 0.11, 0.09, 1),
+        "info_bg": (0.87, 0.92, 0.99, 1),
+        "info_fg": (0.09, 0.27, 0.56, 1),
+        "focus": (0x00 / 255, 0x6E / 255, 0x4E / 255, 1),
+        "overlay": (0, 0, 0, 0.45),
+    },
+    "dark": {
+        "success_bg": (0.08, 0.24, 0.18, 1),
+        "success_fg": (0.62, 0.94, 0.80, 1),
+        "warning_bg": (0.28, 0.22, 0.08, 1),
+        "warning_fg": (0.98, 0.86, 0.55, 1),
+        "danger_bg": (0.30, 0.13, 0.12, 1),
+        "danger_fg": (0.98, 0.72, 0.68, 1),
+        "info_bg": (0.10, 0.18, 0.30, 1),
+        "info_fg": (0.72, 0.84, 0.98, 1),
+        "focus": ACCENT,
+        "overlay": (0, 0, 0, 0.62),
+    },
+}
+for _theme_name, _extra in SEMANTIC.items():
+    THEMES[_theme_name].update(_extra)
+
+CURRENT.update(SEMANTIC["light"])

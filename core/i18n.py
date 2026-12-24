@@ -29,6 +29,8 @@ STRINGS: dict[str, dict[str, str]] = {
         "nav.purchases": "Compras",
         "nav.accounts": "Contas",
         "nav.export": "Exportar dados",
+        "nav.reports": "Relatórios",
+        "nav.documents": "Documentos",
         "app.tagline": "Offline-first · MIT",
         "settings.locale": "Idioma:",
     },
@@ -110,6 +112,16 @@ ENUM_LABELS: dict[str, dict[str, str]] = {
         "parties": "Clientes (parties)",
         "products": "Produtos (products)",
         "categories": "Categorias (categories)",
+    },
+    "task_priority": {"low": "Baixa", "medium": "Média", "high": "Alta", "urgent": "Urgente"},
+    "document_entity": {
+        "party": "Cliente/Fornecedor",
+        "contract": "Contrato",
+        "sale": "Venda",
+        "purchase": "Compra",
+        "project": "Projeto",
+        "product": "Produto",
+        "other": "Outro",
     },
 }
 

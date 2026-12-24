@@ -27,6 +27,8 @@ from app.ui import (
     ButtonRow,
     Card,
     FieldRow,
+    KpiCard,
+    SectionHeader,
     action_button,
     message_label,
     section,
@@ -111,9 +113,18 @@ class CashflowChart(Widget):
 class DashboardScreen(BaseScreen):
     def __init__(self, app, **kw):
         super().__init__(app, "Painel geral", **kw)
+        self.add(SectionHeader("Visão executiva", "Indicadores calculados sobre os dados locais deste banco."))
+        self.kpis = {
+            "balance": KpiCard("Saldo em contas"),
+            "receivables": KpiCard("A receber"),
+            "payables": KpiCard("A pagar"),
+            "received": KpiCard("Recebido no mês"),
+            "paid": KpiCard("Pago no mês"),
+        }
+        self.add(ButtonRow(*self.kpis.values()))
         self.info = wrap_label("", size=sp(14))
         self.add(self.info)
-        self.add(wrap_label("Fluxo líquido mensal (recebido − pago):", size=sp(13), color=CURRENT["muted"]))
+        self.add(SectionHeader("Fluxo de caixa", "Fluxo líquido mensal (recebido − pago), últimos 6 meses."))
         self.chart = CashflowChart()
         self.add(self.chart)
         self.add(action_button("Atualizar indicadores", lambda *_: self.refresh(), primary=True))
@@ -125,18 +136,20 @@ class DashboardScreen(BaseScreen):
     def refresh(self):
         s = self.app.services.dashboard.summary()
         proj = self.app.services.dashboard.projection()
+        self.kpis["balance"].set_value(format_brl(s["balance_cents"]))
+        self.kpis["receivables"].set_value(format_brl(s["receivables_open_cents"]))
+        self.kpis["payables"].set_value(format_brl(s["payables_open_cents"]))
+        self.kpis["received"].set_value(format_brl(s["received_this_month_cents"]))
+        self.kpis["paid"].set_value(format_brl(s["paid_this_month_cents"]))
         lines = [
-            f"Saldo em contas: {format_brl(s['balance_cents'])}",
-            f"A receber (em aberto): {format_brl(s['receivables_open_cents'])}",
-            f"A pagar (em aberto): {format_brl(s['payables_open_cents'])}",
-            f"Recebido no mês: {format_brl(s['received_this_month_cents'])}",
-            f"Pago no mês: {format_brl(s['paid_this_month_cents'])}",
             f"Vencidos a receber: {format_brl(s['overdue_receivables_cents'])}  ·  vencidos no total: {s['overdue_count']} lançamento(s)",
             f"Vendas confirmadas (total): {format_brl(s['sales_confirmed_cents'])}",
             f"Compras confirmadas (total): {format_brl(s['purchases_confirmed_cents'])}",
             f"Cadastros ativos: {s['parties_count']}   Produtos/serviços: {s['products_count']}",
             f"Oportunidades abertas: {s['open_opportunities']}",
-            f"Produtos em estoque baixo: {len(self.app.services.catalog.low_stock())}",
+            f"Valor do estoque (custo): {format_brl(s.get('stock_value_cents', 0))}  ·  estoque baixo: {s['low_stock_count']}",
+            f"Projetos ativos: {s.get('active_projects_count', 0)}  ·  tarefas vencidas: {s.get('overdue_tasks_count', 0)}"
+            f"  ·  atividades vencidas: {s.get('overdue_activities_count', 0)}",
             "",
             "Projeção de caixa por vencimento:",
         ]

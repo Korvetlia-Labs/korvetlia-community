@@ -42,6 +42,7 @@ from app.export_screen import ExportScreen  # noqa: E402
 from app.extra_screens import AccountsScreen, OpportunitiesScreen, PurchasesScreen  # noqa: E402
 from app.finance_screens import StatementScreen  # noqa: E402
 from app.project_screens import InventoryScreen, ProjectsScreen  # noqa: E402
+from app.reports_screens import DocumentsScreen, ReportsScreen  # noqa: E402
 from app.sales_screen import SalesScreen  # noqa: E402
 from app.screens import (  # noqa: E402
     CalculatorScreen,
@@ -76,9 +77,9 @@ NAV_GROUPS = (
     ("Visão geral", ("dashboard",)),
     ("Relacionamento", ("crm", "opportunities", "activities", "contracts", "projects")),
     ("Operação", ("products", "sales", "purchases", "inventory")),
-    ("Financeiro", ("finance", "accounts", "statement", "calculators")),
+    ("Financeiro", ("finance", "accounts", "statement", "reports", "calculators")),
     ("Biblioteca", ("templates", "kits")),
-    ("Sistema", ("export", "settings")),
+    ("Sistema", ("documents", "export", "settings")),
 )
 NAV_IDS = tuple(screen_id for _group, ids in NAV_GROUPS for screen_id in ids)
 
@@ -261,6 +262,8 @@ class KorvetliaApp(App):
             "projects": lambda: ProjectsScreen(self),
             "inventory": lambda: InventoryScreen(self),
             "statement": lambda: StatementScreen(self),
+            "reports": lambda: ReportsScreen(self),
+            "documents": lambda: DocumentsScreen(self),
             "calculators": lambda: CalculatorScreen(self),
             "templates": lambda: LibraryScreen(self, "templates", "Biblioteca de Templates"),
             "kits": lambda: LibraryScreen(self, "kits", "Biblioteca de Kits Operacionais"),
